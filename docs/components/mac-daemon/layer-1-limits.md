@@ -1,4 +1,4 @@
-# What Layer 1 does *not* cover on macOS — honest limits
+# What Layer 1 does _not_ cover on macOS — honest limits
 
 Part of the [macOS Daemon plan](plan.md).
 
@@ -32,7 +32,7 @@ Three failure modes, none currently handled:
 
 1. **Another tool sets a proxy while ours is applied.** Our `restore()` writes back the value
    captured at start, silently reverting their change.
-2. **Another tool owned the proxy when we started.** `apply()` overrides it, disabling *their*
+2. **Another tool owned the proxy when we started.** `apply()` overrides it, disabling _their_
    filtering for as long as we run. For a blocker, quietly turning off a competing blocker is the
    worst possible bug — it is a bypass.
 3. **Our snapshot is stale after a crash.** The on-disk snapshot is replayed on next start, which
@@ -43,9 +43,9 @@ write back if it still matches what we applied (compare-and-swap rather than bli
 refuse to `apply()` over a pre-existing third-party proxy without explicit user consent.
 
 Verified on the development machine (macOS 26.5): **Cold Turkey Blocker** is installed and running
-there but does *not* use this surface — it blocks through browser extensions via a native
+there but does _not_ use this surface — it blocks through browser extensions via a native
 messaging host, leaves `/etc/hosts` untouched, and installs no root CA. So it composes with
-Layer 1 rather than conflicting. Tools that *do* take the system proxy (Charles, Proxyman, mitm
+Layer 1 rather than conflicting. Tools that _do_ take the system proxy (Charles, Proxyman, mitm
 tooling, some VPN clients, corporate MDM proxy profiles) will conflict on a last-writer-wins basis.
 
 **A second peer product is present and was missed by that survey.** `systemextensionsctl list` on

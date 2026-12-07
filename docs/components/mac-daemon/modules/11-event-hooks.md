@@ -18,7 +18,7 @@ Supplies the fast wakeups the scan loop debounces, per
 - **Scroll**, feeding the scroll-delta debounce.
 
 **On scroll, prefer `NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel)` over `CGEventTap`.**
-The daemon only needs to *observe* scroll, never to consume or modify it, and the global monitor is
+The daemon only needs to _observe_ scroll, never to consume or modify it, and the global monitor is
 the read-only API for exactly that. It avoids the `CGEventTap` failure mode that is missed almost
 universally: **the system disables a tap that takes too long to respond**, delivering a
 `kCGEventTapDisabledByTimeout` event, and unless the callback watches for that event type and calls

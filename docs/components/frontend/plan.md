@@ -12,10 +12,10 @@ Read alongside [docs/backend/PLAN.md](../backend/plan.md).
 
 The frontend owns two distinct concerns that happen to live on the same domain:
 
-| Concern | Pages |
-|---|---|
-| **Marketing / product** | Landing page, download, about, privacy policy |
-| **Partner flow** | Invite landing, email confirmation, unsubscribe, encouragement |
+| Concern                 | Pages                                                          |
+| ----------------------- | -------------------------------------------------------------- |
+| **Marketing / product** | Landing page, download, about, privacy policy                  |
+| **Partner flow**        | Invite landing, email confirmation, unsubscribe, encouragement |
 
 Keeping them in the same SPA avoids a second deployment target and lets them share
 design tokens, fonts, and layout primitives. They are otherwise independent — separate
@@ -60,6 +60,7 @@ render fast as static HTML shells with client-side hydration.
 Fetches `GET /api/v1/public/invites/{token}` on mount.
 
 States:
+
 - **Loading** — skeleton
 - **Pending** — shows user's display name, plain-English explanation of what the partner
   will and won't receive, name + email form, "Confirm" button
@@ -75,6 +76,7 @@ On form submit: calls `POST /api/v1/public/invites/{token}/confirm`, then render
 On mount: calls `POST /api/v1/public/invites/verify` with the token from the URL.
 
 States:
+
 - **Loading** — "Confirming your email…"
 - **Success** — "You're confirmed, [name]. You'll receive a notification if [user]
   attempts to disable their protection, and a weekly summary each Monday."
@@ -86,6 +88,7 @@ Reads `?t={inviteToken}` from the query string on mount. Calls
 `POST /api/v1/public/invites/{token}/unsubscribe`.
 
 States:
+
 - **Loading** — "Unsubscribing…"
 - **Success** — "You've been removed. You won't receive any further notifications."
 - **Already inactive** — "You're already unsubscribed."
@@ -107,6 +110,7 @@ The v1 marketing section is intentionally minimal — the product has no paying 
 yet and the priority is the partner flow.
 
 **`/`** — one-page landing:
+
 - Brief product description (what Holy Blocker does and why)
 - Download button (links to latest GitHub Release installer)
 - Two-line accountability section (linking to privacy policy)

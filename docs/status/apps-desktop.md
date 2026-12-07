@@ -10,10 +10,10 @@ Apple silicon, macOS 27.2.1, Xcode 27.2, Electron 44.4.5, Tauri 2.12 with the sy
 status screen, idle 6–10 s after launch. Resident memory is the sum of `ps` RSS over the app's own processes, so it
 counts shared framework pages more than once for both; read it as a ratio, not an absolute.
 
-| | Electron skeleton | Tauri shell |
-|---|---|---|
-| App bundle on disk | 288 MiB (`Electron.app`; the 0.2 MiB renderer sits outside it) | 8.4 MiB (`Holy Blocker.app`, release, renderer included) |
-| Resident memory | about 353 MiB, 4 processes | about 205 MiB, 4 processes (app, WebContent, GPU, Networking) |
+|                    | Electron skeleton                                              | Tauri shell                                                   |
+| ------------------ | -------------------------------------------------------------- | ------------------------------------------------------------- |
+| App bundle on disk | 288 MiB (`Electron.app`; the 0.2 MiB renderer sits outside it) | 8.4 MiB (`Holy Blocker.app`, release, renderer included)      |
+| Resident memory    | about 353 MiB, 4 processes                                     | about 205 MiB, 4 processes (app, WebContent, GPU, Networking) |
 
 Not measured: cold start time, battery, behaviour over a long session.
 

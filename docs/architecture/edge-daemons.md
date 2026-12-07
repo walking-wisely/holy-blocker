@@ -83,4 +83,3 @@ TYPE_WINDOW_CONTENT_CHANGED
 ```
 
 As on Windows, these events should not be the only correctness mechanism. Dynamic content and custom-rendered views may still require periodic or diff-triggered scans while a monitored surface is active.
-

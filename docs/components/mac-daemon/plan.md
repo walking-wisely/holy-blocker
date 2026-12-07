@@ -66,7 +66,7 @@ method=GET host=example.com port=80` — and returned 200. With the root CA inst
 Getting there required fixing a defect in `packages/mitm-proxy`: generated leaf certificates carried
 `rcgen`'s default 1975→4096 validity and no extended key usage, so Firefox rejected the handshake
 with `BadCertificate` regardless of root trust. See the mitm-proxy plan for the fix and, more
-usefully, for why a chain-verification test would *not* have caught it.
+usefully, for why a chain-verification test would _not_ have caught it.
 
 **Firefox pins its own services.** Two background connections were still rejected with
 `BadCertificate` after the fix, while `example.com` succeeded. These are almost certainly Firefox's
@@ -91,7 +91,7 @@ writing fixtures for any further `security(1)` or `networksetup(8)` parsing:
 2. **`restore()` left the proxy host behind.** `-setwebproxystate off` disables a proxy but keeps
    the server and port, so every service was left holding `127.0.0.1:8080`. Re-enabling the proxy
    for any unrelated reason would then route traffic at a dead local port. `-setwebproxy <service>
-   "" 0` does blank both fields — undocumented but accepted — and must be issued *before* the
+   "" 0` does blank both fields — undocumented but accepted — and must be issued _before_ the
    state-off call, because it also turns the proxy on.
 
 Capture fixtures from real tool output. Where that is impractical (the `deny` trust result is the
@@ -125,12 +125,12 @@ process-injection optimization, which is not in the core model.
 This package is the **macOS platform adapter**. Policy and classification stay in the Rust
 packages; the daemon owns Apple APIs, permission handling, and process lifecycle.
 
-| Concern | Where it lives |
-|---|---|
-| Verdicts, scoring, lexicon | `packages/text-policy` (Rust) — unchanged |
-| TLS termination, URL/body scanning | `packages/mitm-proxy` (Rust) — unchanged |
-| CA trust, system proxy config, process supervision | **this package**, Layer 1 |
-| Screen capture, overlay, AX/event hooks | **this package**, Layer 2 |
+| Concern                                            | Where it lives                            |
+| -------------------------------------------------- | ----------------------------------------- |
+| Verdicts, scoring, lexicon                         | `packages/text-policy` (Rust) — unchanged |
+| TLS termination, URL/body scanning                 | `packages/mitm-proxy` (Rust) — unchanged  |
+| CA trust, system proxy config, process supervision | **this package**, Layer 1                 |
+| Screen capture, overlay, AX/event hooks            | **this package**, Layer 2                 |
 
 Language is **Swift**, built with SwiftPM. Keep Apple API glue thin and put decision logic in
 pure, testable types — the same rule the Windows daemon follows for Win32 glue.
@@ -149,7 +149,7 @@ Tools.
 
 Layer 2 still needs a signed `.app` bundle for stable TCC permission grants, since TCC identifies
 clients by code signature and unsigned command-line binaries get inconsistent, easily-invalidated
-grants. **That bundle is the *first* Layer 2 step, not a later one** — see Layer 2 module 0. An
+grants. **That bundle is the _first_ Layer 2 step, not a later one** — see Layer 2 module 0. An
 earlier draft of this paragraph deferred it to "step 5", which was wrong: every permission grant
 made before the bundle exists is invalidated by the next rebuild, so building capture first means
 granting Screen Recording to an identity that is about to change.
@@ -210,7 +210,7 @@ Specification: [modules/05-proxy-supervisor.md](modules/05-proxy-supervisor.md).
 
 Specification: [modules/06-firefox-trust.md](modules/06-firefox-trust.md).
 
-## What Layer 1 does *not* cover on macOS — honest limits
+## What Layer 1 does _not_ cover on macOS — honest limits
 
 Specification: [layer-1-limits.md](layer-1-limits.md).
 
@@ -247,7 +247,7 @@ Specification: [layer-1-limits.md](layer-1-limits.md).
 
 Conceptually identical to the Windows daemon — capture → text + image models → mode-driven response
 — but every mechanism is an Apple API behind a TCC permission, and that changes the shape of the
-work: on Windows the hard part is the capture, here the hard part is *holding* a permission the OS
+work: on Windows the hard part is the capture, here the hard part is _holding_ a permission the OS
 deliberately keeps under user control.
 
 **Layer 1 has landed**, so the sketch that stood here is now replaced by a full specification.
@@ -263,13 +263,13 @@ Four things, recorded because they alter the plan rather than merely detail it:
    The bundle-signing prerequisite Layer 2 needs is therefore no longer blocked on a toolchain
    install.
 2. **The sketch was missing two modules.** It listed capture, overlay, hooks, AX text, fullscreen
-   and permissions — but nothing that *schedules* scans (the Windows daemon's `scan_loop`) and
+   and permissions — but nothing that _schedules_ scans (the Windows daemon's `scan_loop`) and
    nothing that carries verdicts to the desktop panel (the Windows daemon's `ipc`). Both are load
    bearing and both are specified below. Without the scheduler there is no debounce, no cadence
    split between the image and text models, and nowhere for `ProtectionMode` to be applied; without
    the IPC module the daemon can detect but cannot respond.
 3. **`PermissionGate` moves from last to first.** It was numbered 12 because it reads like
-   onboarding polish. It is not: no other Layer 2 module can be *run*, let alone verified, until
+   onboarding polish. It is not: no other Layer 2 module can be _run_, let alone verified, until
    the process holds the permission it needs, and the permission is attached to a code signature
    that must exist before the first grant. Building capture first means granting Screen Recording
    to a binary whose identity is about to change.
@@ -330,7 +330,7 @@ Specification: [modules/16-text-policy-ffi.md](modules/16-text-policy-ffi.md).
 
 Specification: [modules/18-image-scanner.md](modules/18-image-scanner.md).
 
-## What Layer 2 does *not* cover on macOS — honest limits
+## What Layer 2 does _not_ cover on macOS — honest limits
 
 Specification: [layer-2-limits.md](layer-2-limits.md).
 
@@ -344,10 +344,10 @@ Specification: [layer-2-limits.md](layer-2-limits.md).
    the first of which contradicts the instruction the section was written with.
 1. **`PermissionGate`** (module 7) — ~~pure snapshot logic and transitions under test, then the
    three preflight calls~~ **Done**, ahead of module 0 because none of it needs a grant — then a
-   real grant against the signed bundle. Verify revocation is *detected*, not just that the grant
+   real grant against the signed bundle. Verify revocation is _detected_, not just that the grant
    works. **That last part is still outstanding and is blocked on module 0**: revocation can only
    be observed against a stable signing identity, and today `permissions` run from a shell reports
-   the *terminal's* grants. The pure half is 38 tests (`PermissionGateTests.swift`), and all four
+   the _terminal's_ grants. The pure half is 38 tests (`PermissionGateTests.swift`), and all four
    zero-permission environment signals were confirmed live through the `permissions` verb.
 2. **`ScreenCapture`** (module 8) — ~~get one `.complete` frame out of `SCStream` and write it to a
    PNG by hand before building anything on top of it. Confirm the row-padding copy against a known
@@ -366,7 +366,7 @@ Specification: [layer-2-limits.md](layer-2-limits.md).
    9's mode→action "open" note: the daemon consumes `text-policy-ffi` over UniFFI rather than
    adding a third implementation. Note the split that leaves behind: `ScanLoop`'s own
    `applyProtectionMode` is still plain Swift and stays that way, because a `ProtectionMode`
-   downgrade is a *product* setting this daemon owns, not the scoring rule the Rust crate owns.
+   downgrade is a _product_ setting this daemon owns, not the scoring rule the Rust crate owns.
    25 more tests (`AccessibilityScannerTests.swift`).
 4. ~~**`Overlay`** (module 10)~~ — **Done**, both halves. The pure part decides one placement per
    screen from a verdict-shaped intent, with `.screenSaver`-equivalent level and
@@ -379,7 +379,7 @@ Specification: [layer-2-limits.md](layer-2-limits.md).
    `NSWindow.CollectionBehavior`, a `@MainActor OverlayController` owning `[screenID: NSWindow]` and
    observing `didChangeScreenParametersNotification`, and an `OverlayContentView` backdrop. An
    `overlay [seconds] [passive]` verb drives it from the CLI; the process runs, covers the one
-   attached display, and terminates cleanly. **Still outstanding — the *visual* is unverified**:
+   attached display, and terminates cleanly. **Still outstanding — the _visual_ is unverified**:
    confirming the overlay is actually drawn, sits above native-fullscreen video, and reconciles
    across a display connect/disconnect needs a human looking at a screen (and, for a screenshot, a
    Screen Recording grant a terminal-run binary does not have). Three implementation notes:
@@ -390,17 +390,17 @@ Specification: [layer-2-limits.md](layer-2-limits.md).
      overlay continuously. Pulling this out is what keeps `OverlayWindow.swift` branch-free and so
      legitimately exempt from tests. 11 new tests.
    - **The backdrop reads no pixels at all.** `NSVisualEffectView` blurs the composited desktop
-     *behind* the window, so the native interstitial matches the proxy's injected
+     _behind_ the window, so the native interstitial matches the proxy's injected
      `backdrop-filter: blur(24px)` over `rgba(0,0,0,0.55)` without a captured frame existing to be
      mishandled — stronger than the module's "the frame is a texture" rule.
    - **A `Timer` scheduled after `NSApplication.run()` never fires**, and neither does one created
      off the main run loop — the same trap as an `AXObserver` with no run-loop source. The `overlay`
      verb schedules its teardown timer before surrendering the thread.
-   The verse and the two-button deliberate choice from
-   [warn-interstitial.md](../../product/flows/warn-interstitial.md) are **not** built: they need the
-   verse table and a dismissal path back to the scan loop, neither of which exists on this platform.
-   The content view draws a placeholder label where that card goes. 27 tests total
-   (`OverlayTests.swift`).
+     The verse and the two-button deliberate choice from
+     [warn-interstitial.md](../../product/flows/warn-interstitial.md) are **not** built: they need the
+     verse table and a dismissal path back to the scan loop, neither of which exists on this platform.
+     The content view draws a placeholder label where that card goes. 27 tests total
+     (`OverlayTests.swift`).
 5. **`DaemonIPC`** (module 14) — the pure part is **done**: length-prefixed JSON framing, an
    incremental decoder (`.needsMoreData` / `.message` / `.oversized` / `.invalid`, never throwing on
    a partial read), and validated `scan_event`/`config_update` Codable types, with `regions`
@@ -507,7 +507,7 @@ merged; 6 is human-only, no code):
    scan tick and recreating unchanged windows would flicker the overlay several times a second.
    Extracting it is also what makes the "no `NSScreen` fake" exemption honest: what remains in
    `OverlayWindow.swift` has no branches to test. See step 4 of the implementation order above for
-   the rest of the findings. The overlay's *visual* is unverified and is one of the things session
+   the rest of the findings. The overlay's _visual_ is unverified and is one of the things session
    6 should look at.
 4. ~~**`feat/mac-daemon-real-scanner`** (needs 1+2 merged) — module 9 gets its first real
    `Scanner`, new file `AccessibilityScanner.swift`. **Interface resolution**:
@@ -515,7 +515,7 @@ merged; 6 is human-only, no code):
    `AccessibilityScanner` ignores its `frame` parameter and does its own independent AX read,
    which needs zero changes to `Scanner.swift`/`ScanLoop.swift`/their 62 existing tests and slots
    into `ScanLoop`'s OCR-cadence slot (1–2s), the right tier for this kind of scan. Because
-   `ScanLoop` calls one injected `Scanner` on *both* its ~500ms image cadence and its ~1–2s OCR
+   `ScanLoop` calls one injected `Scanner` on _both_ its ~500ms image cadence and its ~1–2s OCR
    cadence, `AccessibilityScanner` must internally rate-limit its own AX walk so the faster cadence
    doesn't trigger a full walk every time — test-first. `PolicyEngineHandle` is the UniFFI seam
    (`RealPolicyEngine` wraps the generated `PolicyEngine`), kept fake-able so
@@ -529,15 +529,14 @@ merged; 6 is human-only, no code):
    and their 62 tests are untouched, and the `PolicyEngineHandle` seam keeps them UniFFI-agnostic.
    25 new tests (`AccessibilityScannerTests.swift`), 308 in the suite. Four things worth carrying
    forward, none of which the bullet anticipated:
-
    - **The rate-limit gate must repeat its last verdict, not allow.** The bullet specified the
-     gate but not what a gated tick *returns*, and `.allow` is the wrong answer in a way that only
+     gate but not what a gated tick _returns_, and `.allow` is the wrong answer in a way that only
      shows up on screen: `ScanLoop.lastVerdict` and the overlay above it are driven by what the
      scanner returns, so allowing between walks would tear the interstitial down and rebuild it
      several times a second over content that never stopped being blocked. The cached verdict is
      load-bearing state, not an optimization.
    - **A walk that found nothing still closes the gate.** Stamping the gate only on a successful
-     walk would leave a browser with no focused window — the *expected* case, per module 12's
+     walk would leave a browser with no focused window — the _expected_ case, per module 12's
      finding that a first walk against a browser is legitimately thin — hammered on every 500 ms
      image tick, which is precisely the load the gate exists to remove.
    - **The seam carries the generated `Verdict`/`SourceKind` rather than Swift mirrors of them.**
@@ -601,7 +600,7 @@ of the three blockers were code defects, and neither was reachable by any test i
 
 1. **The capture stream delivered YUV, not BGRA, and every frame was dropped.**
    `SCStreamConfiguration.pixelFormat` was never set, and the default on macOS 26.5 is biplanar
-   `420v` — 2 planes, and `CVPixelBufferGetBytesPerRow` returns the *Y plane's* stride (1536 for a
+   `420v` — 2 planes, and `CVPixelBufferGetBytesPerRow` returns the _Y plane's_ stride (1536 for a
    1512-wide frame) against the 6048 a BGRA row needs. `PixelBufferCopy.depad` refused all 608 of
    them, which is exactly right, and `ScanLoop` then bailed at its `!frame.isEmpty` gate forever.
    **The symptom is indistinguishable from a missing Screen Recording grant** — a permanently empty
@@ -625,13 +624,13 @@ of the three blockers were code defects, and neither was reachable by any test i
    for it. `runAgent` now requests Accessibility once per launch when it is not held.
 4. **The render loop was unobservable, and that is a defect of its own.** With the overlay as its
    only output, a failure anywhere in capture → AX → policy → window looks identical from outside.
-   `AgentRenderLoop` now prints one line per *state change* (plus a 10s heartbeat) carrying frame
+   `AgentRenderLoop` now prints one line per _state change_ (plus a 10s heartbeat) carrying frame
    geometry, delivery tallies with per-cause drop counts, the live Accessibility state, AX text
    **length only — never its content**, verdict, intent and whether the overlay is up. Every finding
    above came from that line; none was diagnosable without it.
 5. **`tccutil reset` resolved and ran unprivileged** against `com.holyblocker.daemon` once the app
    was in `/Applications`. The earlier `OSStatus -10814` was only a missing bundle to resolve, not a
-   privilege check — see [backlog.md](backlog.md) item 2, whose *standard-user* half is still open.
+   privilege check — see [backlog.md](backlog.md) item 2, whose _standard-user_ half is still open.
 
 #### The response is no longer only an overlay — module 17, `WindowSuppression`
 
@@ -655,7 +654,7 @@ blocking text in TextEdit produces `hiding: com.apple.TextEdit` and the applicat
 Four decisions worth keeping:
 
 - **Hide, never close.** Closing a window discards unsaved work, and a blocker that loses a
-  half-written document gets uninstalled. Hiding removes it from the screen *and* from Mission
+  half-written document gets uninstalled. Hiding removes it from the screen _and_ from Mission
   Control's previews, and is one Dock click from recovery.
 - **Block only.** A warn is an interstitial the user is meant to be able to think past; taking their
   window away is not a weaker response than asking them a question.
@@ -670,7 +669,7 @@ Four decisions worth keeping:
   seconds on screen — the exact window the response exists to close.
 
 This does **not** close the coverage gap, and the plan should not pretend it does: it acts on
-content the daemon has *seen*. Content that is never scanned — a second window beside the focused
+content the daemon has _seen_. Content that is never scanned — a second window beside the focused
 one, another display — produces no verdict at all and is neither covered nor hidden. That is backlog
 item 3, and it is still the largest gap on this platform.
 
@@ -681,7 +680,7 @@ point of the stable certificate.
 
 ### Outstanding verification — one item blocks a tamper-resistance claim
 
-**Can a *standard* user reset a Screen Recording grant with `tccutil`?** Measured so far: `tccutil
+**Can a _standard_ user reset a Screen Recording grant with `tccutil`?** Measured so far: `tccutil
 reset ScreenCapture <bundle-id>` runs without `sudo` and fails only at bundle-ID resolution
 (`OSStatus -10814`) — but it was run from an **admin** account, since the development machine's user
 is in the `admin` group. Screen Recording lives in the system-wide TCC store rather than the per-user
@@ -689,7 +688,7 @@ one, so it plausibly fails for a standard user; "plausibly" is doing far too muc
 assumption the entire account model rests on.
 
 This needs a real standard-user account on a Mac and takes minutes to settle. **No tamper-resistance
-claim should ship before it is run**, because if a standard user *can* run it, the standard-user
+claim should ship before it is run**, because if a standard user _can_ run it, the standard-user
 configuration is worth much less than the model above assumes and the plan needs revisiting.
 
 Real classifiers replace `NullScanner` once the pipeline is proven end to end; `packages/image-sandbox`
@@ -792,7 +791,6 @@ whether the capture process can run under a separate service uid, and record the
 Decision (9). The daemon enumerates processes and terminates a listed app by bundle id, so the agent's
 absence does not pause custom-app blocking. It reuses `custom-app-core`'s matching, writes no per-app
 record, and feeds no block count.
-
 
 ### Install through `SMAppService`
 

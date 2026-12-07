@@ -51,7 +51,7 @@ The loop is the scheduler bridging `EventHooks` callbacks and the scanner:
   every ~500 ms while the surface is eligible; OCR every 1000–2000 ms, plus immediately after a
   foreground change or a meaningful frame difference. Text policy runs only when OCR returns
   meaningfully changed text.
-- **Frame differencing** to avoid re-running OCR on an identical screen. Note this is *not* the
+- **Frame differencing** to avoid re-running OCR on an identical screen. Note this is _not_ the
   same as trap 2 above: `SCStream` going idle tells you the screen did not change, which is exactly
   the cheap frame-difference signal the Windows daemon has to compute by hashing. Use it.
 - **Skip** when there is no eligible surface, the display is asleep, or the session is locked.
@@ -66,7 +66,7 @@ tests first.
 
 ## Where the mode→action decision should live — **decided: in Rust, over UniFFI**
 
-The mapping from *(score, thresholds, mode)* to an action is policy, and this would be its **third**
+The mapping from _(score, thresholds, mode)_ to an action is policy, and this would be its **third**
 independent implementation: `packages/text-policy` has it in Rust, the Windows daemon plans it in
 C++, and this would add Swift. Three implementations of a thresholding rule is three chances for the
 platforms to disagree about what "block" means.
@@ -78,7 +78,7 @@ the existing Rust policy from Swift rather than reimplement it, and this is the 
 that costs almost nothing.
 
 **Resolved in module 16 and consumed by `AccessibilityScanner`** (session 4 below). The Rust engine
-scores text and picks an `Action`; Swift does not re-derive it. Two things the decision did *not*
+scores text and picks an `Action`; Swift does not re-derive it. Two things the decision did _not_
 cover, both worth stating because they look like the same question and are not:
 
 - **`ScanLoop.applyProtectionMode` stays plain Swift.** The `full`/`warn`/`off` downgrade is a

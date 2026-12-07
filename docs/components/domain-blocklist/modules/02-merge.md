@@ -13,7 +13,7 @@ Responsibilities:
 - Resolves each entry's final `RuleScope` via `domain_normalize::classify_scope`, combined with the
   parser's `scope_hint`:
   - `scope_hint = Apex` (a wildcard) plus `classify_scope = Apex` → `Apex`.
-  - `scope_hint = Apex` on something that is not eTLD+1 → the *base* is kept as `ExactHost`, and
+  - `scope_hint = Apex` on something that is not eTLD+1 → the _base_ is kept as `ExactHost`, and
     the widening is refused. A wildcard cannot conjure apex coverage the PSL says isn't the
     tenant's.
   - `classify_scope = None` (the entry is a public suffix or on the shared-hosting denylist) → the

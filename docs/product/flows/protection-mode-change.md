@@ -64,9 +64,9 @@ proxy main.rs holds Arc<AtomicU8> for ProtectionMode
   → takes effect on next HTTP request (no restart required)
 ```
 
-*(The channel from desktop → proxy is not yet implemented. Interim: proxy reads
+_(The channel from desktop → proxy is not yet implemented. Interim: proxy reads
 policy.json at startup only. Full live propagation is deferred until the proxy runs
-as a supervised subprocess of the desktop app.)*
+as a supervised subprocess of the desktop app.)_
 
 ### 5. UI update
 
@@ -93,11 +93,11 @@ if mode == "off" and accountability partner email is configured:
 
 ## Effect on running scans
 
-| Component | "full" | "warn" | "off" |
-|---|---|---|---|
-| net-shield Phase 1 | blocks known-unholy | blocks known-unholy | blocks known-unholy |
-| proxy Phase 3–5 | block + warn flows active | block downgraded to warn overlay | scanning skipped, all pass |
-| daemon scan loop | full verdict emitted | Block downgraded to Warn in ScanVerdict | Tick() skips IScanner::Scan |
+| Component          | "full"                    | "warn"                                  | "off"                       |
+| ------------------ | ------------------------- | --------------------------------------- | --------------------------- |
+| net-shield Phase 1 | blocks known-unholy       | blocks known-unholy                     | blocks known-unholy         |
+| proxy Phase 3–5    | block + warn flows active | block downgraded to warn overlay        | scanning skipped, all pass  |
+| daemon scan loop   | full verdict emitted      | Block downgraded to Warn in ScanVerdict | Tick() skips IScanner::Scan |
 
 Phase 1 (net-shield domain/IP blocklist) is not affected by ProtectionMode. It is a
 separate, always-on filter. Only the content-analysis layers (text, image, video) respect

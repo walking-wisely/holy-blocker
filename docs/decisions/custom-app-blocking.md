@@ -1,18 +1,18 @@
 # ADR: Custom-app blocking
 
-| Field | Value |
-|---|---|
-| **Status** | Accepted 2026-10-05 on the owner's answers; revised from the first draft, see "Owner answers" |
-| **Date** | 2026-10-05 |
-| **Owner** | Ivan Dutov |
-| **Supersedes** | — |
+| Field             | Value                                                                                                                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**        | Accepted 2026-10-05 on the owner's answers; revised from the first draft, see "Owner answers"                                                                                                      |
+| **Date**          | 2026-10-05                                                                                                                                                                                         |
+| **Owner**         | Ivan Dutov                                                                                                                                                                                         |
+| **Supersedes**    | —                                                                                                                                                                                                  |
 | **Superseded by** | In part, 2026-11-11: decision 16's wait for `mac-daemon.standard-user-tamper` and decision 13's macOS store path, by [daemon-ipc-and-process-model.md](daemon-ipc-and-process-model.md) decision 2 |
 
-*Amended 2026-11-11 by [tauri-desktop-panel.md](tauri-desktop-panel.md): the macOS panel is a view in the
+_Amended 2026-11-11 by [tauri-desktop-panel.md](tauri-desktop-panel.md): the macOS panel is a view in the
 Tauri app, not in the agent. The list store, the protected-set check and the removal cooldown stay in the
 agent; the panel sends `request_add_app`, `request_remove_app`, `confirm_remove_app` and
 `cancel_remove_app` over the socket and never opens the store file. `mac-daemon.custom-app-panel` is
-replaced by `desktop.custom-app-panel` and `mac-daemon.panel-socket`.*
+replaced by `desktop.custom-app-panel` and `mac-daemon.panel-socket`._
 
 Tier: product decision extending [mvp-scope.md](mvp-scope.md), which already records the owner's
 answers on the panel and the cooldown. Its per-app modes are narrowed by this record to block only. It touches protection modes and the tamper model, so
@@ -50,8 +50,8 @@ neither platform has a per-app check. Measured 2026-10-05:
    per-app modes: an application is on the list or it is not.
 2. **What blocking does.**
 
-   | Android | macOS |
-   |---|---|
+   | Android                                                                                                              | macOS                                                                                                                                                                                             |
+   | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
    | Send the user home (`GLOBAL_ACTION_HOME`) and cover the app with the overlay on every visible window of that package | `terminate()` on launch and activation, and again on relaunch. If the app is still running after a grace period, hide it and cover its windows, repeating on every scan. Never `forceTerminate()` |
 
    Hiding and covering on macOS is the fallback for an app that refuses to quit, not a mode. The
@@ -89,10 +89,10 @@ neither platform has a per-app check. Measured 2026-10-05:
    considered and rejected (rejected alternatives): it is a loophole for every app to fix a mistake
    that only a few apps can make dangerous. Instead each candidate identity is rated on device:
 
-   | Rating | Meaning | Panel behaviour |
-   |---|---|---|
-   | `never` | Life-sustaining, or the person cannot function without it: the platform shell, emergency and phone-dialer apps, banking and payment apps, medical-device apps, authenticator and 2FA apps, maps, and work tools including work messengers such as Slack | Refused at add, not offered, not accepted by hand |
-   | `ordinary` | Everything else, including the common consumer messengers (Telegram, Instagram, Facebook) | Listed on the person's own decision; the removal cost is stated at add time |
+   | Rating     | Meaning                                                                                                                                                                                                                                                 | Panel behaviour                                                             |
+   | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+   | `never`    | Life-sustaining, or the person cannot function without it: the platform shell, emergency and phone-dialer apps, banking and payment apps, medical-device apps, authenticator and 2FA apps, maps, and work tools including work messengers such as Slack | Refused at add, not offered, not accepted by hand                           |
+   | `ordinary` | Everything else, including the common consumer messengers (Telegram, Instagram, Facebook)                                                                                                                                                               | Listed on the person's own decision; the removal cost is stated at add time |
 
    Messaging is not blanket `never`: the line is consumer messengers a person may be right to block
    against work messengers whose blocking would be a disaster.
@@ -151,11 +151,11 @@ neither platform has a per-app check. Measured 2026-10-05:
       in a `0700` directory, excluded from Time Machine and iCloud backup. The macOS list is
       readable by the protected user's own account, and the claim that it stays on the device carries
       the standard-account scope of mvp-scope.md.
-      *Amended 2026-11-11 by [daemon-ipc-and-process-model.md](daemon-ipc-and-process-model.md)
+      _Amended 2026-11-11 by [daemon-ipc-and-process-model.md](daemon-ipc-and-process-model.md)
       decision 2: on macOS the list and any pending lowering live in the root daemon's store,
       `/Library/Application Support/holy-blocker/`, root-owned, directory `0700`, files `0600`,
       excluded from Time Machine and never in iCloud. It is readable by an admin and by no standard
-      account, the protected user's included. Uninstall removes it.*
+      account, the protected user's included. Uninstall removes it._
     - A pending lowering (app and request time) is stored in the same private store, one record per
       app, deleted on confirm or expiry.
     - Enforcement writes no per-block record anywhere: not the tamper log, not a log line, not a
@@ -188,11 +188,11 @@ neither platform has a per-app check. Measured 2026-10-05:
     wording claims no parity with Android for requirement 2 on macOS until then. Hardening the store
     (root-owned, written only through the daemon) is a trust-boundary change that passes through the
     owner after that result.
-    *Amended 2026-11-11 by [daemon-ipc-and-process-model.md](daemon-ipc-and-process-model.md)
+    _Amended 2026-11-11 by [daemon-ipc-and-process-model.md](daemon-ipc-and-process-model.md)
     decision 2: the owner moved the store to the root daemon without waiting for that result.
     `mac-daemon.standard-user-tamper` now measures the result of the move rather than gating it.
     The agent can still be stopped by a standard user, so decisions 5 and 6 on macOS stay advisory
-    for app termination until that step observes it, and the parity wording above still applies.*
+    for app termination until that step observes it, and the parity wording above still applies._
 
 ### Keyword stoplist
 
@@ -210,31 +210,31 @@ is the person's own confirmed choice.
 
 ## Step requirements
 
-| Step | Must do, beyond its title |
-|---|---|
-| `mobile.custom-app-core` | Matcher, idempotent add, removal request/confirm/expiry, store with the backup test, protected-set resolution and the `never` rating at check time, token derivation, the vectors in decisions 5, 6, 8 and 12, a test that nothing writes an identity into `TamperEntry.detail` |
-| `mac-daemon.custom-app-core` | The same, except the matcher and token eligibility come from `net-shield-ffi` and are not ported, with the monotonic sleep-surviving clock, the file mode and backup exclusion, and the no-logging gate. Depends on `mac-daemon.protection-schedule` |
-| `mobile.custom-app-enforcement` | Window-wide enforcement and a rescan on list change, removal of every package name from `Log.*` with its gate, observation of whether `block` can stop an app and how long content shows before cover |
-| `mac-daemon.custom-app-block` | Launch and activation observers, repeat-hide after the grace period, no use of `WindowSuppression`'s cooldown |
-| `mobile.custom-app-panel`, `mac-daemon.custom-app-panel` | The honest labels and the coverage note of decision 3, manual identity entry, the removal cost stated at add time, refusal of `never` identities, and the derived tokens shown for confirmation |
-| `net-shield.keyword-rule` | The keyword rule kind of decision 12: token minimum, stoplist, label matching, precedence after the allowlist; the stoplist changes only through this record |
-| `mitm-proxy.keyword-rule` | Refuse a CONNECT authority or plain HTTP host that a keyword rule matches; depends on `mitm-proxy.domain-blocklist` |
+| Step                                                         | Must do, beyond its title                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mobile.custom-app-core`                                     | Matcher, idempotent add, removal request/confirm/expiry, store with the backup test, protected-set resolution and the `never` rating at check time, token derivation, the vectors in decisions 5, 6, 8 and 12, a test that nothing writes an identity into `TamperEntry.detail`   |
+| `mac-daemon.custom-app-core`                                 | The same, except the matcher and token eligibility come from `net-shield-ffi` and are not ported, with the monotonic sleep-surviving clock, the file mode and backup exclusion, and the no-logging gate. Depends on `mac-daemon.protection-schedule`                              |
+| `mobile.custom-app-enforcement`                              | Window-wide enforcement and a rescan on list change, removal of every package name from `Log.*` with its gate, observation of whether `block` can stop an app and how long content shows before cover                                                                             |
+| `mac-daemon.custom-app-block`                                | Launch and activation observers, repeat-hide after the grace period, no use of `WindowSuppression`'s cooldown                                                                                                                                                                     |
+| `mobile.custom-app-panel`, `mac-daemon.custom-app-panel`     | The honest labels and the coverage note of decision 3, manual identity entry, the removal cost stated at add time, refusal of `never` identities, and the derived tokens shown for confirmation                                                                                   |
+| `net-shield.keyword-rule`                                    | The keyword rule kind of decision 12: token minimum, stoplist, label matching, precedence after the allowlist; the stoplist changes only through this record                                                                                                                      |
+| `mitm-proxy.keyword-rule`                                    | Refuse a CONNECT authority or plain HTTP host that a keyword rule matches; depends on `mitm-proxy.domain-blocklist`                                                                                                                                                               |
 | `mobile.custom-app-domains`, `mac-daemon.custom-app-domains` | Feed a confirmed app's tokens to the DNS path (Android) or the proxy (macOS), observed: a name carrying the token is refused, an unrelated name is not, and the tokens follow the entry and its removal. Needs `net-shield.keyword-rule` (and `mitm-proxy.keyword-rule` on macOS) |
 
 ## Rejected alternatives
 
-| Alternative | Why not |
-|---|---|
-| Match on display name | Names are localized, renamed and spoofable; the identity is the only stable key |
-| `forceTerminate()` for macOS `block` | Discards unsaved work; `WindowSuppression.swift` chose hide over close for this reason |
-| `QUERY_ALL_PACKAGES` on Android | Broader than needed to list launchable apps and a wider package-visibility grant to hold |
-| A Rust crate with UniFFI for the lowering rule and token derivation | A new cross-platform contract for trivial pure functions. The matcher is the exception, for the reason in decision 15 |
-| Record each block in the tamper log | A usage history of the person's chosen apps; the log is for the guard, not for activity |
-| Immediate removal | Defeats requirement 3 as it would defeat it for disarm |
-| Check the protected set only when adding | The Android launcher role and a mutable macOS set change after add; a check at add time either exempts a listed launcher or loops home into the app |
-| The wall clock for the cooldown | User-settable on both platforms |
-| A short undo window for every newly added app | Owner review: a loophole for every app to fix a mistake only some apps can make dangerous. Replaced by the `never` rating of decision 8 |
-| A per-app `hide` mode | Owner review: hiding text and images is app-wide and decided by the text policy and the image classifier; a per-app cover is not that, and is not needed |
+| Alternative                                                         | Why not                                                                                                                                                  |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Match on display name                                               | Names are localized, renamed and spoofable; the identity is the only stable key                                                                          |
+| `forceTerminate()` for macOS `block`                                | Discards unsaved work; `WindowSuppression.swift` chose hide over close for this reason                                                                   |
+| `QUERY_ALL_PACKAGES` on Android                                     | Broader than needed to list launchable apps and a wider package-visibility grant to hold                                                                 |
+| A Rust crate with UniFFI for the lowering rule and token derivation | A new cross-platform contract for trivial pure functions. The matcher is the exception, for the reason in decision 15                                    |
+| Record each block in the tamper log                                 | A usage history of the person's chosen apps; the log is for the guard, not for activity                                                                  |
+| Immediate removal                                                   | Defeats requirement 3 as it would defeat it for disarm                                                                                                   |
+| Check the protected set only when adding                            | The Android launcher role and a mutable macOS set change after add; a check at add time either exempts a listed launcher or loops home into the app      |
+| The wall clock for the cooldown                                     | User-settable on both platforms                                                                                                                          |
+| A short undo window for every newly added app                       | Owner review: a loophole for every app to fix a mistake only some apps can make dangerous. Replaced by the `never` rating of decision 8                  |
+| A per-app `hide` mode                                               | Owner review: hiding text and images is app-wide and decided by the text policy and the image classifier; a per-app cover is not that, and is not needed |
 
 ## What this does not cover
 
@@ -288,31 +288,31 @@ Given 2026-10-05 on the first draft:
 Three fresh-context runs, 2026-10-05, all by reading; none executed code, followed by the owner's
 review comments. Folded findings are listed; the rest are in "What this does not cover".
 
-| # | Lens | Finding | Resolved by |
-|---|---|---|---|
-| 1 | Bypass | The add path can lower a mode with no cooldown | moot after modes were dropped; decision 5 |
-| 2 | Bypass | Per-app cooldown adds nothing beyond disarm; a disarm window stops all enforcement, and the list may be edited while off (**changed the design**) | decisions 5 and 7 |
-| 3 | Bypass | The protected set is checked at add time; a listed launcher either loops or is exempt (**changed the design**) | decision 9 |
-| 4 | Bypass | macOS relaunch gets a 5-second window per cycle and a refused terminate falls to a user-undoable hide | decision 2 |
-| 5 | Bypass | The macOS list is user-writable, which makes the cooldown advisory | decision 16 |
-| 6 | Bypass | Android enforcement is foreground-event-only | decision 11 |
-| 7 | Bypass | Enumeration gaps leave apps unlistable | decision 10 |
-| 8 | Bypass | No clock named for macOS | decision 6 |
-| 9 | Intent | Android `block` and `hide` promise more than they do | decisions 3 and 4 |
-| 10 | Intent | A mistaken block of an essential app has no emergency path (**changed the design**) | decision 8 (the undo was rejected on owner review) |
-| 11 | Intent | The cooldown conflates a mistaken add with an impulse to lower | decision 8 |
-| 12 | Intent | A lowering is an attempt the accountability model would want, and nothing signals it | decision 14 |
-| 13 | Intent | No liveness signal that a block fired | decision 14 |
-| 14 | Legal and privacy | `pkg=` is logged in three places, not one (**changed the design**) | decision 13 |
-| 15 | Legal and privacy | The macOS no-logging rule is unenforced | decision 13 |
-| 16 | Legal and privacy | The macOS store has no stated permissions or backup exclusion | decision 13 |
-| 17 | Legal and privacy | The macOS confidentiality claim is overstated | decision 13, standard-account scope |
-| 18 | Legal and privacy | `allowBackup` is relied on without a test | decision 13 |
-| 19 | Legal and privacy | The inventory row was not committed to | decision 13 and this PR |
-| 20 | Legal and privacy | `TamperEntry.detail` is free text, so content-freeness rests on the vocabulary alone | decision 13 |
-| 21 | Legal and privacy | A pending lowering stores timing metadata | decision 13 |
-| 22 | Owner review | Name-matching domains for a listed app is wanted for the MVP (**changed the design**) | decision 12 |
-| 23 | Owner review | List what to revisit, audio and notifications first | "Revisit after the MVP" |
-| 24 | Owner review | A short undo for every app is a bad idea; rate apps by clues and refuse the life-sustaining (**changed the design**) | decision 8 |
-| 25 | Owner review | Per-app hide is not what was meant; hiding is app-wide (**changed the design**) | decision 4 |
-| 26 | Owner review | Consumer messengers are listable, work messengers and the named categories are not | decision 8 |
+| #   | Lens              | Finding                                                                                                                                           | Resolved by                                        |
+| --- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 1   | Bypass            | The add path can lower a mode with no cooldown                                                                                                    | moot after modes were dropped; decision 5          |
+| 2   | Bypass            | Per-app cooldown adds nothing beyond disarm; a disarm window stops all enforcement, and the list may be edited while off (**changed the design**) | decisions 5 and 7                                  |
+| 3   | Bypass            | The protected set is checked at add time; a listed launcher either loops or is exempt (**changed the design**)                                    | decision 9                                         |
+| 4   | Bypass            | macOS relaunch gets a 5-second window per cycle and a refused terminate falls to a user-undoable hide                                             | decision 2                                         |
+| 5   | Bypass            | The macOS list is user-writable, which makes the cooldown advisory                                                                                | decision 16                                        |
+| 6   | Bypass            | Android enforcement is foreground-event-only                                                                                                      | decision 11                                        |
+| 7   | Bypass            | Enumeration gaps leave apps unlistable                                                                                                            | decision 10                                        |
+| 8   | Bypass            | No clock named for macOS                                                                                                                          | decision 6                                         |
+| 9   | Intent            | Android `block` and `hide` promise more than they do                                                                                              | decisions 3 and 4                                  |
+| 10  | Intent            | A mistaken block of an essential app has no emergency path (**changed the design**)                                                               | decision 8 (the undo was rejected on owner review) |
+| 11  | Intent            | The cooldown conflates a mistaken add with an impulse to lower                                                                                    | decision 8                                         |
+| 12  | Intent            | A lowering is an attempt the accountability model would want, and nothing signals it                                                              | decision 14                                        |
+| 13  | Intent            | No liveness signal that a block fired                                                                                                             | decision 14                                        |
+| 14  | Legal and privacy | `pkg=` is logged in three places, not one (**changed the design**)                                                                                | decision 13                                        |
+| 15  | Legal and privacy | The macOS no-logging rule is unenforced                                                                                                           | decision 13                                        |
+| 16  | Legal and privacy | The macOS store has no stated permissions or backup exclusion                                                                                     | decision 13                                        |
+| 17  | Legal and privacy | The macOS confidentiality claim is overstated                                                                                                     | decision 13, standard-account scope                |
+| 18  | Legal and privacy | `allowBackup` is relied on without a test                                                                                                         | decision 13                                        |
+| 19  | Legal and privacy | The inventory row was not committed to                                                                                                            | decision 13 and this PR                            |
+| 20  | Legal and privacy | `TamperEntry.detail` is free text, so content-freeness rests on the vocabulary alone                                                              | decision 13                                        |
+| 21  | Legal and privacy | A pending lowering stores timing metadata                                                                                                         | decision 13                                        |
+| 22  | Owner review      | Name-matching domains for a listed app is wanted for the MVP (**changed the design**)                                                             | decision 12                                        |
+| 23  | Owner review      | List what to revisit, audio and notifications first                                                                                               | "Revisit after the MVP"                            |
+| 24  | Owner review      | A short undo for every app is a bad idea; rate apps by clues and refuse the life-sustaining (**changed the design**)                              | decision 8                                         |
+| 25  | Owner review      | Per-app hide is not what was meant; hiding is app-wide (**changed the design**)                                                                   | decision 4                                         |
+| 26  | Owner review      | Consumer messengers are listable, work messengers and the named categories are not                                                                | decision 8                                         |

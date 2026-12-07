@@ -40,11 +40,11 @@ tree that is still building apart from an app that exposes nothing.
 
 **Trap 2 above is wrong, and it was wrong in the direction that matters.** Measured on macOS 26.5:
 
-| Application | `AXManualAccessibility` write | Web content exposed |
-|---|---|---|
-| Chrome 151 | **rejected** — `kAXErrorAttributeUnsupported` (`-25205`) | yes, ~3s after any client starts reading |
-| Chrome 151, `AXEnhancedUserInterface` | **rejected** — `kAXErrorNotImplemented` (`-25208`) | — |
-| Obsidian, Todoist (Electron) | **accepted** — `kAXErrorSuccess` | **no** `AXWebArea`, still absent after 4s |
+| Application                           | `AXManualAccessibility` write                            | Web content exposed                       |
+| ------------------------------------- | -------------------------------------------------------- | ----------------------------------------- |
+| Chrome 151                            | **rejected** — `kAXErrorAttributeUnsupported` (`-25205`) | yes, ~3s after any client starts reading  |
+| Chrome 151, `AXEnhancedUserInterface` | **rejected** — `kAXErrorNotImplemented` (`-25208`)       | —                                         |
+| Obsidian, Todoist (Electron)          | **accepted** — `kAXErrorSuccess`                         | **no** `AXWebArea`, still absent after 4s |
 
 So the opt-in the plan called the fix is refused by the one application it was written for, and
 accepted by the ones where it changes nothing. What actually built Chrome's tree was **being an AX
@@ -52,7 +52,7 @@ client at all** — the first walk returned 65 nodes of toolbar chrome, and a wa
 seconds later returned the page's heading, body text, button label and image `alt` text. The write
 is kept: it is one ignored message, and it is the only lever there is on older Chromium builds.
 
-The *consequence* the plan drew is unchanged and is what to design around — **the first walk against
+The _consequence_ the plan drew is unchanged and is what to design around — **the first walk against
 a browser is legitimately thin, and only a repeated walk sees content**. `AccessibilityScanner`
 (session 4) walks on the OCR cadence and so gets this for free; a one-shot caller does not.
 
@@ -77,7 +77,7 @@ Four smaller findings:
   for the daemon, which only ever reads the frontmost app on the active Space, but it makes any
   "measure app X without focusing it" diagnostic unreliable.
 
-**Outstanding:** Safari's page *body* has not been confirmed extracted — Safari read fine (45 nodes
+**Outstanding:** Safari's page _body_ has not been confirmed extracted — Safari read fine (45 nodes
 of real window content) but every attempt to put the test page in front of it lost focus back to the
 terminal. Chrome proves the web-content path works; this is a 20-second manual re-run of
 `ax-text`, not a code question.

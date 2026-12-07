@@ -2,13 +2,13 @@
 
 Offline pipeline that fetches, merges, revalidates and signs the domain blocklist into an mmap'd FST artifact for `net-shield`. Also covers the shared `domain-normalize` crate (module 0).
 
-| | |
-|---|---|
-| Code | `packages/domain-blocklist/`, `packages/domain-normalize/` (Rust). |
-| Status | [packages-domain-blocklist](../../status/packages-domain-blocklist.md), [packages-domain-normalize](../../status/packages-domain-normalize.md) |
-| Next step | `python -m tools.plan.ledger next docs/components/domain-blocklist` |
-| Decision | [domain-blocklist-sourcing](../../decisions/domain-blocklist-sourcing.md) — read first; it carries the legal boundary |
-| Consumer | [net-shield](../net-shield/README.md) (its module 6 is specified here) |
+|           |                                                                                                                                                |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code      | `packages/domain-blocklist/`, `packages/domain-normalize/` (Rust).                                                                             |
+| Status    | [packages-domain-blocklist](../../status/packages-domain-blocklist.md), [packages-domain-normalize](../../status/packages-domain-normalize.md) |
+| Next step | `python -m tools.plan.ledger next docs/components/domain-blocklist`                                                                            |
+| Decision  | [domain-blocklist-sourcing](../../decisions/domain-blocklist-sourcing.md) — read first; it carries the legal boundary                          |
+| Consumer  | [net-shield](../net-shield/README.md) (its module 6 is specified here)                                                                         |
 
 ## Files here
 

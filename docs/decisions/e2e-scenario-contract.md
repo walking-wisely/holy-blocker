@@ -1,12 +1,12 @@
 # ADR: The local e2e scenario contract
 
-| Field | Value |
-|---|---|
-| **Status** | Accepted — design only; nothing here is built |
-| **Date** | 2026-10-02 |
-| **Owner** | Ivan Dutov |
-| **Supersedes** | — |
-| **Superseded by** | — |
+| Field             | Value                                         |
+| ----------------- | --------------------------------------------- |
+| **Status**        | Accepted — design only; nothing here is built |
+| **Date**          | 2026-10-02                                    |
+| **Owner**         | Ivan Dutov                                    |
+| **Supersedes**    | —                                             |
+| **Superseded by** | —                                             |
 
 ---
 
@@ -14,7 +14,7 @@
 
 [feature-demos-and-local-e2e.md](feature-demos-and-local-e2e.md) decided that regression runs locally, that a
 demo is a scenario with an interactive tail, and that a runner maps changed paths to scenarios, separates
-*environment not ready* from failure, and reports staleness. It left the contract unwritten, and a contract
+_environment not ready_ from failure, and reports staleness. It left the contract unwritten, and a contract
 that Android, macOS and later Windows scenarios all consume is a cross-platform architecture decision
 ([decision-tiers-and-red-teaming.md](decision-tiers-and-red-teaming.md)).
 
@@ -34,14 +34,14 @@ are listed under each decision; those that needed the owner are under "Decided b
 
 `demos/<feature>/scenario.toml` declares:
 
-| Field | Meaning |
-|---|---|
-| `id` | Stable scenario id, cited from `coverage.md` |
-| `platform` | `android`, `macos` or `windows` |
-| `covers` | Repo path prefixes whose change makes this scenario's result stale |
-| `proves` | `coverage.md` row ids this scenario can observe |
-| `does_not_prove` | Free text: what a pass here says nothing about (vendor skins, real devices, DoT) |
-| `preflight`, `run`, `interactive` | Commands. `interactive` is mandatory on a feature's final scenario |
+| Field                             | Meaning                                                                          |
+| --------------------------------- | -------------------------------------------------------------------------------- |
+| `id`                              | Stable scenario id, cited from `coverage.md`                                     |
+| `platform`                        | `android`, `macos` or `windows`                                                  |
+| `covers`                          | Repo path prefixes whose change makes this scenario's result stale               |
+| `proves`                          | `coverage.md` row ids this scenario can observe                                  |
+| `does_not_prove`                  | Free text: what a pass here says nothing about (vendor skins, real devices, DoT) |
+| `preflight`, `run`, `interactive` | Commands. `interactive` is mandatory on a feature's final scenario               |
 
 The runner finds manifests by globbing; there is no central path map. Existing smoke scripts are wrapped by a
 manifest, not moved.
@@ -85,7 +85,7 @@ behind it. It does not catch someone who writes both the note and the line.
 ### 4. The gate reports what it did not cover
 
 `tools/plan/e2e run` selects scenarios whose `covers` intersect the diff and prints, every time, `N changed paths
-covered by no scenario`. Zero scenarios selected is reported as *unverified*, never as success.
+covered by no scenario`. Zero scenarios selected is reported as _unverified_, never as success.
 
 An exit `2` on a step with `acceptance = "code"` lets the code merge. The PR records the missing capability, no
 coverage row is promoted, and the debt appears in `e2e stale`. This avoids the stranded-branch pattern that
@@ -129,11 +129,11 @@ These follow from [image-corpus-custody.md](image-corpus-custody.md),
 
 ## Decided by the owner
 
-| Question | Decision |
-|---|---|
-| Where a pass is recorded | Shared with collaborators, not one machine. Git notes keyed on the covered-path tree hash, per §3 |
-| Exit `2` on a `code` step | Merge; rows stay `Unverified` |
-| Who promotes a row to `Covered` | The owner confirms every promotion, batched per PR |
+| Question                        | Decision                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Where a pass is recorded        | Shared with collaborators, not one machine. Git notes keyed on the covered-path tree hash, per §3 |
+| Exit `2` on a `code` step       | Merge; rows stay `Unverified`                                                                     |
+| Who promotes a row to `Covered` | The owner confirms every promotion, batched per PR                                                |
 
 ## Rejected
 

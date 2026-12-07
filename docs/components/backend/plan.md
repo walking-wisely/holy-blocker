@@ -11,18 +11,18 @@ Read alongside [DESKTOP_SYNC_PLAN.md](../desktop/sync-plan.md) (section 1) and
 
 ## 1. What the backend owns
 
-| Responsibility | v1 | Phase 2 |
-|---|---|---|
-| Invite token store (UUID → status, partner contact) | Yes | — |
-| Partner-side landing page (`/invite/{token}`) | Yes | — |
-| Two-step email confirmation for partner | Yes | — |
-| Gate attempt notifications (email to partner) | Yes | — |
-| Weekly summary emails (cron, Monday 09:00) | Yes | — |
-| Milestone emails (7 / 30 / 90 / 180 / 365 days) | Yes | — |
-| Encouragement relay (partner → desktop notification) | Yes | — |
-| Partner unsubscribe | Yes | — |
-| Federated ML aggregation | No | Phase 2 |
-| Device HMAC enrollment | No | Phase 2 |
+| Responsibility                                       | v1  | Phase 2 |
+| ---------------------------------------------------- | --- | ------- |
+| Invite token store (UUID → status, partner contact)  | Yes | —       |
+| Partner-side landing page (`/invite/{token}`)        | Yes | —       |
+| Two-step email confirmation for partner              | Yes | —       |
+| Gate attempt notifications (email to partner)        | Yes | —       |
+| Weekly summary emails (cron, Monday 09:00)           | Yes | —       |
+| Milestone emails (7 / 30 / 90 / 180 / 365 days)      | Yes | —       |
+| Encouragement relay (partner → desktop notification) | Yes | —       |
+| Partner unsubscribe                                  | Yes | —       |
+| Federated ML aggregation                             | No  | Phase 2 |
+| Device HMAC enrollment                               | No  | Phase 2 |
 
 The desktop remains the authoritative source of all event data. The backend stores only:
 partnership metadata (invite tokens, partner name/email, streak value), and a queue of
@@ -225,7 +225,7 @@ The backend only needs to handle idempotent delivery.
 
 When the desktop is offline during a gate attempt, the partner notification email is
 sent when connectivity is restored (on next queue flush). The email timestamp in the
-body reflects the *original* `startedAt` / `outcomeAt` time, not the delivery time, so
+body reflects the _original_ `startedAt` / `outcomeAt` time, not the delivery time, so
 the partner sees the correct timeline even if the email arrives late.
 
 ---
@@ -247,21 +247,23 @@ generates the token itself so it can construct the link immediately without wait
 a network round-trip.
 
 Request:
+
 ```json
 {
-  "token":    "550e8400-e29b-41d4-a716-446655440000",
+  "token": "550e8400-e29b-41d4-a716-446655440000",
   "userName": "Ivan",
   "timezone": "Europe/Tallinn"
 }
 ```
 
 Response `201`:
+
 ```json
 {
-  "token":        "550e8400-e29b-41d4-a716-446655440000",
+  "token": "550e8400-e29b-41d4-a716-446655440000",
   "deviceSecret": "a1b2c3d4-...",
-  "inviteLink":   "https://holyblocker.app/invite/550e8400-...",
-  "expiresAt":    "2026-06-13T22:17:00Z"
+  "inviteLink": "https://holyblocker.app/invite/550e8400-...",
+  "expiresAt": "2026-06-13T22:17:00Z"
 }
 ```
 
@@ -280,6 +282,7 @@ Desktop polls this every 30 s while a pending invite is active.
 Auth: `Authorization: Bearer {deviceSecret}`
 
 Response:
+
 ```json
 {
   "status":      "pending",          // pending | active | expired | cancelled
@@ -320,9 +323,10 @@ Called immediately when the override gate opens (before outcome is known).
 Auth: `Authorization: Bearer {deviceSecret}`
 
 Request:
+
 ```json
 {
-  "eventId":   "uuid",
+  "eventId": "uuid",
   "startedAt": "2026-06-06T20:00:00Z",
   "deviceName": "Ivan's Laptop"
 }
@@ -331,7 +335,8 @@ Request:
 Response `201 { "eventId": "uuid" }`.
 
 Triggers immediate email to partner:
-> *"Ivan attempted to disable Holy Blocker protection on Ivan's Laptop at 20:00."*
+
+> _"Ivan attempted to disable Holy Blocker protection on Ivan's Laptop at 20:00."_
 
 No-op (200) if `status != active`.
 
@@ -344,6 +349,7 @@ Called when the gate resolves (cancelled or protection disabled).
 Auth: `Authorization: Bearer {deviceSecret}`
 
 Request:
+
 ```json
 {
   "outcome":   "cancelled",    // cancelled | disabled
@@ -368,13 +374,14 @@ formats and sends the summary email; it does not compute stats itself.
 Auth: `Authorization: Bearer {deviceSecret}`
 
 Request:
+
 ```json
 {
-  "weekStart":        "2026-06-01",
-  "blocked":          14,
-  "warned":           3,
+  "weekStart": "2026-06-01",
+  "blocked": 14,
+  "warned": 3,
   "overrideAttempts": 0,
-  "streakDays":       12
+  "streakDays": 12
 }
 ```
 
@@ -392,6 +399,7 @@ ignored (to handle desktop retries).
 Auth: `Authorization: Bearer {deviceSecret}`
 
 Request:
+
 ```json
 {
   "days": 30
@@ -410,6 +418,7 @@ Called from the partner's "Send encouragement" web page (no auth — token in UR
 the capability).
 
 Request:
+
 ```json
 {
   "message": "Proud of you"     // free text, max 200 chars, or preset key
@@ -430,11 +439,10 @@ encouragement messages not yet picked up.
 Auth: `Authorization: Bearer {deviceSecret}`
 
 Response:
+
 ```json
 {
-  "items": [
-    { "id": "uuid", "message": "Proud of you", "sentAt": "2026-06-06T10:00:00Z" }
-  ]
+  "items": [{ "id": "uuid", "message": "Proud of you", "sentAt": "2026-06-06T10:00:00Z" }]
 }
 ```
 
@@ -447,6 +455,7 @@ Desktop acknowledges receipt. Marks items as picked up so they are not returned 
 Auth: `Authorization: Bearer {deviceSecret}`
 
 Request:
+
 ```json
 { "ids": ["uuid1", "uuid2"] }
 ```
@@ -466,6 +475,7 @@ Frontend fetches this to render the partner landing page. No auth required — t
 the path is the capability.
 
 Response:
+
 ```json
 {
   "status":    "pending",      // pending | expired | already_active
@@ -482,11 +492,13 @@ Returns `404` if the token does not exist. Returns `410` if expired or already a
 Partner submits name + email from the landing page form.
 
 Request:
+
 ```json
 { "name": "Sarah", "email": "sarah@example.com" }
 ```
 
 Response `202`:
+
 ```json
 { "message": "confirmation email sent" }
 ```
@@ -499,11 +511,13 @@ Sends a confirmation link email to `sarah@example.com`. The link points to the f
 Frontend calls this when the partner lands on `/invite/verify/{emailConfirmToken}`.
 
 Request:
+
 ```json
 { "emailConfirmToken": "..." }
 ```
 
 Response `200`:
+
 ```json
 { "partnerName": "Sarah" }
 ```
@@ -532,23 +546,23 @@ All limits are enforced in-process with a sliding-window token bucket. The key a
 window for each endpoint are listed below. Limits are tunable via environment variables
 (section 7).
 
-| Endpoint | Key | Window | Default limit | Reason |
-|---|---|---|---|---|
-| `POST /api/v1/invites` | IP | 1 hour | 5 | Prevent token flooding from a single source |
-| `GET /api/v1/invites/{token}/status` | token | 1 hour | 120 | Enforces ≤ 2 req/min polling cadence |
-| `DELETE /api/v1/invites/{token}` | token | 1 hour | 10 | Abuse prevention |
-| `DELETE /api/v1/invites/{token}/partner` | token | 1 hour | 10 | Abuse prevention |
-| `POST /api/v1/invites/{token}/gate-events` | token | 24 hours | 20 | Gate can't realistically open more often |
-| `PATCH /api/v1/invites/{token}/gate-events/{id}` | token | 24 hours | 20 | Mirrors gate-started limit |
-| `POST /api/v1/invites/{token}/weekly-summary` | token | 1 hour | 10 | Idempotent anyway; prevents retry storms |
-| `POST /api/v1/invites/{token}/milestones` | token | 1 hour | 10 | Idempotent anyway |
-| `GET /api/v1/invites/{token}/encouragements/pending` | token | 1 hour | 120 | Same cadence as status polling |
-| `POST /api/v1/invites/{token}/encouragements/ack` | token | 1 hour | 120 | Mirrors pending-poll |
-| `POST /api/v1/invites/{token}/encouragement` | token | 24 hours | 1 | One encouragement per day per partnership |
-| `GET /api/v1/public/invites/{token}` | IP | 1 hour | 60 | Prevent landing-page scraping |
-| `POST /api/v1/public/invites/{token}/confirm` | token | 1 hour | 5 | Prevent email-bombing the partner's address |
-| `POST /api/v1/public/invites/verify` | IP | 1 hour | 10 | Brute-force protection on confirm tokens |
-| `POST /api/v1/public/invites/{token}/unsubscribe` | token | 1 hour | 10 | Abuse prevention |
+| Endpoint                                             | Key   | Window   | Default limit | Reason                                      |
+| ---------------------------------------------------- | ----- | -------- | ------------- | ------------------------------------------- |
+| `POST /api/v1/invites`                               | IP    | 1 hour   | 5             | Prevent token flooding from a single source |
+| `GET /api/v1/invites/{token}/status`                 | token | 1 hour   | 120           | Enforces ≤ 2 req/min polling cadence        |
+| `DELETE /api/v1/invites/{token}`                     | token | 1 hour   | 10            | Abuse prevention                            |
+| `DELETE /api/v1/invites/{token}/partner`             | token | 1 hour   | 10            | Abuse prevention                            |
+| `POST /api/v1/invites/{token}/gate-events`           | token | 24 hours | 20            | Gate can't realistically open more often    |
+| `PATCH /api/v1/invites/{token}/gate-events/{id}`     | token | 24 hours | 20            | Mirrors gate-started limit                  |
+| `POST /api/v1/invites/{token}/weekly-summary`        | token | 1 hour   | 10            | Idempotent anyway; prevents retry storms    |
+| `POST /api/v1/invites/{token}/milestones`            | token | 1 hour   | 10            | Idempotent anyway                           |
+| `GET /api/v1/invites/{token}/encouragements/pending` | token | 1 hour   | 120           | Same cadence as status polling              |
+| `POST /api/v1/invites/{token}/encouragements/ack`    | token | 1 hour   | 120           | Mirrors pending-poll                        |
+| `POST /api/v1/invites/{token}/encouragement`         | token | 24 hours | 1             | One encouragement per day per partnership   |
+| `GET /api/v1/public/invites/{token}`                 | IP    | 1 hour   | 60            | Prevent landing-page scraping               |
+| `POST /api/v1/public/invites/{token}/confirm`        | token | 1 hour   | 5             | Prevent email-bombing the partner's address |
+| `POST /api/v1/public/invites/verify`                 | IP    | 1 hour   | 10            | Brute-force protection on confirm tokens    |
+| `POST /api/v1/public/invites/{token}/unsubscribe`    | token | 1 hour   | 10            | Abuse prevention                            |
 
 Authenticated endpoints (those requiring `Authorization: Bearer`) return `401` before
 the rate-limit check, so an attacker probing with wrong tokens does not consume quota
@@ -561,16 +575,16 @@ against a legitimate device.
 All emails are plain-text with an HTML alternative. Each template receives a small data
 struct; no template reaches into the database directly.
 
-| Template | Trigger | Recipient |
-|---|---|---|
-| `partner_confirm` | POST /invite/{token}/confirm | partner |
-| `gate_attempt` | POST /gate-events | partner |
-| `gate_outcome` | PATCH /gate-events/{id} | partner |
-| `weekly_summary` | POST /weekly-summary | partner |
-| `milestone` | POST /milestones | partner |
-| `encouragement_receipt` | (optional) confirmation to partner after send | partner |
-| `partner_removed` | DELETE /partner | partner |
-| `partner_unsubscribed` | GET /unsubscribe | partner (confirmation) |
+| Template                | Trigger                                       | Recipient              |
+| ----------------------- | --------------------------------------------- | ---------------------- |
+| `partner_confirm`       | POST /invite/{token}/confirm                  | partner                |
+| `gate_attempt`          | POST /gate-events                             | partner                |
+| `gate_outcome`          | PATCH /gate-events/{id}                       | partner                |
+| `weekly_summary`        | POST /weekly-summary                          | partner                |
+| `milestone`             | POST /milestones                              | partner                |
+| `encouragement_receipt` | (optional) confirmation to partner after send | partner                |
+| `partner_removed`       | DELETE /partner                               | partner                |
+| `partner_unsubscribed`  | GET /unsubscribe                              | partner (confirmation) |
 
 The desktop receives no emails — all feedback to the user is via in-app IPC. There is
 no user account, login, or password.
@@ -692,6 +706,7 @@ Use `net/http/httptest` — no real network, no real SMTP. The email sender is r
 with a `*CapturingMailer` that records sent messages in memory.
 
 Cover the full HTTP contract for each endpoint:
+
 - Correct status codes for happy path
 - `401` when `deviceSecret` is wrong or missing
 - `404` / `410` / `409` for invalid or mismatched tokens

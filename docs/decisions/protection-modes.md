@@ -4,11 +4,11 @@
 
 Three protection modes: `full`, `warn`, `off`.
 
-| Mode | Scans run | Block verdict | Warn verdict |
-|---|---|---|---|
-| `full` | yes | blocks / severs | interstitial shown, traffic passes |
-| `warn` | yes | interstitial shown, traffic passes | interstitial shown, traffic passes |
-| `off` | no | — | — |
+| Mode   | Scans run | Block verdict                      | Warn verdict                       |
+| ------ | --------- | ---------------------------------- | ---------------------------------- |
+| `full` | yes       | blocks / severs                    | interstitial shown, traffic passes |
+| `warn` | yes       | interstitial shown, traffic passes | interstitial shown, traffic passes |
+| `off`  | no        | —                                  | —                                  |
 
 Phase 1 (net-shield domain/IP blocklist) is **not** affected by mode. It always runs.
 Only the content-analysis layers (text gauntlet, image sandbox, video watchdog, daemon
@@ -75,7 +75,7 @@ per-request policy decision. It is always-on for two reasons:
 1. It is the cheapest layer by orders of magnitude — a radix tree lookup costs
    microseconds, costs nothing in latency for allowed traffic.
 2. Known-unholy domains should never reach the proxy regardless of mode. The mode exists
-   to soften or suspend the *content-analysis* response, not to allow traffic to known
+   to soften or suspend the _content-analysis_ response, not to allow traffic to known
    bad actors.
 
 A future "emergency bypass" feature (for legitimate domains that appear on the blocklist)

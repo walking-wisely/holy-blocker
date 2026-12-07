@@ -1,12 +1,12 @@
 # ADR: Feature demos and local e2e regression
 
-| Field | Value |
-|---|---|
-| **Status** | Accepted — design only; nothing here is built |
-| **Date** | 2026-10-01 |
-| **Owner** | Ivan Dutov |
-| **Supersedes** | — |
-| **Superseded by** | — |
+| Field             | Value                                         |
+| ----------------- | --------------------------------------------- |
+| **Status**        | Accepted — design only; nothing here is built |
+| **Date**          | 2026-10-01                                    |
+| **Owner**         | Ivan Dutov                                    |
+| **Supersedes**    | —                                             |
+| **Superseded by** | —                                             |
 
 ---
 
@@ -27,10 +27,10 @@ a live pass finds that no unit test can reach.
 
 Each plan declares, per behaviour, which layer proves it:
 
-| Layer | Runs | Proves |
-|---|---|---|
-| Unit | Everywhere, CI | Pure logic: policy, parsers, state machines |
-| Integration | CI where the host allows | Package seams: FFI, IPC framing, ledger tooling |
+| Layer        | Runs                                               | Proves                                           |
+| ------------ | -------------------------------------------------- | ------------------------------------------------ |
+| Unit         | Everywhere, CI                                     | Pure logic: policy, parsers, state machines      |
+| Integration  | CI where the host allows                           | Package seams: FFI, IPC framing, ledger tooling  |
 | E2E scenario | **Locally**, on the owner's machine or an emulator | A real process on a real OS doing the real thing |
 
 Anything an e2e scenario can observe never reaches the owner. `acceptance = "observation"`
@@ -119,7 +119,7 @@ Each is a measured finding recorded in `docs/components/mac-daemon/plan.md` or
 does not point at the cause.
 
 - **Never validate a TCC path from a shell.** A CLI launched from a terminal has its grant
-  attributed to the *responsible process* (Terminal/iTerm), so it appears to work and then
+  attributed to the _responsible process_ (Terminal/iTerm), so it appears to work and then
   evaporates under `launchd`. Scenarios drive the signed bundle under the LaunchAgent.
 - **Grants belong to a signing identity.** An unsigned or ad-hoc-signed rebuild invalidates
   them; the cdhash-derived signature changes every build. Use `HOLY_BLOCKER_SIGNING_IDENTITY`.
@@ -153,7 +153,7 @@ does not point at the cause.
 Recorded in `apps/mobile/` plans and `CLAUDE.md`; the target is the android-36 arm64 emulator.
 
 - **Assert both directions.** A missing `INTERNET` permission looks exactly like the filter
-  working: blocked names refused, permitted ones silently unanswered. Assert on a *positive*
+  working: blocked names refused, permitted ones silently unanswered. Assert on a _positive_
   output (`ping` success), never an error string, or a broken guard reads as a pass.
 - **netd answers from cache.** `ndc resolver flushnetdns` fails silently for a non-root shell,
   so the smoke script reboots to get a cold cache. A DNS scenario inherits that cost.

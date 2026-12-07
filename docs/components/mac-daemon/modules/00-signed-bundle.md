@@ -12,7 +12,7 @@ obtained on Monday stops applying the first time `swift build` runs, and the fai
 
 **The trap that will actually cost a day, though, is the responsible-process rule.** When a
 command-line binary is launched from a terminal, TCC does not attribute the request to the binary —
-it attributes it to the *responsible process*, which is Terminal.app or iTerm. So the first run
+it attributes it to the _responsible process_, which is Terminal.app or iTerm. So the first run
 pops a prompt naming the terminal, the developer grants it, capture starts working, and the
 conclusion "permissions are handled" is wrong in three ways at once: the grant belongs to the
 terminal, it covers every other tool run from that terminal, and it evaporates the moment the
@@ -25,8 +25,8 @@ What module 0 therefore has to produce:
   `CFBundleIdentifier` and the usage-description strings, since a bundle is the only artifact TCC
   will hold a durable grant against.
 - A **stable signing identity**. A Developer ID certificate is the correct answer; a self-signed
-  certificate in the login keychain is an acceptable development stand-in *provided it is the same
-  certificate across rebuilds* — that is the property that matters, not the certificate's
+  certificate in the login keychain is an acceptable development stand-in _provided it is the same
+  certificate across rebuilds_ — that is the property that matters, not the certificate's
   provenance.
 - A `launchd` job (`LaunchDaemon` for the privileged Layer 1 half, `LaunchAgent` for the Layer 2
   half — capture and AppKit need a GUI session and cannot run in the daemon context). This split is
@@ -50,8 +50,8 @@ pbxproj format is hostile to review.
 The script stayed a script: it builds the binary and asks it to bundle itself, so the tested
 `AppBundle` code is the only description of the layout and the shell holds no duplicate plist.
 
-Verified live: `HolyBlockerDaemon.app` assembles, signs, passes `codesign --verify` as *"valid on
-disk"* and *"satisfies its Designated Requirement"*, resolves as `com.holyblocker.daemon` through
+Verified live: `HolyBlockerDaemon.app` assembles, signs, passes `codesign --verify` as _"valid on
+disk"_ and _"satisfies its Designated Requirement"_, resolves as `com.holyblocker.daemon` through
 `Bundle`, and the LaunchAgent **bootstraps into `gui/501`, reaches `state = running`, takes a
 permission baseline, and boots out cleanly**. Under launchd the responsible process is the agent
 itself rather than a terminal, which is the entire point of the exercise.
@@ -68,7 +68,7 @@ Five things the writing turned up:
    with `strings /System/Library/PrivateFrameworks/TCC.framework/Support/tccd | grep UsageDescription`
    rather than trusting a blog post.
 2. **A bare SwiftPM binary is already ad-hoc signed** — Apple silicon will not execute an unsigned
-   Mach-O at all. So the problem module 0 solves is *not* an absent signature; it is that the
+   Mach-O at all. So the problem module 0 solves is _not_ an absent signature; it is that the
    ad-hoc identity is derived from the `cdhash` and therefore changes on every build. `unsigned`
    is a state you will rarely actually see.
 3. **`Bundle.main.bundleURL` is the containing directory when there is no bundle**, not the

@@ -2,14 +2,14 @@
 
 Swift daemon for macOS. Layer 1: system proxy and CA trust for the MITM proxy. Layer 2: screen capture, accessibility text, overlay, window suppression.
 
-| | |
-|---|---|
-| Code | `native-modules/mac-daemon/` (Swift / SwiftPM). |
-| Status | [native-modules-mac-daemon](../../status/native-modules-mac-daemon.md) |
-| Next step | `python -m tools.plan.ledger next docs/components/mac-daemon` |
-| Decision | [content-interception](../../decisions/content-interception.md) "macOS — what carries over and what changes" |
-| Architecture | [edge-daemons](../../architecture/edge-daemons.md) |
-| Run tests with | `scripts/test.sh` from the package, never bare `swift test` |
+|                |                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------ |
+| Code           | `native-modules/mac-daemon/` (Swift / SwiftPM).                                                              |
+| Status         | [native-modules-mac-daemon](../../status/native-modules-mac-daemon.md)                                       |
+| Next step      | `python -m tools.plan.ledger next docs/components/mac-daemon`                                                |
+| Decision       | [content-interception](../../decisions/content-interception.md) "macOS — what carries over and what changes" |
+| Architecture   | [edge-daemons](../../architecture/edge-daemons.md)                                                           |
+| Run tests with | `scripts/test.sh` from the package, never bare `swift test`                                                  |
 
 ## Files here
 

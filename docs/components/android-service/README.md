@@ -2,10 +2,10 @@
 
 A planned `native-modules/android-service/` that was never created. The Android work shipped as `apps/mobile/`.
 
-| | |
-|---|---|
-| Code | None — the directory does not exist and will not. |
-| Status | Superseded |
+|        |                                                   |
+| ------ | ------------------------------------------------- |
+| Code   | None — the directory does not exist and will not. |
+| Status | Superseded                                        |
 
 ## Files here
 

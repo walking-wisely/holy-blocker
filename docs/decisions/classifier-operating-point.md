@@ -12,7 +12,7 @@ derived from a miss-budget sweep against a held-out evaluation set, not chosen
 by eye. **0.5 is not the threshold** and never was — it is an artefact of
 `argmax` over two logits.
 
-### A threshold belongs to a model *and* a geometry, and there is no built-in default
+### A threshold belongs to a model _and_ a geometry, and there is no built-in default
 
 Both halves of that are load-bearing, and getting it wrong has already happened
 here: an earlier constant baked into `packages/image-sandbox` had been carried
@@ -89,7 +89,7 @@ content gets through" is a product decision; "β = 2" is not.
 
 **Zero misses.** Achievable, at 70% over-blocking for the fine-tuned model. That
 is not a usable product, and the extreme tail is where the fine-tuned model is
-*worse* than the baseline. There is no threshold at which misses are free.
+_worse_ than the baseline. There is no threshold at which misses are free.
 
 **A fixed 0.5 threshold.** It is the default only because `argmax` over two
 logits implies it, and it happens to sit near the worst part of the trade for an
@@ -103,7 +103,7 @@ FN-averse product.
   balanced one: at a non-trivial over-block rate, a pass-through path for
   ambiguous verdicts is doing real work.
 - The threshold is model- **and geometry-** specific. It must be re-derived
-  after any retraining *or* any change to how images are fitted into the
+  after any retraining _or_ any change to how images are fitted into the
   model's input, because scores are not calibrated across either.
 - **Below the shorter-side size floor, nothing is classified at all** — the
   verdict is `Allow` without inference. That is a deliberate coverage decision,
@@ -113,7 +113,7 @@ FN-averse product.
 ## The screen path operates outside this measurement
 
 **Added when `image-sandbox` was wired into the macOS daemon (module 18).**
-Whatever threshold is configured is calibrated on a corpus of *images*. The
+Whatever threshold is configured is calibrated on a corpus of _images_. The
 daemon hands the same classifier, under the same tile-max geometry, a **screen
 frame** — and no measurement in this repository covers that distribution.
 
@@ -123,7 +123,7 @@ directions:
 - A screen frame is mostly application chrome. Tile-max was adopted precisely so
   a small explicit region in a large safe frame still blocks, so the geometry is
   right for this shape — but "small region, large safe background" is the
-  *typical* case on a screen rather than the tail case it was measured as.
+  _typical_ case on a screen rather than the tail case it was measured as.
 - Screen content is rendered rather than photographed: browser UI, text, flat
   colour fields. Nothing in the training corpus looks like a toolbar, and the
   over-block rate at any usable image threshold is already concentrated in
@@ -133,7 +133,7 @@ Neither effect is estimated, because estimating them needs a corpus of screen
 frames and this project deliberately does not collect one. The daemon therefore
 reports the score on every verdict — including allows — so the margin under
 the configured cut is observable in the log line rather than invisible.
-`ImageOutcome.Allow` carries an *optional* score for the same reason: a frame
+`ImageOutcome.Allow` carries an _optional_ score for the same reason: a frame
 that never reached the model is distinguishable from one the model scored at
 zero.
 
@@ -175,7 +175,7 @@ one, and nothing else would serve.
 What can be measured instead is `s(X)` against `s(pipeline(X))` over benign imagery
 composited into rendered UI. Because the pipeline's geometry — crop, scale,
 composite, overlay — is content-blind, a shift measured on benign images describes
-what it does to *any* image. A shift near zero licenses transferring the checkpoint's
+what it does to _any_ image. A shift near zero licenses transferring the checkpoint's
 own operating point onto the screen path; a shift that is not near zero is the
 quantified loss.
 

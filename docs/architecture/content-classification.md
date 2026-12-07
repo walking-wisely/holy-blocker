@@ -214,22 +214,22 @@ replace the original evidence with only the normalized text.
 
 10. OCR-confusion normalization
 
-   Add variants for common OCR mistakes such as `0/O`, `1/l/I`, `rn/m`, and
-   broken punctuation. Keep OCR-specific variants tied to OCR confidence and
-   source type. Text typed directly by a browser or accessibility API should not
-   need the same level of OCR repair.
+Add variants for common OCR mistakes such as `0/O`, `1/l/I`, `rn/m`, and
+broken punctuation. Keep OCR-specific variants tied to OCR confidence and
+source type. Text typed directly by a browser or accessibility API should not
+need the same level of OCR repair.
 
 11. Language-specific token rules
 
-   Apply only the language packs that were hinted or configured. Start with
-   curated keyword variants and phrase variants. Add stemming or lemmatization
-   only when tests show that manual variants are not enough for that language.
+Apply only the language packs that were hinted or configured. Start with
+curated keyword variants and phrase variants. Add stemming or lemmatization
+only when tests show that manual variants are not enough for that language.
 
 12. Candidate generation limits
 
-   Cap the number of variants per token/window. Normalization can otherwise
-   explode into many possible strings, making the engine slow and increasing
-   false positives.
+Cap the number of variants per token/window. Normalization can otherwise
+explode into many possible strings, making the engine slow and increasing
+false positives.
 
 Each normalization stage should produce structured candidates:
 
@@ -320,7 +320,7 @@ let the number of variants a rule author happens to enable drive the score
 instead of the rule's severity, which is how a suggestive term (+35) can reach
 a band meant for explicit phrases (+80).
 
-Repeated *occurrences* of a term do accumulate. Occurrences are counted within a
+Repeated _occurrences_ of a term do accumulate. Occurrences are counted within a
 single variant, since spans from different normalization views are not
 comparable to each other.
 

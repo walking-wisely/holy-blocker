@@ -15,10 +15,10 @@ what it holds on day one — feedback and gradients are a later phase of the sam
 naming it after the phase it does not have yet would misdescribe every early commit.
 
 **The export side does not exist either, and producing it is a deliverable of this plan.**
-`machine-learning`'s export contract is *decided* — see
+`machine-learning`'s export contract is _decided_ — see
 [machine-learning/plan.md § Export contract (decided)](../machine-learning/plan.md#export-contract-decided)
 — but it is **not implemented**. `export_tflite.py` today calls `create_classifier(...)`,
-loads the full checkpoint, and converts the entire model *including its head*, so the
+loads the full checkpoint, and converts the entire model _including its head_, so the
 flatbuffer emits logits rather than an embedding. Nothing anywhere writes a head-weights
 file. Read "terminates at the embedding" as an intention with no code behind it yet.
 
@@ -72,10 +72,10 @@ model.classifier[3]    Linear(1024 → 1000)         ← create_classifier repla
 **Decision: the cut lands after the Hardswish.** The embedding is the penultimate
 activation, and the head is the single final affine layer.
 
-| | embedding | head | params | f32 bytes |
-|---|---|---|---|---|
-| MobileNetV3-**Small** (deployed) | 1024-d | `Linear(1024 → 2)` | 2,050 | 8,200 |
-| MobileNetV3-**Large** (not adopted) | 1280-d | `Linear(1280 → 2)` | 2,562 | 10,248 |
+|                                     | embedding | head               | params | f32 bytes |
+| ----------------------------------- | --------- | ------------------ | ------ | --------- |
+| MobileNetV3-**Small** (deployed)    | 1024-d    | `Linear(1024 → 2)` | 2,050  | 8,200     |
+| MobileNetV3-**Large** (not adopted) | 1280-d    | `Linear(1280 → 2)` | 2,562  | 10,248    |
 
 Dropout is inference-inactive and disappears from the exported graph, so in practice it sits
 on neither side of the cut.
@@ -91,7 +91,7 @@ It has real advantages, and they are written down rather than dismissed:
 - **It is the interface this repo already speaks.** `model.py` names the constant
   `BACKBONE_FEATURE_DIM = 576`; `BackboneFeatures` already exists as an `nn.Module` emitting
   exactly that vector; and `features.py` / `extract.py` cache 576-d vectors as the
-  *permanent evaluation asset* — the artifact that lets the source corpus be deleted after a
+  _permanent evaluation asset_ — the artifact that lets the source corpus be deleted after a
   single pass. Choosing the Hardswish cut means training the head offline requires pushing
   those cached 576-d features through the frozen `classifier[0:2]` first. That is a few
   lines, but it is a real cost paid by every offline head fit, forever.
@@ -166,18 +166,18 @@ returned inconclusive and adoption is gated on an int8 export that has never bee
 `machine-learning`'s `labels.py` / `eval.py`. This crate takes it over for the part after
 the backbone, and must agree exactly:
 
-| Rule | Value | Source |
-|---|---|---|
-| Class order | index 0 `safe`, index 1 `explicit` | `labels.py` — `BINARY_LABELS`, pinned there rather than derived from sorted directory names precisely so it cannot silently invert |
-| Score | `softmax(logits)[1]` | `labels.py` / `eval.py:collect_predictions` |
-| Block | `score >= threshold` | `eval.py`; `>=`, not `>` |
-| On any error | Allow | `image-sandbox/src/sandbox.rs` — a fault here is not evidence about an image |
+| Rule         | Value                              | Source                                                                                                                             |
+| ------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Class order  | index 0 `safe`, index 1 `explicit` | `labels.py` — `BINARY_LABELS`, pinned there rather than derived from sorted directory names precisely so it cannot silently invert |
+| Score        | `softmax(logits)[1]`               | `labels.py` / `eval.py:collect_predictions`                                                                                        |
+| Block        | `score >= threshold`               | `eval.py`; `>=`, not `>`                                                                                                           |
+| On any error | Allow                              | `image-sandbox/src/sandbox.rs` — a fault here is not evidence about an image                                                       |
 
 **The default threshold is not a constant, and this crate ships no number.** See
 [classifier-operating-point.md](../../decisions/classifier-operating-point.md): a threshold
 belongs to a **(checkpoint, geometry) pair**, and this repo has already been burned by
 treating one as universal. `image-sandbox` shipped a provisional **0.20** — the 5%-miss
-threshold of the *superseded unfreeze-3 model* — while the deployed full-unfreeze checkpoint
+threshold of the _superseded unfreeze-3 model_ — while the deployed full-unfreeze checkpoint
 operates at **0.2717** under the evaluation centre crop and **0.4650** under the deployed
 tile-max geometry. Reusing the centre-crop number under tile-max over-blocks 14.73% against
 10.09%, with nothing failing to indicate it.
@@ -185,7 +185,7 @@ tile-max geometry. Reusing the centre-crop number under tile-max over-blocks 14.
 So: the threshold is a **configured field**, supplied by whoever knows which checkpoint and
 which geometry are in play. Any number written into this crate would be a guess about the
 caller's geometry. When the mobile image path picks its geometry, its threshold is
-re-derived from the miss-budget table for *that* pairing and passed in.
+re-derived from the miss-budget table for _that_ pairing and passed in.
 
 **The embedding is a versioned interface, not a float array.** An int8 backbone's scale and
 zero-point are part of the head's input contract, so a silently re-exported backbone
@@ -227,7 +227,7 @@ impl Head {
   number computed from the wrong vector. `HeadError::EmbeddingDim { expected, actual }`.
 - **A non-finite embedding is a typed error too.** A NaN arriving from a broken backbone
   propagates through the dot product, and `NaN >= threshold` is `false` — i.e. it fails
-  *open* by accident rather than by decision.
+  _open_ by accident rather than by decision.
 - **Subtract the row max before `exp`.** A 1024-dimensional dot product with unbounded
   weights overflows `f32::exp` readily, and `inf/inf` is NaN, which lands in the same
   accidental fail-open. `image-sandbox`'s `explicit_score` already does this; the two must
@@ -427,7 +427,7 @@ method      embedding_dim() -> u32
 ```
 
 `embedding_dim()` is on the surface because the Kotlin side must size the LiteRT output
-buffer from the *file*, not from a constant — see the Small/Large note above.
+buffer from the _file_, not from a constant — see the Small/Large note above.
 
 #### Reference documents
 
@@ -467,9 +467,13 @@ in this plan changes it.
 Alongside the flatbuffer, a sidecar `baseline-v0-embedding.json`:
 
 ```json
-{ "backbone_id": "mobilenet_v3_small-classifier.1-<sha256[:16]>",
-  "embedding_dim": 1024, "arch": "mobilenet_v3_small",
-  "cut": "classifier.1", "sha256": "..." }
+{
+  "backbone_id": "mobilenet_v3_small-classifier.1-<sha256[:16]>",
+  "embedding_dim": 1024,
+  "arch": "mobilenet_v3_small",
+  "cut": "classifier.1",
+  "sha256": "..."
+}
 ```
 
 **The `backbone_id` is derived from the exported artifact's own bytes.** That is the whole
@@ -542,8 +546,8 @@ enter the repo. A fixture built from a trained head would be a small checked-in 
 component that decides what is blockable, which is the one thing this repo keeps out of
 version control.
 
-Note the trap the tile-parity fixture already taught: build the fixture so a *positional* or
-*layout* error shows up. Random embeddings do this for free — a transposed or mis-strided
+Note the trap the tile-parity fixture already taught: build the fixture so a _positional_ or
+_layout_ error shows up. Random embeddings do this for free — a transposed or mis-strided
 `W` gives a visibly different logit — whereas a constant embedding would hide it.
 
 ## Implementation order
@@ -572,7 +576,7 @@ Note the trap the tile-parity fixture already taught: build the fixture so a *po
 
 Steps 1 and 2 are unblocked right now. Step 3 needs a checkpoint (several exist under
 `machine-learning/artifacts/`, gitignored). Step 5 is blocked on an exported artifact for
-*verification* only — it can be built and shown to fail open before one exists.
+_verification_ only — it can be built and shown to fail open before one exists.
 
 ## What this does not cover
 
@@ -581,7 +585,7 @@ Steps 1 and 2 are unblocked right now. Step 3 needs a checkpoint (several exist 
 - **Preprocessing and geometry.** `image-sandbox` owns the parity-tested transforms
   (`preprocess` for the evaluation centre crop, `preprocess_tiles` for the deployed tile-max
   geometry), each guarded by a torchvision-generated fixture. Do not reimplement either
-  here. Note tile-max means the *caller* runs the head once per tile and takes the max; this
+  here. Note tile-max means the _caller_ runs the head once per tile and takes the max; this
   crate scores one embedding at a time and has no opinion about how many there were.
 - **Choosing the threshold.** That is a `machine-learning` output per (checkpoint, geometry)
   pair — see [classifier-operating-point.md](../../decisions/classifier-operating-point.md).

@@ -184,11 +184,11 @@ Specification: [modules/08-overlay.md](modules/08-overlay.md).
 
    `license_gate` gained a `merged` parameter and now fails when a source that contributed entries
    has **no** snapshot at all — the license-only version of this check passed trivially on an
-   *omitted* snapshot, which is the cheaper mistake and the one this exists to catch, since module
+   _omitted_ snapshot, which is the cheaper mistake and the one this exists to catch, since module
    1's fetch-time check re-verified here is exactly what should have made an omission unreachable.
    It also fails on duplicate snapshots for one source (ambiguous coverage) and compares licenses
    case/whitespace-insensitively via the new `LicenseId::spdx_matches`, matching SPDX's own
-   identifier rule (an earlier exact-string comparison failed *closed*, correctly, but on a
+   identifier rule (an earlier exact-string comparison failed _closed_, correctly, but on a
    confusing message that invited "just add the lowercase spelling too" instead of fixing the
    comparison). **Explicitly not yet covered, and tracked as a gap rather than silently dropped:**
    a source's snapshot license drifting from its `SourceConfig.expected_license` pin, and the
@@ -501,32 +501,32 @@ Specification: [modules/08-overlay.md](modules/08-overlay.md).
    `AtomicU64 error_count` field, exposed via `CacheStore::error_count()` and logged as
    `cache_errors` on the "liveness sweep complete" line) while leaving the fallback behavior
    (treat as due/unknown) unchanged for every caller. <!-- step: domain-blocklist.cli -->
- 8. ~~`net-shield` integration — the precedence table and the shared `normalize()`, per module 6.~~
-    **Done.** `packages/net-shield/src/blocklist.rs` — `BlocklistArtifact` (a `fst::Map<Mmap>` that
-    owns the mapping, avoiding the plan's `Arc<Mmap>`-plus-`Map` self-reference while keeping the
-    reference-counted/reclaimable property), `load()` implementing the two-slot (`current/`→`previous/`
-    fallback) cold-start verification of signature then `fst_digest` then FST validity, and
-    `lookup()` doing the decision doc's scope-aware label-boundary exact-`get` lookups (never prefix
-    streaming, so `examplezzz.com` can't match an `example.com` apex). `DnsShield` now resolves the
-    module-6 precedence table (allowlist → explicit `DomainFilter` rules → FST → default) and
-    normalizes the query with `domain_normalize::normalize` — the *same* function the build uses.
-    `DomainFilter` gained `rule_for()` (distinguishing an explicit `Proxy` rule from the trie's
-    miss-default, which `lookup()` alone cannot) while `from_rules`/`lookup`/existing tests stay
-    untouched. The lookup-budget worker (`BlocklistLookup`) owns the artifact on one thread, answers
-    over a bounded channel keyed by the normalized domain, waits at most a caller-set budget (plan's
-    starting value 2 ms), falls back to a small LRU then the default on expiry while counting the
-    event, and deduplicates in-flight lookups. **Two explicit narrowings, recorded in
+8. ~~`net-shield` integration — the precedence table and the shared `normalize()`, per module 6.~~
+   **Done.** `packages/net-shield/src/blocklist.rs` — `BlocklistArtifact` (a `fst::Map<Mmap>` that
+   owns the mapping, avoiding the plan's `Arc<Mmap>`-plus-`Map` self-reference while keeping the
+   reference-counted/reclaimable property), `load()` implementing the two-slot (`current/`→`previous/`
+   fallback) cold-start verification of signature then `fst_digest` then FST validity, and
+   `lookup()` doing the decision doc's scope-aware label-boundary exact-`get` lookups (never prefix
+   streaming, so `examplezzz.com` can't match an `example.com` apex). `DnsShield` now resolves the
+   module-6 precedence table (allowlist → explicit `DomainFilter` rules → FST → default) and
+   normalizes the query with `domain_normalize::normalize` — the _same_ function the build uses.
+   `DomainFilter` gained `rule_for()` (distinguishing an explicit `Proxy` rule from the trie's
+   miss-default, which `lookup()` alone cannot) while `from_rules`/`lookup`/existing tests stay
+   untouched. The lookup-budget worker (`BlocklistLookup`) owns the artifact on one thread, answers
+   over a bounded channel keyed by the normalized domain, waits at most a caller-set budget (plan's
+   starting value 2 ms), falls back to a small LRU then the default on expiry while counting the
+   event, and deduplicates in-flight lookups. **Two explicit narrowings, recorded in
     `docs/engineering/coverage.md`:** (1) the SNI/Wintun path (`NetShield::process_packet`) still
-    uses `DomainFilter` alone — the FST is wired into the DNS path only, which is the plan's own
-    budget-section target; (2) `load()` has only ever met the two-slot layout written by this
-    module's test helper, never by module 7 `cli` (unbuilt), so the layout contract is defined and
-    tested against but not yet produced by the real pipeline. 25 new tests (22 in `blocklist.rs`
-    covering load verification/fallback, label-boundary scoping, precedence, the budget worker, and
-    end-to-end DNS, plus precedence tests; net-shield total 91 as of this pass — see the adversarial
-    review below, which adds one more test and brings the final total to 92). Consumed by nothing yet — the
-    daemon that constructs a `DnsShield` with a loaded artifact is a later wiring step.
+   uses `DomainFilter` alone — the FST is wired into the DNS path only, which is the plan's own
+   budget-section target; (2) `load()` has only ever met the two-slot layout written by this
+   module's test helper, never by module 7 `cli` (unbuilt), so the layout contract is defined and
+   tested against but not yet produced by the real pipeline. 25 new tests (22 in `blocklist.rs`
+   covering load verification/fallback, label-boundary scoping, precedence, the budget worker, and
+   end-to-end DNS, plus precedence tests; net-shield total 91 as of this pass — see the adversarial
+   review below, which adds one more test and brings the final total to 92). Consumed by nothing yet — the
+   daemon that constructs a `DnsShield` with a loaded artifact is a later wiring step.
 
-    **An adversarial review round (four parallel angle-scoped passes, one independently re-verifying
+   **An adversarial review round (four parallel angle-scoped passes, one independently re-verifying
     all four) found and fixed two real concurrency bugs in `BlocklistLookup`/`Worker`, neither caught
     by the shipped tests because none of them induce a panic.** `Worker::run` had no `catch_unwind`
     around the FST lookup: a panic there would kill the whole worker thread, silently degrading every
@@ -555,7 +555,7 @@ Specification: [modules/08-overlay.md](modules/08-overlay.md).
 
 The decision doc's mmap tradeoff (a rare, bounded major fault in exchange for reclaimability) and
 the 2 ms lookup budget are **unmeasured**. The point of this plan is that measuring a warm page
-cache and calling it a fault is the easy mistake, and the whole question is what a *cold* page
+cache and calling it a fault is the easy mistake, and the whole question is what a _cold_ page
 costs.
 
 **Primary measurement: the project's existing Android emulator.**
@@ -567,7 +567,7 @@ costs.
   not a synthetic one — the whole effect depends on where the FST's states physically land in the
   file.
 - **Caveat to record with the numbers:** the emulator's virtual disk is host-SSD-backed, so absolute
-  I/O time is optimistic against real eMMC or low-end UFS. The *fault mechanism* is authentic; the
+  I/O time is optimistic against real eMMC or low-end UFS. The _fault mechanism_ is authentic; the
   absolute milliseconds are not a floor for real hardware.
 
 **Secondary sanity check: macOS.** `sudo purge` plus an Instruments VM-Tracker pass, used only to
@@ -645,7 +645,7 @@ RFC 5891 alone specifies neither the mapping rules nor the encoding.
   domain-keyed FST.
 - **Incremental patching of the bulk `.fst` itself** — the FST ships monolithically and always will;
   `fst::Map` has no edit API and mutating a live mmap concurrently read by lookups is a correctness
-  hazard the design avoids rather than solves. What *is* now specified is a small, separately-signed
+  hazard the design avoids rather than solves. What _is_ now specified is a small, separately-signed
   fast-cadence tier alongside it (module 8, `overlay`) for additions/removals that can't wait for the
   next bulk rebuild — see module 8 and the decision doc's on-device-storage/distribution sections.
   Bulk pruning's justification is unchanged by this: bounded artifact size and reduced stale-hit

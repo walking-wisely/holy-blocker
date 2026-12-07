@@ -5,9 +5,9 @@
 > "I made a covenant with my eyes not to look lustfully at a young woman."
 > — Job 31:1 (NIV)
 
-*(All scripture quotations in this document are from the New International Version.
+_(All scripture quotations in this document are from the New International Version.
 For licensing notes on embedding NIV text in the distributed application, see
-[decisions/verse-pools.md](decisions/verse-pools.md).)*
+[decisions/verse-pools.md](decisions/verse-pools.md).)_
 
 Job's covenant was not a rule imposed from outside. It was a personal commitment, made
 before God, about what he would allow his eyes and his mind to dwell on. That covenant
@@ -77,7 +77,7 @@ content designed to enflame lust even without explicit imagery — is in scope. 
 classifiers broad enough to cover it reliably takes time and a training dataset that
 does not yet exist. The project will reach that wider scope incrementally. But the
 design principles and theological rationale are fixed from the start: the blocker
-should guard the mind against what is *unholy*, not just what is *illegal*.
+should guard the mind against what is _unholy_, not just what is _illegal_.
 
 > "Above all else, guard your heart, for everything you do flows from it."
 > — Proverbs 4:23 (NIV)
@@ -118,7 +118,7 @@ An admin or owner of the device can always uninstall any application. There is n
 technical countermeasure that fully prevents this. Holy Blocker does not pretend
 otherwise.
 
-What it does is make uninstall *costly* for the people who are most likely to act
+What it does is make uninstall _costly_ for the people who are most likely to act
 impulsively. On each supported platform the project will use the strongest mechanisms
 available:
 

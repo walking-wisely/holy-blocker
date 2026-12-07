@@ -6,7 +6,7 @@ verified against the source and (where marked) reproduced on an `android-36` emu
 The threat model is the one in [plan.md](plan.md) §7: the adversary is the phone's owner,
 mid-craving, with unlimited physical access. The bar is not "unbypassable" — it is that removal
 costs deliberate, sustained effort rather than a reflex. Items are ranked by
-*likelihood a real user finds it* × *how little effort it takes*.
+_likelihood a real user finds it_ × _how little effort it takes_.
 
 Anything requiring Device Owner is out of scope permanently — see plan.md §7.
 
@@ -40,7 +40,7 @@ Anything requiring Device Owner is out of scope permanently — see plan.md §7.
   now, not the first one matching the event's package, and the back action is gated on the matched
   window holding input focus. Verified in real split screen on an android-36 emulator, both
   directions. The premise was right and incomplete: the wrong-window read was real, but the
-  reason it mattered most turned out to be the *action*, not the matching. See
+  reason it mattered most turned out to be the _action_, not the matching. See
   [the closed investigation](#closed-2-split-screen) for what the emulator showed, including two
   things the item did not predict.
 
@@ -56,7 +56,7 @@ Anything requiring Device Owner is out of scope permanently — see plan.md §7.
 
 Introduced by the fix above and verified on an `android-36` emulator: now that the list's rows are
 visible, the list names this app, so the `SELF_IN_SETTINGS` catch-all ejects the user from it —
-including while the admin is *off*, when there is nothing on that screen to protect.
+including while the admin is _off_, when there is nothing on that screen to protect.
 
 **The protection mode shrank this to a corner.** Nothing is blocked until the user arms
 protection, so ordinary setup — enable the service, activate the admin, then arm — never meets it.
@@ -95,8 +95,8 @@ the matcher label is locale-independent.
 ### 3. SystemUI is entirely unwatched
 
 `watchesPackage` covers Settings and (now) the installers. `com.android.systemui` hosts Quick
-Settings and the accessibility floating panel. On AOSP the a11y panel toggles the *shortcut
-assignment* rather than the service enable-state, so it is probably not a direct disable route
+Settings and the accessibility floating panel. On AOSP the a11y panel toggles the _shortcut
+assignment_ rather than the service enable-state, so it is probably not a direct disable route
 on the verified target — but the package is invisible to the guard on builds we have no data
 about, and Xiaomi and Samsung both customise SystemUI heavily.
 
@@ -127,11 +127,11 @@ a reconnected guard reads the user's actual state instead of losing it.
 Recording these is the only available response, and it is the argument for the tamper log.
 Do not invent mitigations; do not write copy implying they are covered.
 
-| Bypass | Effort | Note |
-|---|---|---|
-| **Guest / secondary user** | 5 taps | Accessibility services are per-user; the guard does not exist there. Does not remove the app, but completely defeats the craving. `DISALLOW_USER_SWITCH` is owner-only. **Say this plainly in onboarding.** |
-| **Safe mode** | 4 taps, tutorial-tier | Third-party services do not run. `DISALLOW_SAFE_BOOT` is owner-only. A `BOOT_COMPLETED` receiver would let a boot with no service-connect be inferred as a safe-mode session. |
-| **adb** | needs a computer | `settings put secure enabled_accessibility_services ""` disables instantly with no UI. Arguably *correct* that this works — it is exactly the deliberate, sustained effort removal is supposed to cost. |
+| Bypass                     | Effort                | Note                                                                                                                                                                                                        |
+| -------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Guest / secondary user** | 5 taps                | Accessibility services are per-user; the guard does not exist there. Does not remove the app, but completely defeats the craving. `DISALLOW_USER_SWITCH` is owner-only. **Say this plainly in onboarding.** |
+| **Safe mode**              | 4 taps, tutorial-tier | Third-party services do not run. `DISALLOW_SAFE_BOOT` is owner-only. A `BOOT_COMPLETED` receiver would let a boot with no service-connect be inferred as a safe-mode session.                               |
+| **adb**                    | needs a computer      | `settings put secure enabled_accessibility_services ""` disables instantly with no UI. Arguably _correct_ that this works — it is exactly the deliberate, sustained effort removal is supposed to cost.     |
 
 The realistic detection surface for all three is a still-alive process noticing the change
 (`AccessibilityServiceStatus` already parses the setting) plus `onDisableRequested`, writing to a
@@ -140,7 +140,7 @@ tamper log whose entries survive the app being disabled.
 **Both halves are now built.** The log (plan.md step 9) records `onDisableRequested`, and a session
 that ended without an unbind is classified as an unclean stop at the next connect — verified
 against a force-stop, which is the shape of both the process kill and the OEM recents swipe. The
-*still-alive process* half is `GuardStatusService` (step 10): it polls the same secure setting,
+_still-alive process_ half is `GuardStatusService` (step 10): it polls the same secure setting,
 watches it through a `ContentObserver`, and writes `guard_unprotected` the moment protection is
 armed with nothing enforcing it. An `adb` disable was recorded inside the same second on an
 android-36 emulator, rather than at whatever later point the guard happened to be re-enabled.
@@ -155,7 +155,7 @@ or to record.
 Recorded so they are not re-investigated.
 
 - **Clearing app data** is not a release bypass — it clears the request, which makes the guard
-  stricter. This stays true only while the stored state is a *request* rather than a grant.
+  stricter. This stays true only while the stored state is a _request_ rather than a grant.
 - **Tripping the back-out bound** is not a walk-in. `CoverOnly` still shows the opaque,
   touch-swallowing cover, and `lastSurface` is a single field, so alternating surfaces resets the
   counter rather than accumulating. The alternating-surfaces half of this held only because one
@@ -239,13 +239,13 @@ nothing else. With it, `findAccessibilityNodeInfosByText` returns the row and th
 
 What the diagnostic ruled out, in the order the item ranked them:
 
-| Hypothesis | Verdict |
-|---|---|
+| Hypothesis                                                     | Verdict                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `flagIncludeNotImportantViews` unset — "the leading candidate" | **Wrong, and instructive.** Setting it does change the tree: the non-important containers (`content_frame`, `main_content`, `list_container`) reappear. The rows do not. It is not set today, because it widens what the service ingests in every app and buys nothing. |
-| `getChild()` returning null | **Ruled out.** `declared == fetched` at every node of the walk. |
-| Wrong window | **Ruled out.** `windows=1`. |
-| `refresh()` on the root | **Ruled out**, as the item guessed — `refresh=true` with `childCount` still 0. |
-| Stale node cache | Added during the investigation and also **ruled out**: `clearCache()` (API 33+) before each harvest changed nothing. |
+| `getChild()` returning null                                    | **Ruled out.** `declared == fetched` at every node of the walk.                                                                                                                                                                                                         |
+| Wrong window                                                   | **Ruled out.** `windows=1`.                                                                                                                                                                                                                                             |
+| `refresh()` on the root                                        | **Ruled out**, as the item guessed — `refresh=true` with `childCount` still 0.                                                                                                                                                                                          |
+| Stale node cache                                               | Added during the investigation and also **ruled out**: `clearCache()` (API 33+) before each harvest changed nothing.                                                                                                                                                    |
 
 Two further things were established while chasing it, and both matter more than the ranking did:
 

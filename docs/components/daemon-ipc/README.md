@@ -2,12 +2,12 @@
 
 Sans-IO Rust core for the channel between the root policy daemon and its clients (the Tauri panel and the user-level agent): framing, message schema, version handshake, session state machine, inbound limits, rate limiting, liveness and the shared test vectors. A UniFFI wrapper serves the Swift daemon; the panel links the crate directly.
 
-| | |
-|---|---|
-| Code | `packages/daemon-ipc/`, `packages/daemon-ipc-ffi/` (Rust). `daemon-ipc` exists; `daemon-ipc-ffi` is planned. |
-| Status | [packages-daemon-ipc](../../status/packages-daemon-ipc.md) |
-| Next step | `python -m tools.plan.ledger next docs/components/daemon-ipc` |
-| Decision | [daemon-ipc-and-process-model](../../decisions/daemon-ipc-and-process-model.md) |
+|           |                                                                                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code      | `packages/daemon-ipc/`, `packages/daemon-ipc-ffi/` (Rust). `daemon-ipc` exists; `daemon-ipc-ffi` is planned.                                        |
+| Status    | [packages-daemon-ipc](../../status/packages-daemon-ipc.md)                                                                                          |
+| Next step | `python -m tools.plan.ledger next docs/components/daemon-ipc`                                                                                       |
+| Decision  | [daemon-ipc-and-process-model](../../decisions/daemon-ipc-and-process-model.md)                                                                     |
 | Consumers | [desktop](../desktop/README.md) (panel), [mac-daemon](../mac-daemon/README.md) (root daemon and agent), [win-daemon](../win-daemon/README.md) later |
 
 ## Files here

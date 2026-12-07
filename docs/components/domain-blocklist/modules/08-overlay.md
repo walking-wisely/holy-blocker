@@ -7,9 +7,9 @@ src/overlay.rs
 ```
 
 **The problem this solves.** The bulk `.fst` (module 4) can only ever be rebuilt whole — `fst::Map`
-has no incremental-edit API, and the compression itself is a function of the *entire* sorted key
+has no incremental-edit API, and the compression itself is a function of the _entire_ sorted key
 set, so one added or removed key can shift which states downstream get merged. That rebuild is cheap
-on the pipeline's own build machine but is not the bottleneck: every *device* update, no matter how
+on the pipeline's own build machine but is not the bottleneck: every _device_ update, no matter how
 small the actual change, still costs a full-artifact re-download and a full sequential hash-verify
 (the decision doc's on-device storage section — verification reads every byte, by design, on every
 load). Waiting for the next monthly bulk rebuild to propagate a single newly-flagged domain, or an

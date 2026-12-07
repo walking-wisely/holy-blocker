@@ -5,7 +5,7 @@ and `machine-learning`.
 
 ## Thresholds and operating points
 
-- **A threshold belongs to a model *and* a geometry *and* an input distribution.** This project has
+- **A threshold belongs to a model _and_ a geometry _and_ an input distribution.** This project has
   shipped the wrong pairing more than once with nothing failing to indicate it, which is why no
   default threshold exists anywhere in the stack and every caller must supply one explicitly. A
   change that reintroduces a default is a finding.

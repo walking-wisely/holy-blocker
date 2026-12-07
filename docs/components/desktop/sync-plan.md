@@ -30,14 +30,14 @@ The v1 backend is a **lightweight notification and invite service**, not a feder
 coordinator. The two concerns are architecturally distinct and should not be conflated at
 this stage:
 
-| Concern | v1 scope |
-|---|---|
-| Partner invite flow | Yes — tokens, email, confirmation webhook |
-| Weekly summary delivery | Yes — scheduled email per active partner |
-| Gate attempt notifications | Yes — triggered by desktop IPC |
-| Federated ML aggregation | No — deferred to Phase 2 (no training data yet) |
-| Device HMAC enrollment | No — deferred to Phase 2 |
-| Enclave attestation | No — deferred to Phase 3 |
+| Concern                    | v1 scope                                        |
+| -------------------------- | ----------------------------------------------- |
+| Partner invite flow        | Yes — tokens, email, confirmation webhook       |
+| Weekly summary delivery    | Yes — scheduled email per active partner        |
+| Gate attempt notifications | Yes — triggered by desktop IPC                  |
+| Federated ML aggregation   | No — deferred to Phase 2 (no training data yet) |
+| Device HMAC enrollment     | No — deferred to Phase 2                        |
+| Enclave attestation        | No — deferred to Phase 3                        |
 
 ### Technology
 
@@ -69,6 +69,7 @@ technically wrong (it never resets, making it a meaningless increasing counter).
 **Resolution:** remove the "Clean since" concept entirely. Display the streak instead.
 
 The streak is already defined in `flows/partner-setup.md`:
+
 - Increments +1 day at midnight if no successful gate override occurred that day
 - Resets to 0 when protection mode transitions to `"off"` (gate cleared)
 - Does NOT reset on warn events, cancelled gate attempts, or Full ↔ Warn switches
@@ -80,18 +81,19 @@ can be removed (the only remaining use was the discarded counter):
 
 ```ts
 type StatsSummary = {
-  lifetimeBlocked: number
-  lifetimeWarned: number
-  weeklyBlocked: number
-  weeklyWarned: number
-  currentStreak: number         // days without a successful gate override
-  lastStreakResetAt: string | null  // ISO-8601; null if never reset
-  scoreHistogram: number[]
-  topWindows: { title: string; count: number }[]
-}
+  lifetimeBlocked: number;
+  lifetimeWarned: number;
+  weeklyBlocked: number;
+  weeklyWarned: number;
+  currentStreak: number; // days without a successful gate override
+  lastStreakResetAt: string | null; // ISO-8601; null if never reset
+  scoreHistogram: number[];
+  topWindows: { title: string; count: number }[];
+};
 ```
 
 `stats-store.ts` responsibilities expand to:
+
 - Track `currentStreak` and `lastStreakResetAt` in `userData/stats.json`
 - On app launch and at midnight, increment the streak if no override occurred since the
   last increment
@@ -99,6 +101,7 @@ type StatsSummary = {
 - Expose streak data via `getSummary()`
 
 `MonitorView.tsx` replaces the "Clean since" header with a streak display:
+
 - `{currentStreak} days` as the primary number
 - Milestone text at 7, 30, 90, 180, 365 days (inline banner, same as before)
 - "Your streak resets if protection is disabled" as a quiet sub-label
@@ -124,6 +127,7 @@ A full-screen overlay component rendered inside a dedicated frameless `BrowserWi
 created by the main process on demand.
 
 Responsibilities:
+
 - Receive `{ capturedFrameB64, score, category }` via a dedicated IPC channel
   (`warn:show`) when the BrowserWindow is created
 - Display `capturedFrameB64` as a blurred backdrop (`filter: blur(20px)`) — never stored,
@@ -138,6 +142,7 @@ Responsibilities:
   can be notified via named pipe
 
 **Main process changes (add to `ipc-handlers.ts` or a new `warn-overlay.ts`):**
+
 - Listen for `scan_event { action: "warn" }` messages from `DaemonIpc`
 - Check in-memory suppression map (window title → expiry timestamp); skip if suppressed
 - Create frameless `BrowserWindow` with `alwaysOnTop: true`, `transparent: true`,
@@ -154,10 +159,15 @@ so the overlay can use it as a blurred backdrop. This field is absent from the c
 ```ts
 type DaemonMessage =
   | { type: "heartbeat"; at: string }
-  | { type: "scan_event"; verdict: "block" | "warn" | "allow"; score: number;
-      windowTitle: string; at: string;
-      capturedFrameB64?: string }   // present for "warn" from daemon path
-  | { type: "status_update"; watchedWindows: number }
+  | {
+      type: "scan_event";
+      verdict: "block" | "warn" | "allow";
+      score: number;
+      windowTitle: string;
+      at: string;
+      capturedFrameB64?: string;
+    } // present for "warn" from daemon path
+  | { type: "status_update"; watchedWindows: number };
 ```
 
 **Implementation order:** add `WarnOverlay.tsx` between steps 6 and 7 of the current
@@ -166,6 +176,7 @@ implementation order (after MonitorView, before PolicyView).
 ### 2c. Partner setup uses invite-token model, not direct email entry
 
 `ipc-handlers.ts` currently specifies:
+
 - `accountability:get-config` → `{ partnerEmail: string | null }`
 - `accountability:set-config` → validates email and writes
 
@@ -185,7 +196,7 @@ partner's email. Instead:
 type AccountabilityStatus =
   | { state: "none" }
   | { state: "pending"; token: string; expiresAt: string }
-  | { state: "active"; partnerName: string }
+  | { state: "active"; partnerName: string };
 
 // accountability:generate-invite → { token: string; link: string; expiresAt: string }
 // accountability:cancel-invite → void (clears pending state, does not contact backend)
@@ -198,6 +209,7 @@ and the confirmed partner name (once active). Partner email is never held by the
 it lives on the backend and is used only for email delivery.
 
 **`PolicyView.tsx` (formerly "Settings") accountability section changes:**
+
 - State `"none"`: show "Add accountability partner" button
 - State `"pending"`: show invite link with copy button, quick-send options (email/messages),
   "Invite pending — waiting for [no name yet] to confirm", expiry date, and "Cancel" button;
@@ -290,7 +302,7 @@ or the main shell.
 The revised implementation order, incorporating the gaps above:
 
 1. `ipc-handlers.ts` — extract existing handler, add `daemon:get-events` stub,
-   add `daemon:flag-false-positive` *(was missing)*, wire `registerIpcHandlers` into `main.ts`
+   add `daemon:flag-false-positive` _(was missing)_, wire `registerIpcHandlers` into `main.ts`
 2. `daemon-ipc.ts` — named pipe client + reconnect loop; update `DaemonMessage` to
    include optional `capturedFrameB64` on warn events
 3. Wire `DaemonIpc` into `ipc-handlers.ts` — live status + ring buffer
@@ -301,10 +313,10 @@ The revised implementation order, incorporating the gaps above:
    `docs/decisions/verse-pools.md`; add Vite alias
 7. `MonitorView.tsx` — streak display (not "clean since"), weekly summary, histogram,
    top windows, live event list with false-positive flagging
-8. `WarnOverlay.tsx` + main-process overlay launcher *(was missing)*
+8. `WarnOverlay.tsx` + main-process overlay launcher _(was missing)_
 9. `PolicyView.tsx` — protection mode selector, threshold editor, accountability section
-   using the invite-token model *(not direct email)*
-10. `OnboardingView.tsx` *(was missing)*
+   using the invite-token model _(not direct email)_
+10. `OnboardingView.tsx` _(was missing)_
 11. `voice-adapter-electron.ts` + wire `packages/voice-gate` into `ipc-handlers.ts`;
     replace single `accountability:notify-override-attempt` with two-stage notifications
 12. `OverrideGateView.tsx`

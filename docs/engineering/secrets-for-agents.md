@@ -7,12 +7,12 @@ right place rather than in a `.env`.
 
 ## What will need one
 
-| Need | Secret | Who consumes it |
-|---|---|---|
-| Signed blocklist production | Blocklist signing key | `net-shield` signing tooling |
-| Release builds | Android keystore + passwords | `./gradlew assembleRelease` |
-| Model provisioning | Hub/registry token, if a model host requires one | ML export tooling |
-| PRs and CI inspection | GitHub auth | `gh` (already handled by `gh auth`, not by this scheme) |
+| Need                        | Secret                                           | Who consumes it                                         |
+| --------------------------- | ------------------------------------------------ | ------------------------------------------------------- |
+| Signed blocklist production | Blocklist signing key                            | `net-shield` signing tooling                            |
+| Release builds              | Android keystore + passwords                     | `./gradlew assembleRelease`                             |
+| Model provisioning          | Hub/registry token, if a model host requires one | ML export tooling                                       |
+| PRs and CI inspection       | GitHub auth                                      | `gh` (already handled by `gh auth`, not by this scheme) |
 
 ## Why not `.env`
 
@@ -37,7 +37,7 @@ macOS). File-shaped secrets such as a keystore live in a per-user directory outs
 worktree, and the keychain item holds the path and passphrase.
 
 **3. Commit a manifest of names, never values.**
-`secrets.toml` at the repo root maps a *profile* to the secrets it needs and the variable each
+`secrets.toml` at the repo root maps a _profile_ to the secrets it needs and the variable each
 becomes — for example `release = ["ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD"]`.
 CI uses the same names as GitHub Actions secrets, so a profile means the same thing locally
 and in CI.

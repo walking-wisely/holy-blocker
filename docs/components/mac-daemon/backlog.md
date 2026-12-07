@@ -10,7 +10,7 @@ therefore **no bypass route that is both easy and silent**, not prevention.
 
 ## Open
 
-### 1. `PermissionGate` has never seen a real *revocation*
+### 1. `PermissionGate` has never seen a real _revocation_
 
 **The grant half is closed.** In the first live e2e pass the agent held real Screen Recording and
 Accessibility grants under `launchd`, keyed to the `Holy Blocker Dev` certificate, and reported them
@@ -35,7 +35,7 @@ One thing stood between here and the grant half, and it is closed:
   `scripts/create-dev-signing-identity.sh` recreates or rotates it. See
   [signing-identity.md](signing-identity.md).
 
-**What closes it:** with the agent running and granted, revoke through *both* System Settings and
+**What closes it:** with the agent running and granted, revoke through _both_ System Settings and
 `tccutil reset ScreenCapture com.holyblocker.daemon`, and confirm each is reported. The whole claim
 of watching outcomes rather than routes is that one poll catches both, and that claim is still
 untested.
@@ -53,7 +53,7 @@ no monitor to notice it either.
 
 Partly mitigated as of the live pass: a block now hides the offending application
 (`WindowSuppression`), and a hidden application has no windows for Mission Control to preview. That
-covers content the daemon has *seen* — it does nothing for content it never scanned, which is
+covers content the daemon has _seen_ — it does nothing for content it never scanned, which is
 backlog item 3 below.
 
 Two directions when this is picked up, both explicitly not chosen yet:
@@ -67,7 +67,7 @@ Two directions when this is picked up, both explicitly not chosen yet:
   Prevention rather than detection, but it is a system-wide change to someone's machine and would
   need the same snapshot/restore discipline as `ProxyConfiguration`.
 
-**What closes it:** re-measure what Mission Control still exposes *after* per-window scanning and
+**What closes it:** re-measure what Mission Control still exposes _after_ per-window scanning and
 suppression are in place, then decide. It may turn out there is nothing left to reveal.
 
 ### 3. Only the focused window is ever scanned, so on-screen content escapes by losing focus
@@ -79,17 +79,17 @@ verdict flips to `allow` and **the overlay tears down while the text is still fu
 screen**. That is worse than a miss — it reads to the user as "cleared".
 
 **Partly mitigated, and the remaining half is the dangerous one.** A block now hides the offending
-application rather than only covering it (`WindowSuppression`), so content that has been *seen*
+application rather than only covering it (`WindowSuppression`), so content that has been _seen_
 cannot be revealed by unfocusing, by clicking the desktop, or through Mission Control — there is no
 window left. What is untouched is content that is never scanned in the first place: a second window
 beside the focused one, a video playing next to a chat, anything on a second display. That content
-never produces a verdict at all, so nothing is ever covered *or* hidden.
+never produces a verdict at all, so nothing is ever covered _or_ hidden.
 
 The cause is structural rather than a bug. `SystemAXProbe.focusedRoot()` reads
 `NSWorkspace.frontmostApplication` and then that application's `kAXFocusedWindowAttribute`; nothing
 else on screen is walked. Side-by-side windows, a video beside a chat, and anything on a second
 display are all invisible to the text path. Note the exact mirror of the Android split-screen
-finding in the root `AGENTS.md`: there, *every* watched window is evaluated, precisely because an
+finding in the root `AGENTS.md`: there, _every_ watched window is evaluated, precisely because an
 unfocused pane emits no accessibility events at all.
 
 Two directions, and they are not alternatives:
@@ -97,21 +97,21 @@ Two directions, and they are not alternatives:
 - **Walk every on-screen window, not just the focused one.** `AXWindows` on each
   `NSWorkspace.runningApplications` entry with `.regular` activation policy, worst-verdict-wins.
   Cost is the open question: `SystemAXProbe` budgets 0.5s per walk and that budget is per
-  *application*, so the 1s scan cadence cannot absorb a dozen of them. Needs a shared per-tick
+  _application_, so the 1s scan cadence cannot absorb a dozen of them. Needs a shared per-tick
   budget, skipping hidden/minimised applications, and probably a cheap change check before
   re-walking an application whose windows have not moved.
 - **OCR the captured frame**, which is focus-independent by construction and already has a cadence
   slot in `ScanLoop` reserved for it. **There is no OCR module in this plan at all** — the Layer 2
   module list goes capture → scanner → overlay with nothing between, even though `ScanLoop` splits
   an image cadence from an "OCR" one and the Windows daemon plan has the module. That is the real
-  long-term answer for unfocused *text* and it is currently unplanned work.
+  long-term answer for unfocused _text_ and it is currently unplanned work.
 
 **Narrowed by module 18, on the half that had nothing at all.** The image classifier
 (`ImageScanner`) reads the captured frame rather than the AX tree, so it is focus-independent by
 construction: a video beside a chat, a second window, anything on a captured display now produces a
-verdict without being frontmost. What it does *not* cover is **text** in an unfocused window, which
+verdict without being frontmost. What it does _not_ cover is **text** in an unfocused window, which
 the AX walk still only reads for the frontmost one and which no OCR module exists to catch. So the
-gap has gone from "unfocused content is invisible" to "unfocused *text* is invisible" — smaller, and
+gap has gone from "unfocused content is invisible" to "unfocused _text_ is invisible" — smaller, and
 differently shaped.
 
 Two limits on that narrowing, both real: the classifier only sees displays the daemon is capturing,
@@ -119,10 +119,10 @@ and its operating point was measured on images rather than screen frames (see
 [classifier-operating-point.md](../../decisions/classifier-operating-point.md)).
 
 **What closes it:** the AX half is still a bounded change worth doing — it needs no new module and no
-model. Closing it *fully* needs the OCR module, which is now the only unbuilt piece of the
+model. Closing it _fully_ needs the OCR module, which is now the only unbuilt piece of the
 focus-independence story rather than one of two.
 
-### 4. Can a *standard* user reset a Screen Recording grant?
+### 4. Can a _standard_ user reset a Screen Recording grant?
 
 **This blocks any tamper-resistance claim, and it is minutes of work on the right machine.**
 
@@ -133,13 +133,13 @@ TCC store rather than the per-user one, so it plausibly fails for a standard use
 "plausibly" is carrying the entire account model.
 
 **What closes it:** a real standard-user account on a Mac, and the same command run from it. If a
-standard user *can* run it, the standard-user configuration is worth much less than the model
+standard user _can_ run it, the standard-user configuration is worth much less than the model
 assumes and the plan needs revisiting rather than patching.
 
 ### 5. Safari's page body has not been confirmed through `AccessibilityText`
 
 Module 12 is verified against Chrome 151 — the full page content of a local test page came back,
-including image `alt` text. Safari's *window* reads fine too (45 nodes of real content), but its
+including image `alt` text. Safari's _window_ reads fine too (45 nodes of real content), but its
 **page body** was never confirmed: every attempt to put the test page in front of Safari lost focus
 back to the terminal, and reading Safari by bundle ID instead returned an empty `AXWindows` because
 its windows were on another Space.

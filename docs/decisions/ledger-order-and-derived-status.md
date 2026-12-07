@@ -1,12 +1,12 @@
 # ADR: Computed step order and derived step status
 
-| Field | Value |
-|---|---|
-| **Status** | Accepted |
-| **Date** | 2026-10-02 |
-| **Owner** | Ivan Dutov |
-| **Supersedes** | Decisions 3 and 4 and the "derive `done`" rejection in [per-step-ledger-files.md](per-step-ledger-files.md) |
-| **Superseded by** | — |
+| Field             | Value                                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Status**        | Accepted                                                                                                    |
+| **Date**          | 2026-10-02                                                                                                  |
+| **Owner**         | Ivan Dutov                                                                                                  |
+| **Supersedes**    | Decisions 3 and 4 and the "derive `done`" rejection in [per-step-ledger-files.md](per-step-ledger-files.md) |
+| **Superseded by** | —                                                                                                           |
 
 Tier: architecture, decided by the owner. It meets none of the escalation triggers in
 [decision-tiers-and-red-teaming.md](decision-tiers-and-red-teaming.md) (no ML, no
@@ -32,13 +32,13 @@ contradicts that.
 
 Measured facts the decision rests on, taken 2026-10-02:
 
-| Claim | Command | Result |
-|---|---|---|
-| A step already declares prerequisites | `grep -n depends_on tools/plan/ledger.py` | `depends_on` is in `STEP_KEYS`, with dangling-edge and cycle checks in `_dependency_problems` and `_cycles` |
-| Squash merges keep every commit body | `gh api repos/{owner}/{repo} --jq .squash_merge_commit_message` | `COMMIT_MESSAGES` |
-| Co-author lines follow the body | `git log master -1 --format=%b` | `Co-authored-by:` is appended after the body, so a step line is not the final trailer and must be matched as a line anywhere in the message |
-| Every CI job has history | `grep -n fetch-depth .github/workflows/ci-plan.yml` | only some jobs set `fetch-depth: 0` |
-| Repo auto-merge is on | `gh api repos/{owner}/{repo} --jq .allow_auto_merge` | `false` |
+| Claim                                 | Command                                                         | Result                                                                                                                                      |
+| ------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| A step already declares prerequisites | `grep -n depends_on tools/plan/ledger.py`                       | `depends_on` is in `STEP_KEYS`, with dangling-edge and cycle checks in `_dependency_problems` and `_cycles`                                 |
+| Squash merges keep every commit body  | `gh api repos/{owner}/{repo} --jq .squash_merge_commit_message` | `COMMIT_MESSAGES`                                                                                                                           |
+| Co-author lines follow the body       | `git log master -1 --format=%b`                                 | `Co-authored-by:` is appended after the body, so a step line is not the final trailer and must be matched as a line anywhere in the message |
+| Every CI job has history              | `grep -n fetch-depth .github/workflows/ci-plan.yml`             | only some jobs set `fetch-depth: 0`                                                                                                         |
+| Repo auto-merge is on                 | `gh api repos/{owner}/{repo} --jq .allow_auto_merge`            | `false`                                                                                                                                     |
 
 ## Decision
 
@@ -59,15 +59,14 @@ Measured facts the decision rests on, taken 2026-10-02:
    `acceptance`, `depends_on`, `verify`, `kind`, `group`, `difficulty`, `regressed_step`);
    it carries no `status` and no `evidence`. The state of a step is computed:
 
-   | State | Computed from |
-   |---|---|
-   | `done` | a commit reachable from the base branch that carries the step line, is not reverted, and changed the step's own files or a path it governs; for `acceptance = "code"` nothing more |
+   | State       | Computed from                                                                                                                                                                                                                                              |
+   | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `done`      | a commit reachable from the base branch that carries the step line, is not reverted, and changed the step's own files or a path it governs; for `acceptance = "code"` nothing more                                                                         |
    | `in-flight` | an open PR when `gh` is available, or a checked-out local worktree, whose branch carries the step line and is not already `done`. Replaces the stored `at-pr` and keeps its rule: an in-flight step is not offered again and does not satisfy a dependency |
-   | `merged` | the same commit on the base for an `acceptance = "observation"` or `"product"` step with no passing e2e record. It does not satisfy a dependency until observed, and `ledger next` reports "blocked on unobserved <id>" instead of going quiet |
-   | `pending` | none of the above |
+   | `merged`    | the same commit on the base for an `acceptance = "observation"` or `"product"` step with no passing e2e record. It does not satisfy a dependency until observed, and `ledger next` reports "blocked on unobserved <id>" instead of going quiet             |
+   | `pending`   | none of the above                                                                                                                                                                                                                                          |
 
    The rules that keep the derivation honest:
-
    - **The step line** is exactly `Step: <id>` at the start of a line of a commit message, parsed
      with an anchored pattern and compared by set membership, never by substring search. Indented
      and quoted lines do not count. It is a commit-message line, distinct from the
@@ -115,27 +114,27 @@ of the edges and labels, not of arrival.
 One fresh-context run on the bypass lens. Eight findings, all folded in; the ones that changed
 the design are marked.
 
-| # | Finding | Evidence | Resolved by |
-|---|---|---|---|
-| 1 | A reverted step still reads `done` (**changed the design**) | reproduced: `git revert` leaves the `Step:` line reachable | decision 4, revert rule |
-| 2 | A `Step:` line quoted, indented or pasted in a prose body forges `done` (**changed the design**) | reproduced: quoted and indented lines appear in `%b` | decision 4, strict line parse plus the path check in `done` |
-| 3 | A prefix id matches a loose grep | reproduced: `Step: foo` also matched `Step: foo-bar` | decision 4, anchored match and set membership |
-| 4 | A stale branch holds a step in flight forever; a squash-merged branch stays in flight; two agents start one step before either commits; a shallow clone reads everything pending (**changed the design**) | reproduced for the branch and shallow cases; the double-start is by design, unverified | decision 4, `done` wins, worktree-only in-flight, claim commit; the shallow guard below |
-| 5 | `landed` is a hand-editable done flag | design-level, unverified | decision 5, ancestor check and a `loop check` rejection |
-| 6 | `group` sorts case-sensitively and an ungrouped step breaks the sort key; cross-component edges bind to the wrong id | reproduced for the sort; `ledger.py` builds its id map per manifest | decision 2, label pattern, sentinel and explicit rule |
-| 7 | A squash names several steps; an observation step in a chain blocks everything silently | multi-line match reproduced; squash behaviour unverified | decision 4, one step per PR and the "blocked on unobserved" message |
-| 8 | Between this decision and the migration the validator and the new rule disagree | design-level, unverified | `engineering.ledger-derived-status` lands reader, validator and migration in one PR and tests that `status` and `evidence` are rejected after the cut |
+| #   | Finding                                                                                                                                                                                                   | Evidence                                                                               | Resolved by                                                                                                                                           |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | A reverted step still reads `done` (**changed the design**)                                                                                                                                               | reproduced: `git revert` leaves the `Step:` line reachable                             | decision 4, revert rule                                                                                                                               |
+| 2   | A `Step:` line quoted, indented or pasted in a prose body forges `done` (**changed the design**)                                                                                                          | reproduced: quoted and indented lines appear in `%b`                                   | decision 4, strict line parse plus the path check in `done`                                                                                           |
+| 3   | A prefix id matches a loose grep                                                                                                                                                                          | reproduced: `Step: foo` also matched `Step: foo-bar`                                   | decision 4, anchored match and set membership                                                                                                         |
+| 4   | A stale branch holds a step in flight forever; a squash-merged branch stays in flight; two agents start one step before either commits; a shallow clone reads everything pending (**changed the design**) | reproduced for the branch and shallow cases; the double-start is by design, unverified | decision 4, `done` wins, worktree-only in-flight, claim commit; the shallow guard below                                                               |
+| 5   | `landed` is a hand-editable done flag                                                                                                                                                                     | design-level, unverified                                                               | decision 5, ancestor check and a `loop check` rejection                                                                                               |
+| 6   | `group` sorts case-sensitively and an ungrouped step breaks the sort key; cross-component edges bind to the wrong id                                                                                      | reproduced for the sort; `ledger.py` builds its id map per manifest                    | decision 2, label pattern, sentinel and explicit rule                                                                                                 |
+| 7   | A squash names several steps; an observation step in a chain blocks everything silently                                                                                                                   | multi-line match reproduced; squash behaviour unverified                               | decision 4, one step per PR and the "blocked on unobserved" message                                                                                   |
+| 8   | Between this decision and the migration the validator and the new rule disagree                                                                                                                           | design-level, unverified                                                               | `engineering.ledger-derived-status` lands reader, validator and migration in one PR and tests that `status` and `evidence` are rejected after the cut |
 
 ## Rejected alternatives
 
-| Alternative | Why not |
-|---|---|
-| Keep a stored `status` and add a bot that flips it on merge | Needs a bot token and push rights to master, adds a commit per merge that races other merges, and still leaves a stored fact that can disagree with git |
-| Keep a stored `status` and reconcile it with a script | Two sources of truth that a script keeps in step; every failure of the script is a stale ledger again |
-| Marker order in `plan.md` | One shared file every step-adding PR edits, and an order two concurrent branches must negotiate. Superseded; [per-step-ledger-files.md](per-step-ledger-files.md) decision 3 |
-| A numeric `order` or filename prefix | Two inserts at the same position renumber each other |
-| Derive `done` from merged PRs by number or from `gh` alone | Needs network and auth; the line in the commit message is local to git. `gh` is used only to see an open PR |
-| GitHub Issues or Projects as the source of truth | Rejected in [per-step-ledger-files.md](per-step-ledger-files.md) and unchanged: not versioned with the code. A one-way mirror to a Project board stays compatible |
+| Alternative                                                 | Why not                                                                                                                                                                      |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep a stored `status` and add a bot that flips it on merge | Needs a bot token and push rights to master, adds a commit per merge that races other merges, and still leaves a stored fact that can disagree with git                      |
+| Keep a stored `status` and reconcile it with a script       | Two sources of truth that a script keeps in step; every failure of the script is a stale ledger again                                                                        |
+| Marker order in `plan.md`                                   | One shared file every step-adding PR edits, and an order two concurrent branches must negotiate. Superseded; [per-step-ledger-files.md](per-step-ledger-files.md) decision 3 |
+| A numeric `order` or filename prefix                        | Two inserts at the same position renumber each other                                                                                                                         |
+| Derive `done` from merged PRs by number or from `gh` alone  | Needs network and auth; the line in the commit message is local to git. `gh` is used only to see an open PR                                                                  |
+| GitHub Issues or Projects as the source of truth            | Rejected in [per-step-ledger-files.md](per-step-ledger-files.md) and unchanged: not versioned with the code. A one-way mirror to a Project board stays compatible            |
 
 ## What this does not cover
 
