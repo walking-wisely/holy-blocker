@@ -5,7 +5,7 @@ Part of the [Mobile plan](plan.md).
 Each of these cost real time and none is discoverable by reading the API docs.
 
 - **Never infer a settings identifier — dump it.** Of six written from plausible-looking names,
-  two were real. `Settings$DeviceAdminSettingsActivity` is an *alias* resolving to
+  two were real. `Settings$DeviceAdminSettingsActivity` is an _alias_ resolving to
   `com.android.settings/.Settings`, so guarding it would have matched every settings screen and
   locked the user out of their own device.
 - **`event.className` is not reliably delivered.** It rides on `TYPE_WINDOW_STATE_CHANGED`, and
@@ -25,7 +25,7 @@ Each of these cost real time and none is discoverable by reading the API docs.
 - **An event from another package is not the user leaving.** SystemUI fires content-changed events
   for the status bar over whatever is in front; treating one as a departure cancelled a guarded
   screen's whole re-look budget ~200 ms after it opened.
-- **`adb shell am start` needs `\$` escaped inside a quoted argument.** The *device* shell expands
+- **`adb shell am start` needs `\$` escaped inside a quoted argument.** The _device_ shell expands
   it, so `Settings$DeviceAdminSettingsActivity` silently becomes `.Settings` and launches the
   Settings homepage — which reads exactly like a guard that failed to fire on the right screen.
 - **A screen fires several window-state events while rendering** — three in ~800 ms. One
@@ -39,7 +39,7 @@ Each of these cost real time and none is discoverable by reading the API docs.
   See step 12.
 - **The `PROJECT_MEDIA` appop is checked when consent is granted, not while it is used.** Allowing
   it makes the consent activity return `RESULT_OK` without showing UI, which is what makes the
-  capture path scriptable at all; *denying* it does nothing to a projection already running.
+  capture path scriptable at all; _denying_ it does nothing to a projection already running.
 - **`am stopservice` cannot touch a non-exported service** — "Error stopping service", by design.
   There is no adb route into a service that is correctly locked down, which is a constraint on
   what a smoke test can assert rather than a bug to fix.
@@ -74,7 +74,7 @@ Each of these cost real time and none is discoverable by reading the API docs.
   Two more, both hit while verifying the protection mode: `am start` on an activity that is
   already top-most delivers the intent without resuming it, so `onResume` never runs and a
   scripted check reads stale UI (press HOME first); and tapping a control by its visible text can
-  hit the *status line* instead, because the copy above the button contains the button's own
+  hit the _status line_ instead, because the copy above the button contains the button's own
   wording — a confirm that silently taps a `TextView` looks exactly like a confirm that does not
   work. Match on `class="android.widget.Button"`, not on text alone.
 - **The NDK may not be under `$ANDROID_HOME`** — see the multi-root trap below.

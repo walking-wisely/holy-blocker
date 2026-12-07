@@ -29,7 +29,7 @@ Two things survive, and both are worth having:
   This is built-in framework behaviour rather than a policy call, so the deprecation does not
   touch it. Restricted Settings may also gate activating the admin for an app not installed
   through an app store (Android's CDD lists Device Admin among them from Android 15; not yet
-  confirmed on hardware here), in which case the *grant* needs the device PIN.
+  confirmed on hardware here), in which case the _grant_ needs the device PIN.
 - **`onDisableRequested()`** fires when the user asks to deactivate the admin, before
   deactivation takes effect and while they can still cancel, and may return a warning string. It
   records an attempt, not a completed deactivation.
@@ -53,7 +53,7 @@ ids instead, which are present on every event for that screen.
 
 ## The accessibility service is the enforcement mechanism
 
-The absence of a *policy API* lever does not mean disabling cannot be blocked. It means the
+The absence of a _policy API_ lever does not mean disabling cannot be blocked. It means the
 block is implemented by the accessibility service watching for the screens that would remove it,
 and ejecting the user before they arrive. This is what shipping blockers do — AppBlock's Strict
 Mode offers "block device settings", "disable AppBlock uninstalling", "block recent apps"
@@ -67,14 +67,14 @@ secondary affordance for explaining what happened, not the mechanism.
 
 The screens to guard:
 
-| Surface | Why |
-|---|---|
-| Settings → Accessibility (list and our entry) | the disable toggle |
+| Surface                                         | Why                                                                                                                                            |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings → Accessibility (list and our entry)   | the disable toggle                                                                                                                             |
 | **The system uninstall dialog for our package** | **reached by long-pressing the launcher icon — never touches Settings, so no settings identifier applies. Three taps and pure muscle memory.** |
-| Settings → Device admin apps | deactivation, which gates uninstall |
-| App Info for our own package | force-stop, clear data, uninstall |
-| Recents | swiping the app away can stop the service (see below) |
-| Split screen | lets a guarded screen be driven beside another app |
+| Settings → Device admin apps                    | deactivation, which gates uninstall                                                                                                            |
+| App Info for our own package                    | force-stop, clear data, uninstall                                                                                                              |
+| Recents                                         | swiping the app away can stop the service (see below)                                                                                          |
+| Split screen                                    | lets a guarded screen be driven beside another app                                                                                             |
 
 The uninstall dialog is matched on **self-mention only, never by class**: the installer is shared
 by every uninstall on the device, and blocking anything but our own package would stop the user
@@ -155,13 +155,13 @@ way to uninstall this app is through the front door — disarm, then remove it.
 `SharedPreferences` edge; `SettingsGuard.setGuardActive` is the one input the guard takes from it.
 The phases:
 
-| Phase | Guard | How it is left |
-|---|---|---|
-| `OFF` | idle | the user arms it — one tap |
-| `ARMED` | blocking | the user requests a disarm |
-| `DISARM_PENDING` | **still blocking** | 15-minute cooldown elapses, or the user cancels |
-| `DISARM_READY` | **still blocking** | the user confirms, or the offer expires after 5 minutes |
-| `DISARMED` | idle | the 10-minute window runs out and it re-arms itself |
+| Phase            | Guard              | How it is left                                          |
+| ---------------- | ------------------ | ------------------------------------------------------- |
+| `OFF`            | idle               | the user arms it — one tap                              |
+| `ARMED`          | blocking           | the user requests a disarm                              |
+| `DISARM_PENDING` | **still blocking** | 15-minute cooldown elapses, or the user cancels         |
+| `DISARM_READY`   | **still blocking** | the user confirms, or the offer expires after 5 minutes |
+| `DISARMED`       | idle               | the 10-minute window runs out and it re-arms itself     |
 
 Each of those is load-bearing:
 
@@ -179,7 +179,7 @@ Each of those is load-bearing:
 - **Timing is monotonic.** `SystemClock.elapsedRealtime()` only — never `currentTimeMillis()`.
   The wall clock is user-settable and Settings' date screen is not a guarded surface, so any
   wall-clock dependence would reduce the cooldown to "set the date forward an hour". Both stored
-  values are *start* timestamps rather than deadlines, so a stored value in the future means the
+  values are _start_ timestamps rather than deadlines, so a stored value in the future means the
   device rebooted; both such cases resolve to `ARMED`. That direction matters for the disarm
   window in particular — a stored deadline read against a clock that just reset to zero would look
   like a disarm with hours left on it, making a reboot a way to stay unguarded indefinitely.
@@ -188,7 +188,7 @@ Each of those is load-bearing:
   deliberately, since clear-data lives on a screen we can only guard, not prevent.
 - **The route to the toggle is hidden while the guard is active.** "Open accessibility settings"
   appears only when the service is off or protection is not blocking. An earlier version of this
-  screen released the guard on the tap *and* offered that button directly beneath it: open the
+  screen released the guard on the tap _and_ offered that button directly beneath it: open the
   app, tap release, tap through, toggle off. Four taps, no research — quicker than every bypass
   the guard was built to close, and shipped inside the product. Its own comment claimed "an
   impulse does not survive a wait" while implementing no wait at all.
@@ -196,7 +196,7 @@ Each of those is load-bearing:
   control sitting beside an armed guard. Cancel is a separate button for the same reason.
 
 The mode gates `SettingsGuard` only. Content scanning and the cover keep running while the service
-is enabled — that is the product's actual job, and turning *it* off is what disabling the
+is enabled — that is the product's actual job, and turning _it_ off is what disabling the
 accessibility service does.
 
 **The stored timestamps outlive their windows, and that bit the first version.** A confirmed
@@ -211,11 +211,11 @@ phase in isolation.
 
 **Verifying it on a device: shorten the constants, do not wait out the clock.** A run against the
 real values takes 15 minutes to reach the confirm step and another 10 to see the re-arm, which is
-slow enough that it does not get repeated — and this is a bug that only appears on the *second*
+slow enough that it does not get repeated — and this is a bug that only appears on the _second_
 cycle. Patch `COOLDOWN_MILLIS`/`READY_WINDOW_MILLIS`/`DISARM_WINDOW_MILLIS` down to seconds, run
 the full cycle twice, then restore them; the floor assertions in `ProtectionScheduleTest` fail
 while they are patched, which is what stops a shortened constant reaching a commit. Editing
-`SharedPreferences` directly is *not* an alternative — the service holds them in memory, and
+`SharedPreferences` directly is _not_ an alternative — the service holds them in memory, and
 force-stopping the app to reload them disables its own accessibility service.
 
 A partner-held handoff — where disarming requires someone else — is the stronger variant and the
@@ -255,15 +255,15 @@ recording because they will apply to every OEM added later.
 
 **What was measured** on `android-36 google_apis arm64-v8a`:
 
-| Signal | Reality |
-|---|---|
-| Node resource ids | **Useless here.** The accessibility screens expose only generic Settings chrome — `recycler_view`, `content_frame`, `collapsing_toolbar`, `app_bar` — identical on every sub-page including Wi-Fi. |
-| `event.className` | Correct when present, but **not reliably delivered.** The activity class rides on `TYPE_WINDOW_STATE_CHANGED`; opening the accessibility list can produce nothing but content-changed events carrying `android.widget.FrameLayout`, leaving the screen unguarded. |
-| Host activities | Generic. The page holding our own on/off switch is `com.android.settings.SubSettings`, and App Info is `com.android.settings.spa.SpaActivity` — both shared with unrelated pages. |
-| **Our own app label** | **The signal that actually holds.** Language independent, present on every settings screen that concerns this app, and unaffected by which event type arrived. |
+| Signal                | Reality                                                                                                                                                                                                                                                           |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node resource ids     | **Useless here.** The accessibility screens expose only generic Settings chrome — `recycler_view`, `content_frame`, `collapsing_toolbar`, `app_bar` — identical on every sub-page including Wi-Fi.                                                                |
+| `event.className`     | Correct when present, but **not reliably delivered.** The activity class rides on `TYPE_WINDOW_STATE_CHANGED`; opening the accessibility list can produce nothing but content-changed events carrying `android.widget.FrameLayout`, leaving the screen unguarded. |
+| Host activities       | Generic. The page holding our own on/off switch is `com.android.settings.SubSettings`, and App Info is `com.android.settings.spa.SpaActivity` — both shared with unrelated pages.                                                                                 |
+| **Our own app label** | **The signal that actually holds.** Language independent, present on every settings screen that concerns this app, and unaffected by which event type arrived.                                                                                                    |
 
 So the rule is inverted from the original plan: **the app's own label is the primary signal**, and
-the activity class refines *which* surface it is when it happens to be available.
+the activity class refines _which_ surface it is when it happens to be available.
 
 **Do not match on Settings' own copy.** A `contains("Accessibility")` check fails silently on any
 device not in English — a failure that never appears when testing on one phone. Our label is a

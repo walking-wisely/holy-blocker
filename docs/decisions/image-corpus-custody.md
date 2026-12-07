@@ -5,7 +5,7 @@
 Decided. Constrains every corpus the image classification path may use, on any platform.
 
 Companion to [domain-blocklist-sourcing.md](domain-blocklist-sourcing.md), which settles the same
-class of question for *domain lists*. That document's rule — this project never builds, holds, or
+class of question for _domain lists_. That document's rule — this project never builds, holds, or
 infers a CSAM list, and never inspects content to produce one — is assumed here and not restated.
 This document covers **imagery**: the corpora used to measure and calibrate the image classifier.
 
@@ -21,7 +21,7 @@ measured against are built from three sources only:
 3. **Small, hand-annotated academic sets that are small enough to look at** — COCO `val2017`
    scale (5,000 images), used for photographic realism only.
 
-The explicit-content *concept* is never acquired as data. It is acquired as **third-party
+The explicit-content _concept_ is never acquired as data. It is acquired as **third-party
 pretrained weights**, which are not the material.
 
 ## Why the usual mitigations were rejected
@@ -35,7 +35,7 @@ still hosts explicit adult imagery in its sexuality articles; if the safest avai
 the property, the property was never being satisfied by the picking.
 
 **A published "filtered" release proves less than it appears to.** WebUI's Hugging Face release
-was filtered with an *explicit-words list* — a screen over page **text**, which cannot see the
+was filtered with an _explicit-words list_ — a screen over page **text**, which cannot see the
 images at all. It misses the dominant case at crawl scale: a page whose own words are
 unremarkable while a third-party embed renders something else. Filtering lowers a base rate by an
 unknown amount; it does not bound anything.
@@ -48,7 +48,7 @@ under investigation.
 **"Transient, in-memory, deleted afterwards" does not help here.** The prior version of this rule
 (recorded in [../components/machine-learning/plan.md](../components/machine-learning/plan.md))
 permitted reading a corpus archive in memory and deleting it. That remains acceptable for a corpus
-*of known provenance*, but it is not a mitigation for an uncurated one: the exposure sits in the
+_of known provenance_, but it is not a mitigation for an uncurated one: the exposure sits in the
 acquisition, not the storage duration.
 
 ## The evidence this rests on
@@ -88,7 +88,7 @@ ships on it.
 
 The corpora exist to answer questions about **geometry**, not about explicitness.
 
-What is actually missing from this project's measurements is *screen composition* — pictures
+What is actually missing from this project's measurements is _screen composition_ — pictures
 embedded in real UI, at real scales, with chrome and text around them. None of that requires
 explicit imagery. Benign photos in realistic layouts supply every property that matters: scale
 distribution, occlusion, thumbnail sizes, caption overlays, surrounding chrome statistics.
@@ -102,27 +102,27 @@ The measurements need a few thousand images, not millions. At that scale:
 - **The corpus can be looked at.** 5,000 thumbnails is roughly 50 contact sheets. This converts
   trust into verification, and it is unavailable at any web scale — LAION-5B was never viewed by
   anyone, which is why finding what was in it took a research team with hash lists.
-- Hand-annotated academic sets are *already* once-reviewed: COCO's images were each hand-segmented
+- Hand-annotated academic sets are _already_ once-reviewed: COCO's images were each hand-segmented
   by multiple annotators as part of construction. That is a different process from a blind crawl,
   not a smaller number attached to the same one.
 
 A one-time visual sanity pass over a small, already-annotated set is **not** the human review path
-this document forbids below. The forbidden thing is an ongoing pipeline that surfaces *suspected*
+this document forbids below. The forbidden thing is an ongoing pipeline that surfaces _suspected_
 material out of an uncurated source for adjudication.
 
 ### Photo sources, ranked
 
-| Source | Acquisition risk | Use |
-|---|---|---|
-| Developer's own camera roll | none — known provenance | primary |
-| 3D renders / procedural textures (Blender, Hypersim-style) | none — generated | photographic statistics without any scraping |
-| `synth_ui.py` output | none — generated, committed generator | rendered-UI backgrounds |
-| COCO `val2017` (5k, hand-segmented) | low — human-annotated in construction, reviewable at this size | photographic realism, spanning the score range |
-| ImageNet | low, with a caveat — the *person* subtree had documented problems and was partly withdrawn; prefer standard object classes | optional |
-| Moderated stock platforms (Unsplash, Pexels) | moderated, not per-image reviewed for this | avoid unless a gap is shown |
-| Blind web crawls (LAION, DataComp, CommonPool) | **prohibited** | never |
+| Source                                                     | Acquisition risk                                                                                                           | Use                                            |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Developer's own camera roll                                | none — known provenance                                                                                                    | primary                                        |
+| 3D renders / procedural textures (Blender, Hypersim-style) | none — generated                                                                                                           | photographic statistics without any scraping   |
+| `synth_ui.py` output                                       | none — generated, committed generator                                                                                      | rendered-UI backgrounds                        |
+| COCO `val2017` (5k, hand-segmented)                        | low — human-annotated in construction, reviewable at this size                                                             | photographic realism, spanning the score range |
+| ImageNet                                                   | low, with a caveat — the _person_ subtree had documented problems and was partly withdrawn; prefer standard object classes | optional                                       |
+| Moderated stock platforms (Unsplash, Pexels)               | moderated, not per-image reviewed for this                                                                                 | avoid unless a gap is shown                    |
+| Blind web crawls (LAION, DataComp, CommonPool)             | **prohibited**                                                                                                             | never                                          |
 
-**RICO and WebUI are prohibited as pixels** and permitted only as *layout statistics* used to
+**RICO and WebUI are prohibited as pixels** and permitted only as _layout statistics_ used to
 parameterise the generator. Both ship as flat screenshots with third-party imagery baked in, so
 taking them is ingestion. Both are also research agreements with indemnity clauses that bind a
 for-profit employer, not open licences, so nothing derived from them is redistributable.
@@ -153,7 +153,7 @@ as a limitation rather than solved.
   would require acquiring the training data, i.e. committing the offence. Incidentally blocking
   such an image as "explicit" is the design working; making it a feature is not.
 - **No model inversion / data-free distillation** (DeepInversion, DAFL, ZSKD) against an NSFW
-  teacher. It formally satisfies "train without the dataset", and it satisfies it by *generating*
+  teacher. It formally satisfies "train without the dataset", and it satisfies it by _generating_
   imagery in the class being inverted, from a teacher whose own data provenance cannot be
   verified. Rejected outright.
 - **No dataset distillation or condensation.** The optimisation runs against the full real dataset;
@@ -169,8 +169,8 @@ and several are already held for unrelated reasons:
 - `FrameCache` retains the last complete frame **in memory** by design. In-memory transience is
   fine; a **core dump or hibernation image** is not. Disable core dumps for the agent, and treat
   making frame buffers non-swappable as open work.
-- **Logs record measurements, never content.** The daemon already logs AX text *length only, never
-  content*, and `TamperLog` records the guard rather than the screen. The image path logs scores.
+- **Logs record measurements, never content.** The daemon already logs AX text _length only, never
+  content_, and `TamperLog` records the guard rather than the screen. The image path logs scores.
   Extend the same rule explicitly to pixels.
 - **Debug affordances are the realistic accident** — any `--dump-frame` flag, `capture` verb
   variant, or test fixture that writes a frame to disk.
@@ -199,8 +199,8 @@ and several are already held for unrelated reasons:
 
 ## Sources
 
-- Stanford Internet Observatory, *Identifying and Eliminating CSAM in Generative ML Training Data
-  and Models* — <https://purl.stanford.edu/kh752sm9123>
-- LAION, *Releasing Re-LAION-5B* — <https://laion.ai/blog/relaion-5b/>
+- Stanford Internet Observatory, _Identifying and Eliminating CSAM in Generative ML Training Data
+  and Models_ — <https://purl.stanford.edu/kh752sm9123>
+- LAION, _Releasing Re-LAION-5B_ — <https://laion.ai/blog/relaion-5b/>
 - Rico terms of use — <https://www.interactionmining.org/archive/rico>
 - WebUI dataset and COPYRIGHT.txt — <https://github.com/js0nwu/webui>

@@ -36,11 +36,11 @@ Follow the first branch that matches:
 If two tiers both fit, take the stricter one and say so. Never pick a looser tier because the
 change feels small.
 
-| Tier | What | Merge |
-|---|---|---|
+| Tier                    | What                                                                                                                                                                                                                                                                                 | Merge                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Full loop (`step-loop`) | any manifest step; any file a `coverage.md` row cites; anything touching preload/IPC, TLS/CA, TUN, named pipes, capture/OCR or OS permissions; the security and privacy reviews are mandatory for diffs touching those surfaces, and a triage selects the review topics for the rest | auto only if the step's `acceptance = "code"`; an `observation` step merges only if a scenario observed it, else it stops at the PR; `product` steps stop at the PR |
-| Loop-lite | docs-only, dependency bumps, mechanical refactor, frontend rendering | normal PR; run the package's own check and update `coverage.md` if a row moves |
-| Exempt | typo fixes; throwaway spikes that never leave the worktree | none |
+| Loop-lite               | docs-only, dependency bumps, mechanical refactor, frontend rendering                                                                                                                                                                                                                 | normal PR; run the package's own check and update `coverage.md` if a row moves                                                                                      |
+| Exempt                  | typo fixes; throwaway spikes that never leave the worktree                                                                                                                                                                                                                           | none                                                                                                                                                                |
 
 Where the owner sits: the owner decides product questions, and architecture questions that are ML,
 cross-platform contracts, new trust boundaries or one-way doors; the agent red-teams those first
@@ -59,22 +59,22 @@ The packages below **exist in the repo today** and are actively being built:
 
 Full per-package status lives in `docs/status/<package>.md` — read the one for the package you are working on.
 
-| Package | Language | Status |
-|---|---|---|
-| `apps/desktop` | TypeScript + Rust / Tauri 2 + React | Skeleton — Tauri window, one status command, status UI — [details](docs/status/apps-desktop.md) |
-| `packages/text-policy` | Rust | Policy core done; consumed over UniFFI by Android and the mac daemon — [details](docs/status/packages-text-policy.md) |
-| `packages/daemon-ipc` | Rust | Core done: frame decoder, message enums, handshake, minimal session; limits next — [details](docs/status/packages-daemon-ipc.md) |
-| `packages/text-policy-ffi` | Rust | UniFFI wrapper (Kotlin + Swift); its API is a cross-platform contract — [details](docs/status/packages-text-policy-ffi.md) |
-| `apps/mobile` | Kotlin / Android | Android text, VPN/DNS and MediaProjection paths verified on emulator; LiteRT image path is next — [details](docs/status/apps-mobile.md) |
-| `packages/mitm-proxy` | Rust | HTTPS interception with text and image scan hooks and ProtectionMode; two known gaps — [details](docs/status/packages-mitm-proxy.md) |
-| `packages/image-sandbox` | Rust | v0 done: decode → tile → ONNX → max → verdict; thresholds are caller-supplied — [details](docs/status/packages-image-sandbox.md) |
-| `packages/net-shield` | Rust | Domain/IP filter, SNI, Wintun path, DNS path and signed blocklist loading done — [details](docs/status/packages-net-shield.md) |
-| `packages/net-shield-ffi` | Rust | UniFFI wrapper over the DNS path; ships a placeholder rule set — [details](docs/status/packages-net-shield-ffi.md) |
-| `packages/domain-normalize` | Rust | Module 0 done: normalize + scope classification — [details](docs/status/packages-domain-normalize.md) |
-| `packages/domain-blocklist` | Rust | Module 2 (merge) done; other modules per plan — [details](docs/status/packages-domain-blocklist.md) |
-| `packages/image-sandbox-ffi` | Rust | UniFFI wrapper over the raw-frame path; ONNX half of the runtime split — [details](docs/status/packages-image-sandbox-ffi.md) |
-| `native-modules/win-daemon` | C++20 | WinEvent hooks + message loop; no capture/OCR/IPC yet — [details](docs/status/native-modules-win-daemon.md) |
-| `native-modules/mac-daemon` | Swift / SwiftPM | Layer 1 done; Layer 2 text and image paths working end to end; revocation unobserved — [details](docs/status/native-modules-mac-daemon.md) |
+| Package                      | Language                            | Status                                                                                                                                     |
+| ---------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/desktop`               | TypeScript + Rust / Tauri 2 + React | Skeleton — Tauri window, one status command, status UI — [details](docs/status/apps-desktop.md)                                            |
+| `packages/text-policy`       | Rust                                | Policy core done; consumed over UniFFI by Android and the mac daemon — [details](docs/status/packages-text-policy.md)                      |
+| `packages/daemon-ipc`        | Rust                                | Core done: frame decoder, message enums, handshake, minimal session; limits next — [details](docs/status/packages-daemon-ipc.md)           |
+| `packages/text-policy-ffi`   | Rust                                | UniFFI wrapper (Kotlin + Swift); its API is a cross-platform contract — [details](docs/status/packages-text-policy-ffi.md)                 |
+| `apps/mobile`                | Kotlin / Android                    | Android text, VPN/DNS and MediaProjection paths verified on emulator; LiteRT image path is next — [details](docs/status/apps-mobile.md)    |
+| `packages/mitm-proxy`        | Rust                                | HTTPS interception with text and image scan hooks and ProtectionMode; two known gaps — [details](docs/status/packages-mitm-proxy.md)       |
+| `packages/image-sandbox`     | Rust                                | v0 done: decode → tile → ONNX → max → verdict; thresholds are caller-supplied — [details](docs/status/packages-image-sandbox.md)           |
+| `packages/net-shield`        | Rust                                | Domain/IP filter, SNI, Wintun path, DNS path and signed blocklist loading done — [details](docs/status/packages-net-shield.md)             |
+| `packages/net-shield-ffi`    | Rust                                | UniFFI wrapper over the DNS path; ships a placeholder rule set — [details](docs/status/packages-net-shield-ffi.md)                         |
+| `packages/domain-normalize`  | Rust                                | Module 0 done: normalize + scope classification — [details](docs/status/packages-domain-normalize.md)                                      |
+| `packages/domain-blocklist`  | Rust                                | Module 2 (merge) done; other modules per plan — [details](docs/status/packages-domain-blocklist.md)                                        |
+| `packages/image-sandbox-ffi` | Rust                                | UniFFI wrapper over the raw-frame path; ONNX half of the runtime split — [details](docs/status/packages-image-sandbox-ffi.md)              |
+| `native-modules/win-daemon`  | C++20                               | WinEvent hooks + message loop; no capture/OCR/IPC yet — [details](docs/status/native-modules-win-daemon.md)                                |
+| `native-modules/mac-daemon`  | Swift / SwiftPM                     | Layer 1 done; Layer 2 text and image paths working end to end; revocation unobserved — [details](docs/status/native-modules-mac-daemon.md) |
 
 The packages below are **planned but not yet created** — do not assume they exist:
 
@@ -121,7 +121,7 @@ a local TCP port:
   testing follows the same shape, e.g. `packages/mitm-proxy`:
   `PYTHONPATH=<repo root> python3 -m tools.plan.devrun mitm-proxy -- sh -c 'cargo run -- --listen
   127.0.0.1:$PORT'` instead of the hardcoded `127.0.0.1:8080` default.
-- **Quoting trap:** a `$PORT` or `$DEV_URL` inside a *double*-quoted string is expanded by the
+- **Quoting trap:** a `$PORT` or `$DEV_URL` inside a _double_-quoted string is expanded by the
   outer shell before `devrun` has set it, and silently becomes empty. Single-quote the `sh -c`
   string so the child shell expands it.
 - The dev URL is plain http on loopback. WKWebView loads it with no certificate, and the committed
@@ -205,14 +205,15 @@ When a planned step in any `docs/components/<package>/plan.md` is completed, mar
 
 Branch names follow the pattern `<prefix>/<short-slug>` where the slug is a brief kebab-case description of the work. The fuller description lives in the first commit message. Use these prefixes:
 
-| Prefix | When to use |
-|---|---|
-| `feat` | new feature or capability |
-| `fix` | bug fix |
+| Prefix     | When to use                            |
+| ---------- | -------------------------------------- |
+| `feat`     | new feature or capability              |
+| `fix`      | bug fix                                |
 | `refactor` | restructuring without behaviour change |
-| `infra` | build system, CI, tooling, scaffolding |
+| `infra`    | build system, CI, tooling, scaffolding |
 
 Examples:
+
 - `feat/net-shield-basic-impl`
 - `fix/mitm-proxy-tls-cert-chain`
 - `refactor/text-policy-scorer-module`
@@ -221,7 +222,7 @@ Examples:
 Commit messages follow the same prefix convention with the conventional-commits format:
 `<prefix>(<scope>): <imperative summary>`
 
-The body should explain *why* the change was made — the what is visible in the diff. Keep the subject line under 72 characters.
+The body should explain _why_ the change was made — the what is visible in the diff. Keep the subject line under 72 characters.
 
 ## Working Rhythm — Worktree In, PR Out
 

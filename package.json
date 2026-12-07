@@ -14,12 +14,12 @@
     "prepare": "husky"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,jsx,json}": "biome check --write --no-errors-on-unmatched"
+    "*.{ts,tsx,js,jsx,json,jsonc,css,md}": "biome check --write --no-errors-on-unmatched"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.14",
+    "@biomejs/biome": "^2.6.9",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.0",
-    "turbo": "^2.11.5"
+    "lint-staged": "^17.6.2",
+    "turbo": "^2.11.13"
   }
 }

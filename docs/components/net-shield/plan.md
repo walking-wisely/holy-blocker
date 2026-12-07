@@ -60,7 +60,7 @@ in-memory constructor — because the signed `.fst` file needs mmap ownership, s
 and a rollback high-water mark that have no business living inside a pure trie matcher. That work is
 a separate `BlocklistArtifact` type, specified in
 [domain-blocklist's plan](../domain-blocklist/plan.md) module 6, which `net-shield`'s top-level
-filter-query path consults *alongside* `DomainFilter` per the precedence table there — provenance
+filter-query path consults _alongside_ `DomainFilter` per the precedence table there — provenance
 IDs and `RuleScope` convert to `FilterAction` at that boundary, not inside `radix.rs`.
 
 Key signatures:
@@ -187,7 +187,7 @@ The loop runs until an unrecoverable adapter error occurs or the returned `Futur
 
 ### 6. The DNS path — `dns`, `udp`, `dns_shield`
 
-Added for `apps/mobile`'s `VpnService`, and reusable by any TUN that has to *answer* rather than
+Added for `apps/mobile`'s `VpnService`, and reusable by any TUN that has to _answer_ rather than
 only route.
 
 - `dns.rs` — parses the question out of a standard query and builds an NXDOMAIN refusal for a

@@ -28,7 +28,7 @@ load comes from inside the bundle rather than from the build tree.
 ## Five findings, two of which contradict the spec above
 
 1. **The C module's name is not a free choice.** The generated `text_policy_ffi.swift` contains a
-   literal `import text_policy_ffiFFI`, and a SwiftPM `systemLibrary` target's module name *is* its
+   literal `import text_policy_ffiFFI`, and a SwiftPM `systemLibrary` target's module name _is_ its
    target name — so the target is called `text_policy_ffiFFI`, not the `CTextPolicyFFI` this plan
    asked for. Renaming it means patching generated code on every build.
 2. **`DYLD_LIBRARY_PATH` does not work for `swift test`**, so the instruction above to export it is
@@ -38,7 +38,7 @@ load comes from inside the bundle rather than from the build tree.
    and it must be declared on the **`TextPolicyFFI` target**, not the executable target, because
    linker settings propagate to every product that links the target and that is the only way to
    reach `MacDaemonPackageTests.xctest` without putting `unsafeFlags` on the test target.
-3. **`unsafeFlags` on a *non-test* target does not break test discovery.** The `Package.swift`
+3. **`unsafeFlags` on a _non-test_ target does not break test discovery.** The `Package.swift`
    warning is specific to test targets; the FFI target carries `-L` and two `-rpath` flags and all
    250 tests are still found and run. Worth knowing, because the obvious reading of that warning is
    that `unsafeFlags` is banned package-wide.

@@ -1,6 +1,6 @@
 # Machine Learning Pipeline — Implementation Plan
 
-The threshold-choosing *method* (miss-rate budget, not accuracy; ranking metrics for model
+The threshold-choosing _method_ (miss-rate budget, not accuracy; ranking metrics for model
 comparison; a threshold is model-and-geometry-specific with no built-in default) is
 recorded in
 [decisions/classifier-operating-point.md](../../decisions/classifier-operating-point.md).
@@ -34,7 +34,7 @@ score stream, third-party vendor benchmarks cited as reference only, and a relea
 built from a cross-style specificity regression suite (legally-clean imagery: classical
 art nudity, licensed swimwear/lingerie stock, safe-for-work anime, breastfeeding/medical,
 the bed-photo case) plus a dogfood-only shadow-mode comparison — never fleet-wide dual
-inference. That same section also records why holding *any* explicit benchmark, even
+inference. That same section also records why holding _any_ explicit benchmark, even
 privately and out of this repo, is foreclosed for this project specifically (a
 jurisdictional constraint, not just a preference), and why domain-blocklist coverage
 means the residual distribution this classifier has to catch is now narrow enough that
@@ -54,7 +54,7 @@ on the first evaluation run rather than shipped as weights in this package, exac
 published — no fine-tuning — and measures its false-positive behavior on **rendered UI / text-heavy
 screenshots**, a distribution no model or geometry this project has shipped has been
 measured against. Per [classifier-operating-point.md](../../decisions/classifier-operating-point.md)'s
-"a threshold belongs to a model *and* a geometry" rule, **the numbers below describe a
+"a threshold belongs to a model _and_ a geometry" rule, **the numbers below describe a
 different model under a different geometry** — this classifier's own published
 whole-image resize, not `packages/image-sandbox`'s tile-max — and are not comparable to
 `image-sandbox`'s configured threshold.
@@ -102,6 +102,7 @@ corpora exist under `data/eval/` and skips the rest with a note rather than rais
 since a real-screenshot batch (unlike the synthetic one) cannot be regenerated from code.
 
 **What this does not cover, deliberately deferred:**
+
 - **Geometry** — evaluated with the model's own published preprocessing (direct resize to
   224×224, mean/std 0.5), not `packages/image-sandbox`'s tile-max geometry. Building a
   faithful tile-max harness in Python is only worth it once a backbone is actually chosen
@@ -215,18 +216,18 @@ was 1.10.0 in March 2022. Current guidance:
   directly and handles the NCHW→NHWC transposition that the old path got wrong.
 - **Do not use `onnx-tf`.**
 
-`litert-torch` does *not* require a full `tensorflow` install — it brings its own
+`litert-torch` does _not_ require a full `tensorflow` install — it brings its own
 runtime stack (`ai-edge-litert`, `litert-converter`, `ai-edge-quantizer`). The
 `tensorflow` dependency in `pyproject.toml` should be dropped when this module lands.
 
 Constraints to check before starting — these bound the whole dev environment:
 
-| Constraint | Value | Status |
-|---|---|---|
-| `litert-torch` version | 0.9.1 (2026-05-19) | |
-| Python | `>=3.10, <3.14` | Verified — 3.13.14 works; 3.14 is out of range |
-| torch | `>=2.4.0, <2.13.0` | Verified — resolves to torch 2.12.1 |
-| Platform | Linux only per repo README | **Contradicted — conversion runs on macOS arm64** |
+| Constraint             | Value                      | Status                                            |
+| ---------------------- | -------------------------- | ------------------------------------------------- |
+| `litert-torch` version | 0.9.1 (2026-05-19)         |                                                   |
+| Python                 | `>=3.10, <3.14`            | Verified — 3.13.14 works; 3.14 is out of range    |
+| torch                  | `>=2.4.0, <2.13.0`         | Verified — resolves to torch 2.12.1               |
+| Platform               | Linux only per repo README | **Contradicted — conversion runs on macOS arm64** |
 
 The `.tflite` file extension and format are unchanged by the LiteRT rename.
 
@@ -236,12 +237,12 @@ Converting `mobilenet_v3_small` with a 2-class head — the exact shape
 `model.create_classifier()` produces — **succeeds**, which settles the open question
 about `hardswish` and squeeze-and-excite op support:
 
-| Measure | Result |
-|---|---|
-| Conversion | Succeeds in ~11 s |
+| Measure                           | Result                                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| Conversion                        | Succeeds in ~11 s                                                            |
 | Artifact size (fp32, unquantized) | **6.19 MB** — inside the 15 MB `max_model_mb` budget before any quantization |
-| Compute | 112.7 M arithmetic ops / 56.4 M MACs |
-| Numerical fidelity vs torch | max abs logit difference **4.5e-7** |
+| Compute                           | 112.7 M arithmetic ops / 56.4 M MACs                                         |
+| Numerical fidelity vs torch       | max abs logit difference **4.5e-7**                                          |
 
 Two practical notes for whoever writes `export_tflite.py`: the README's Linux-only
 claim did not hold — the macOS arm64 wheels install and convert correctly, so no
@@ -258,11 +259,11 @@ token grid. That attention block was the only unverified op risk, so it was test
 isolation (module rebuilt to the checkpoint's shapes, random weights, static input —
 convertibility depends on ops, not weights):
 
-| Measure | Result |
-|---|---|
-| Conversion of `AttentionPool2d(1792 → 1024, 7×7, 28 heads)` | **Succeeds in ~1.3 s** |
-| Output shape | `(1, 1024)` as expected |
-| Numerical fidelity vs torch | max abs difference **2.0e-7** |
+| Measure                                                     | Result                        |
+| ----------------------------------------------------------- | ----------------------------- |
+| Conversion of `AttentionPool2d(1792 → 1024, 7×7, 28 heads)` | **Succeeds in ~1.3 s**        |
+| Output shape                                                | `(1, 1024)` as expected       |
+| Numerical fidelity vs torch                                 | max abs difference **2.0e-7** |
 
 So `F.multi_head_attention_forward` converts through `litert-torch` at a static shape.
 Note the attention pool alone is ~11.5 M parameters — roughly a third of the 29.6 M
@@ -401,7 +402,7 @@ shipped a classifier onto real frames anyway. The gap cannot be closed the obvio
 [image-corpus-custody.md](../../decisions/image-corpus-custody.md) forbids acquiring a corpus of
 explicit screen frames, and nothing else would do.
 
-What can be measured instead is the **transport shift**: what the pipeline's *geometry* does to a
+What can be measured instead is the **transport shift**: what the pipeline's _geometry_ does to a
 score, independent of content.
 
 ```
@@ -447,7 +448,7 @@ covers it. No human annotation, nothing to review, nothing explicit anywhere nea
 dark scrim, burned-in subtitles, a corner watermark, meme text, a timestamp pill, play-button
 chrome — are axis-aligned and drawn by a compositor. `SynthText`'s value is perspective-warping
 text onto scene geometry (a sign on a wall), which is the opposite of what is needed; borrow
-`SynthTIGER`'s font/colour/opacity sampling *ranges* and cite them, but take neither dependency.
+`SynthTIGER`'s font/colour/opacity sampling _ranges_ and cite them, but take neither dependency.
 Fonts from Google Fonts (OFL), vendored so runs reproduce.
 
 **Photo sources**, per [image-corpus-custody.md](../../decisions/image-corpus-custody.md):
@@ -470,19 +471,19 @@ small-inset and high-overlay cells, which is where it is expected to be worst to
 
 Two negative controls that must hold, or the corpus is not testing what it claims:
 
-- a photographic inset must survive at *every* overlay coverage level;
-- a flat-UI inset under the *same* overlays must not.
+- a photographic inset must survive at _every_ overlay coverage level;
+- a flat-UI inset under the _same_ overlays must not.
 
 #### What this measures, and what stays an argument
 
-| Term | How | Needs explicit content? | Kind |
-|---|---|---|---|
-| Classifier quality on images | inherited from the checkpoint's published eval | someone else's | measurement |
-| **Transport shift** | paired, benign, above | no | **measurement** |
-| False positives on real screens | run the daemon on the developer's own screen and count | no | measurement |
-| Gate false-discard rate | gated vs ungated, 1 frame in 20 | no | measurement |
-| Latency | timer | no | measurement |
-| **Screen miss rate** | inherited miss rate × measured ≈0 shift | — | **argument** |
+| Term                            | How                                                    | Needs explicit content? | Kind            |
+| ------------------------------- | ------------------------------------------------------ | ----------------------- | --------------- |
+| Classifier quality on images    | inherited from the checkpoint's published eval         | someone else's          | measurement     |
+| **Transport shift**             | paired, benign, above                                  | no                      | **measurement** |
+| False positives on real screens | run the daemon on the developer's own screen and count | no                      | measurement     |
+| Gate false-discard rate         | gated vs ungated, 1 frame in 20                        | no                      | measurement     |
+| Latency                         | timer                                                  | no                      | measurement     |
+| **Screen miss rate**            | inherited miss rate × measured ≈0 shift                | —                       | **argument**    |
 
 The last row is the only inference, and it is labelled as one. Everything else is a number.
 
@@ -569,7 +570,7 @@ needed before relying on the dynamo path.
    here). Run it against the pipeline as it exists **before** changing anything.
 2. **Sourcing rules are now a decision, not a judgement call** — see
    [image-corpus-custody.md](../../decisions/image-corpus-custody.md). It supersedes the
-   "read a corpus archive in memory and delete it afterwards" allowance for corpora of *unknown*
+   "read a corpus archive in memory and delete it afterwards" allowance for corpora of _unknown_
    provenance: no third-party imagery is ingested at all.
 
 ## What this does not cover

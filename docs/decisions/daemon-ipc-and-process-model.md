@@ -1,12 +1,12 @@
 # ADR: One install, several processes, a root-owned policy daemon and a shared IPC core
 
-| Field | Value |
-|---|---|
-| **Status** | Accepted 2026-11-11 on the owner's answers |
-| **Date** | 2026-11-11 |
-| **Owner** | Ivan Dutov |
-| **Supersedes** | [tauri-desktop-panel.md](tauri-desktop-panel.md) decisions 3 and 5 as to where policy state and the socket live; [custom-app-blocking.md](custom-app-blocking.md) decision 16's wait for `mac-daemon.standard-user-tamper`; [mvp-scope.md](mvp-scope.md) owner answers 4 and 5 as to signing and updates |
-| **Superseded by** | — |
+| Field             | Value                                                                                                                                                                                                                                                                                                    |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**        | Accepted 2026-11-11 on the owner's answers                                                                                                                                                                                                                                                               |
+| **Date**          | 2026-11-11                                                                                                                                                                                                                                                                                               |
+| **Owner**         | Ivan Dutov                                                                                                                                                                                                                                                                                               |
+| **Supersedes**    | [tauri-desktop-panel.md](tauri-desktop-panel.md) decisions 3 and 5 as to where policy state and the socket live; [custom-app-blocking.md](custom-app-blocking.md) decision 16's wait for `mac-daemon.standard-user-tamper`; [mvp-scope.md](mvp-scope.md) owner answers 4 and 5 as to signing and updates |
+| **Superseded by** | —                                                                                                                                                                                                                                                                                                        |
 
 Tier: architecture decision that moves a trust boundary and sets a contract two or more platforms
 consume. Red-team tier 2, three lenses, under
@@ -156,64 +156,64 @@ and one that shows the UI. Three things surfaced while building `desktop.daemon-
 
 ## Claims, tagged
 
-| Claim | Domain | Status |
-|---|---|---|
-| The owner wants one install with several background processes | product | PASS: owner's words, this session |
-| Root-owned policy state, the crate built fully, Developer ID with `SMAppService` | product | PASS: owner's answers, 2026-11-11 |
-| A standard user cannot edit root-owned state | engineering | UNVERIFIED: observe on a standard test account; the dev user is in `admin` (probed). `mac-daemon.standard-user-tamper` now measures the result of this decision |
-| `SMAppService` agent and daemon APIs exist on the build host | engineering | PASS: probed on macOS 27.2 |
-| A bundled daemon needs admin approval and notarization | engineering | PASS for the SDK header; end to end UNVERIFIED |
-| A Developer ID identity is present | engineering | PASS: probed; notarytool credentials UNVERIFIED |
-| A standard user cannot unregister or disable an approved daemon | engineering | UNVERIFIED: observe on a standard test account |
-| UniFFI wraps a stateful streaming decoder with no callbacks | engineering | PASS: probed, Swift typechecks |
-| A panic crosses UniFFI as a thrown error under `panic = unwind` | engineering | UNVERIFIED: the first `daemon-ipc.ffi` test settles it |
-| `LOCAL_PEERTOKEN` is available and a code-signature requirement can be checked from it | engineering | PASS for the SDK symbol (probed); the signature check UNVERIFIED |
-| `kern.bootsessionuuid` is read-only | engineering | PASS: probed |
-| A SIGSTOP'd process keeps its socket open | engineering | PASS: probed |
-| Windows framing is little-endian with no cap | engineering | PASS (static): win-daemon plan line 190 |
-| Flooding exhausts file descriptors | engineering | PASS on a throwaway listener; the daemon's real limit under launchd UNVERIFIED |
-| The tamper log can be flushed by request/cancel churn | engineering | UNVERIFIED (static reasoning) |
+| Claim                                                                                  | Domain      | Status                                                                                                                                                          |
+| -------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The owner wants one install with several background processes                          | product     | PASS: owner's words, this session                                                                                                                               |
+| Root-owned policy state, the crate built fully, Developer ID with `SMAppService`       | product     | PASS: owner's answers, 2026-11-11                                                                                                                               |
+| A standard user cannot edit root-owned state                                           | engineering | UNVERIFIED: observe on a standard test account; the dev user is in `admin` (probed). `mac-daemon.standard-user-tamper` now measures the result of this decision |
+| `SMAppService` agent and daemon APIs exist on the build host                           | engineering | PASS: probed on macOS 27.2                                                                                                                                      |
+| A bundled daemon needs admin approval and notarization                                 | engineering | PASS for the SDK header; end to end UNVERIFIED                                                                                                                  |
+| A Developer ID identity is present                                                     | engineering | PASS: probed; notarytool credentials UNVERIFIED                                                                                                                 |
+| A standard user cannot unregister or disable an approved daemon                        | engineering | UNVERIFIED: observe on a standard test account                                                                                                                  |
+| UniFFI wraps a stateful streaming decoder with no callbacks                            | engineering | PASS: probed, Swift typechecks                                                                                                                                  |
+| A panic crosses UniFFI as a thrown error under `panic = unwind`                        | engineering | UNVERIFIED: the first `daemon-ipc.ffi` test settles it                                                                                                          |
+| `LOCAL_PEERTOKEN` is available and a code-signature requirement can be checked from it | engineering | PASS for the SDK symbol (probed); the signature check UNVERIFIED                                                                                                |
+| `kern.bootsessionuuid` is read-only                                                    | engineering | PASS: probed                                                                                                                                                    |
+| A SIGSTOP'd process keeps its socket open                                              | engineering | PASS: probed                                                                                                                                                    |
+| Windows framing is little-endian with no cap                                           | engineering | PASS (static): win-daemon plan line 190                                                                                                                         |
+| Flooding exhausts file descriptors                                                     | engineering | PASS on a throwaway listener; the daemon's real limit under launchd UNVERIFIED                                                                                  |
+| The tamper log can be flushed by request/cancel churn                                  | engineering | UNVERIFIED (static reasoning)                                                                                                                                   |
 
 ## Rejected alternatives
 
-| Alternative | Why not |
-|---|---|
+| Alternative                                                    | Why not                                                                                     |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Wait for `mac-daemon.standard-user-tamper` before moving state | The owner chose to move now; that step now measures the result instead of gating the choice |
-| Keep two codecs and share only vectors | Already drifted (endianness); the limits would be written twice |
-| A schema file generating both sides | A second source of truth beside the Rust types |
-| Transport inside the shared crate | Unix socket and named pipe differ; ACLs and peer checks belong to the platform |
-| A daemon-driven updater with a pinned key | A root process installing without an admin present is the strongest bypass of the cooldown |
-| Sparkle or the Tauri updater in the panel | Contradicts tauri-desktop-panel decision 7 and the local-first rule |
-| Homebrew cask as the primary channel | A one-line `uninstall --zap` removal and a third-party channel |
-| Reinstall-only `.pkg` with the self-signed identity | The owner chose Developer ID now |
-| A C ABI for Windows now | No Windows IPC code exists; the step follows `win-daemon.ipc` |
-| Connection-close as the liveness signal | A SIGSTOP'd agent keeps its socket open (probed) |
+| Keep two codecs and share only vectors                         | Already drifted (endianness); the limits would be written twice                             |
+| A schema file generating both sides                            | A second source of truth beside the Rust types                                              |
+| Transport inside the shared crate                              | Unix socket and named pipe differ; ACLs and peer checks belong to the platform              |
+| A daemon-driven updater with a pinned key                      | A root process installing without an admin present is the strongest bypass of the cooldown  |
+| Sparkle or the Tauri updater in the panel                      | Contradicts tauri-desktop-panel decision 7 and the local-first rule                         |
+| Homebrew cask as the primary channel                           | A one-line `uninstall --zap` removal and a third-party channel                              |
+| Reinstall-only `.pkg` with the self-signed identity            | The owner chose Developer ID now                                                            |
+| A C ABI for Windows now                                        | No Windows IPC code exists; the step follows `win-daemon.ipc`                               |
+| Connection-close as the liveness signal                        | A SIGSTOP'd agent keeps its socket open (probed)                                            |
 
 ## Red-team findings and what became of them
 
 Three fresh-context reviews, read-only, 2026-11-11: bypass, intent, legal and privacy. Probes are
 marked; the rest is static reasoning.
 
-| # | Lens | Finding | Disposition |
-|---|---|---|---|
-| 1 | Bypass | The daemon never authenticated its clients, so a same-uid script could pose as the agent | Decision 4 |
-| 2 | Bypass | A shared two-client cap lets one rogue connection lock out the panel or the agent | Decisions 4 and 6 (own slot per role, unauthenticated connections hold none) |
-| 3 | Bypass | Root state does not protect blocking; SIGSTOP and TCC revocation remain | Decisions 2 and 9 |
-| 4 | Bypass | `MIN_PROTO` downgrade and an endless "updating" state | Decision 5 |
-| 5 | Bypass | A decoder panic kills the root daemon that also hosts the proxy | Decision 3 (`Result` exports, `panic = unwind`, no `try!`), fuzzing in `daemon-ipc.core` |
-| 6 | Bypass | Dropping `cancel_disarm` or `raise_protection` fails open | Decision 6 (exempt) |
-| 7 | Bypass | Boot-session voiding direction and safe mode | Decision 7 |
-| 8 | Bypass | The version floor lives in the binary it guards | Decision 8 (stated as casual-downgrade only) |
-| 9 | Intent | Moving state precedes the measurement decision 16 asked for, and is framed as a recommendation | Escalated; the owner accepted. The step now measures the result |
-| 10 | Intent | Adds 5-8 steps ahead of the single demo with the shared crate unconsumed by Windows | Escalated; the owner chose the full crate. The sequence is in the plan |
-| 11 | Intent | Version range and rate limits are more than one bundle needs | Escalated with 10; kept at the owner's request |
-| 12 | Intent | The partner question is outside the MVP's solo mode | Decision 11 (deferred) |
-| 13 | Privacy | The root store had no path, mode, backup posture or retention | Decision 2, store posture; `data-classes.md` row |
-| 14 | Privacy | Flood counters and entries could carry a peer, a timing or an identity | Decision 6 (memory only, count and window) |
-| 15 | Privacy | A root process, its logs and crash reports are unreviewed | Decision 2, logging |
-| 16 | Privacy | Pkg receipts, notarization and uninstall leave traces or leftovers | Decisions 2 and 8 (uninstall removes the store; Apple sees a hash) |
-| 17 | Privacy | Off-device evidence needs decisions first | Decision 11 |
-| 18 | Privacy | A root monitoring-capable daemon on a shared machine needs a consent rule | Decision 11 |
+| #   | Lens    | Finding                                                                                        | Disposition                                                                              |
+| --- | ------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 1   | Bypass  | The daemon never authenticated its clients, so a same-uid script could pose as the agent       | Decision 4                                                                               |
+| 2   | Bypass  | A shared two-client cap lets one rogue connection lock out the panel or the agent              | Decisions 4 and 6 (own slot per role, unauthenticated connections hold none)             |
+| 3   | Bypass  | Root state does not protect blocking; SIGSTOP and TCC revocation remain                        | Decisions 2 and 9                                                                        |
+| 4   | Bypass  | `MIN_PROTO` downgrade and an endless "updating" state                                          | Decision 5                                                                               |
+| 5   | Bypass  | A decoder panic kills the root daemon that also hosts the proxy                                | Decision 3 (`Result` exports, `panic = unwind`, no `try!`), fuzzing in `daemon-ipc.core` |
+| 6   | Bypass  | Dropping `cancel_disarm` or `raise_protection` fails open                                      | Decision 6 (exempt)                                                                      |
+| 7   | Bypass  | Boot-session voiding direction and safe mode                                                   | Decision 7                                                                               |
+| 8   | Bypass  | The version floor lives in the binary it guards                                                | Decision 8 (stated as casual-downgrade only)                                             |
+| 9   | Intent  | Moving state precedes the measurement decision 16 asked for, and is framed as a recommendation | Escalated; the owner accepted. The step now measures the result                          |
+| 10  | Intent  | Adds 5-8 steps ahead of the single demo with the shared crate unconsumed by Windows            | Escalated; the owner chose the full crate. The sequence is in the plan                   |
+| 11  | Intent  | Version range and rate limits are more than one bundle needs                                   | Escalated with 10; kept at the owner's request                                           |
+| 12  | Intent  | The partner question is outside the MVP's solo mode                                            | Decision 11 (deferred)                                                                   |
+| 13  | Privacy | The root store had no path, mode, backup posture or retention                                  | Decision 2, store posture; `data-classes.md` row                                         |
+| 14  | Privacy | Flood counters and entries could carry a peer, a timing or an identity                         | Decision 6 (memory only, count and window)                                               |
+| 15  | Privacy | A root process, its logs and crash reports are unreviewed                                      | Decision 2, logging                                                                      |
+| 16  | Privacy | Pkg receipts, notarization and uninstall leave traces or leftovers                             | Decisions 2 and 8 (uninstall removes the store; Apple sees a hash)                       |
+| 17  | Privacy | Off-device evidence needs decisions first                                                      | Decision 11                                                                              |
+| 18  | Privacy | A root monitoring-capable daemon on a shared machine needs a consent rule                      | Decision 11                                                                              |
 
 ## What this does not cover
 

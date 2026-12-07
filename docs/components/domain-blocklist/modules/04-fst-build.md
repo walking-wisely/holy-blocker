@@ -9,7 +9,7 @@ src/fst_build.rs
 Responsibilities:
 
 - Reverses each surviving domain's labels (`example.com` → `com.example`) so subdomain matching
-  becomes prefix/exact-match at label boundaries on the consumer side. The key is the *normalized*
+  becomes prefix/exact-match at label boundaries on the consumer side. The key is the _normalized_
   form with no host-identity stripping (module 0): a source entry of `www.example.com` produces the
   key `com.example.www`, distinct from the apex key `com.example` — an `ExactHost` rule stored under
   the `www` key matches only a query for `www.example.com`, never the bare domain or any other

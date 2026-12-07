@@ -19,13 +19,13 @@ No network call is made at display time.
 The warn interstitial selects from the pool whose category best matches the dominant
 evidence item from the policy engine verdict.
 
-| Evidence category | Verse theme |
-|---|---|
-| `ExplicitAct` | purity of mind, fleeing lust |
-| `Nudity` | the body as a temple, modesty |
-| `AdultPlatform` / `CommercialAdult` | guarding your eyes, what you dwell on |
-| `MedicalException` | not shown — exception context reduces score below warn threshold |
-| fallback (no dominant category) | guarding the heart / mind generally |
+| Evidence category                   | Verse theme                                                      |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| `ExplicitAct`                       | purity of mind, fleeing lust                                     |
+| `Nudity`                            | the body as a temple, modesty                                    |
+| `AdultPlatform` / `CommercialAdult` | guarding your eyes, what you dwell on                            |
+| `MedicalException`                  | not shown — exception context reduces score below warn threshold |
+| fallback (no dominant category)     | guarding the heart / mind generally                              |
 
 If multiple categories appear in the evidence, the category with the highest accumulated
 score in the verdict is used as the dominant category.
@@ -87,6 +87,7 @@ A single embedded JSON file per context, keyed by category:
 ```
 
 The file lives at:
+
 - Proxy (Rust): compiled in via `include_str!` or `serde_json` from `data/verses/warn.json`
 - Desktop (TS): imported as a static JSON module bundled by Vite
 

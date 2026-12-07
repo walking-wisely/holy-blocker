@@ -13,7 +13,7 @@ code with no measurement behind it, often justified by a plausible sentence.
 
 **Instances.** Both of `image-sandbox`'s v0 constants were wrong at once — the size floor
 (remeasured to 96px) and the classification threshold (which now has no shippable default at all,
-because a threshold belongs to a model *and* a geometry).
+because a threshold belongs to a model _and_ a geometry).
 
 **How to review it.** For each numeric literal introduced or changed: where did this number come
 from, and what would falsify it? Accept "measured, here is the command"; accept "arbitrary, and
@@ -36,7 +36,7 @@ least one.
 **Instances.**
 
 - A missing `INTERNET` permission on Android: blocked names refused, permitted names silently
-  unanswered — *the failure looks exactly like the filter working*.
+  unanswered — _the failure looks exactly like the filter working_.
 - A `420v` pixel format on macOS: every frame correctly refused, symptom identical to a missing
   Screen Recording grant.
 - A failure to load the previous manifest in `domain-blocklist`'s gates: indistinguishable from a
@@ -46,8 +46,8 @@ least one.
 - An empty or missing `blocklist.txt`: an open guard with no signal.
 
 **How to review it.** For each failure path the change introduces — permission denied, artifact
-missing, parse failed, upstream unreachable, work still in flight — ask: *what does an observer see,
-and can they distinguish it from success?* Then ask the stronger question: **does anything assert
+missing, parse failed, upstream unreachable, work still in flight — ask: _what does an observer see,
+and can they distinguish it from success?_ Then ask the stronger question: **does anything assert
 the positive direction?** Refusing bad input is not evidence of filtering; permitting good input
 must be asserted too, in the same test or the same runtime check.
 

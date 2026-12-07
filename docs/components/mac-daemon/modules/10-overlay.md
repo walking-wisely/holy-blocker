@@ -8,16 +8,16 @@ Sources/MacDaemon/Overlay.swift
 
 The response surface. Two distinct visual states, and the sketch conflated them:
 
-| State | Mouse events | Purpose |
-|---|---|---|
-| Warn interstitial | **Must be swallowed** | Blur + verse + a deliberate choice, per [warn-interstitial.md](../../../product/flows/warn-interstitial.md) |
-| Block cover | **Must be swallowed** | Full interrupt, per [block.md](../../../product/flows/block.md) |
-| Pre-blur / passive | `ignoresMouseEvents = true` | A hint that does not interrupt |
+| State              | Mouse events                | Purpose                                                                                                     |
+| ------------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Warn interstitial  | **Must be swallowed**       | Blur + verse + a deliberate choice, per [warn-interstitial.md](../../../product/flows/warn-interstitial.md) |
+| Block cover        | **Must be swallowed**       | Full interrupt, per [block.md](../../../product/flows/block.md)                                             |
+| Pre-blur / passive | `ignoresMouseEvents = true` | A hint that does not interrupt                                                                              |
 
 `ScanVerdict.regions` (module 9) makes a fourth, narrower state possible — a cover limited to the
 detected `NormalizedRect`s instead of the whole window or display — but treat full-surface cover as
-the only implemented behavior for now. A region cover needs the window's on-screen bounds *at
-capture time* to convert a frame-normalized box into screen coordinates, and the window can move or
+the only implemented behavior for now. A region cover needs the window's on-screen bounds _at
+capture time_ to convert a frame-normalized box into screen coordinates, and the window can move or
 resize between capture and render; get the simple case (whole-surface cover, ignoring `regions`)
 correct and verified first, and revisit region-level cover once `Scanner` actually populates
 `regions` instead of always returning an empty list.
@@ -47,7 +47,7 @@ Requirements:
   never logged, and never leaves the device** — it is a texture, and the local-first rule in the
   root `AGENTS.md` applies to it with full force.
 
-Keep the drawing thin: the pure part is *which* overlays should exist for a given verdict and screen
+Keep the drawing thin: the pure part is _which_ overlays should exist for a given verdict and screen
 configuration, and that is a testable function returning a set of frames. AppKit does the rest.
 
 **Built.** `Overlay.swift` is the pure half (`OverlayPlan.plan`, plus `OverlayReconciliation.diff`,

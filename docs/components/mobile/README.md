@@ -2,14 +2,14 @@
 
 Android app: AccessibilityService text path, DNS VPN, MediaProjection capture, tamper resistance on plain Device Admin.
 
-| | |
-|---|---|
-| Code | `apps/mobile/` (Kotlin). |
-| Status | [apps-mobile](../../status/apps-mobile.md) |
-| Next step | `python -m tools.plan.ledger next docs/components/mobile` |
-| Decision | [content-interception](../../decisions/content-interception.md) "Android — the layer order inverts" |
+|            |                                                                                                                                                                   |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code       | `apps/mobile/` (Kotlin).                                                                                                                                          |
+| Status     | [apps-mobile](../../status/apps-mobile.md)                                                                                                                        |
+| Next step  | `python -m tools.plan.ledger next docs/components/mobile`                                                                                                         |
+| Decision   | [content-interception](../../decisions/content-interception.md) "Android — the layer order inverts"                                                               |
 | Depends on | [text-policy](../text-policy/README.md) and [net-shield](../net-shield/README.md) over UniFFI; [classifier-head](../classifier-head/README.md) for the image path |
-| Constraint | Plain Device Admin only. Never design around Device Owner. |
+| Constraint | Plain Device Admin only. Never design around Device Owner.                                                                                                        |
 
 ## Files here
 

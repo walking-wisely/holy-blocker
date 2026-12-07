@@ -107,10 +107,10 @@ scan_event { verdict/action: "warn" } received by daemon-ipc.ts
 
 ## Warn mode vs Full mode
 
-| | Full mode | Warn mode |
-|---|---|---|
-| Score ≥ block threshold | Block flow runs | Overlay shown, traffic passes |
-| Score in warn band | Overlay shown, traffic passes | Overlay shown, traffic passes |
+|                         | Full mode                     | Warn mode                     |
+| ----------------------- | ----------------------------- | ----------------------------- |
+| Score ≥ block threshold | Block flow runs               | Overlay shown, traffic passes |
+| Score in warn band      | Overlay shown, traffic passes | Overlay shown, traffic passes |
 
 In `warn` mode the overlay is shown even for Block-range scores. The content still loads.
 This mode is intended for initial calibration, not permanent use.

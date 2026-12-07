@@ -3,7 +3,7 @@
 > "I made a covenant with my eyes not to look lustfully at a young woman."
 > — Job 31:1 (NIV)
 
-Holy Blocker is a free, local-first content blocker for people who want to keep that covenant on a modern computer. Most blockers operate only at the domain level — they cannot see what a page *looks* like, cannot block images served from CDNs with clean-looking domains, and cannot catch anything that arrives outside a browser. Holy Blocker intercepts at two independent layers so that what reaches your eyes is what you actually chose to allow.
+Holy Blocker is a free, local-first content blocker for people who want to keep that covenant on a modern computer. Most blockers operate only at the domain level — they cannot see what a page _looks_ like, cannot block images served from CDNs with clean-looking domains, and cannot catch anything that arrives outside a browser. Holy Blocker intercepts at two independent layers so that what reaches your eyes is what you actually chose to allow.
 
 **Platform:** Windows (Phase 1) · Android planned · macOS / Linux / iOS roadmapped
 
@@ -47,16 +47,16 @@ Disabling the system requires speaking a scripture passage aloud (voice gate). T
 
 ## Project status
 
-| Component | Language | Status |
-|---|---|---|
-| `apps/desktop` | TypeScript + Rust / Tauri 2 + React | Skeleton — Tauri window, one status command, status UI |
-| `packages/text-policy` | Rust | Normalize + lexicon + verdict + scorer + evaluator + policy done |
-| `packages/mitm-proxy` | Rust | HTTP forwarding + TLS + CONNECT + scan hooks + text-policy wired |
-| `native-modules/win-daemon` | C++20 | WinEvent hooks + message loop |
-| `packages/net-shield` | Rust | Scaffold + radix domain/IP filter done |
-| `packages/image-sandbox` | Rust | Planned |
-| `packages/video-watchdog` | Rust | Planned |
-| `native-modules/win-network` | C++ | Planned — Wintun driver + Windows routing |
+| Component                    | Language                            | Status                                                           |
+| ---------------------------- | ----------------------------------- | ---------------------------------------------------------------- |
+| `apps/desktop`               | TypeScript + Rust / Tauri 2 + React | Skeleton — Tauri window, one status command, status UI           |
+| `packages/text-policy`       | Rust                                | Normalize + lexicon + verdict + scorer + evaluator + policy done |
+| `packages/mitm-proxy`        | Rust                                | HTTP forwarding + TLS + CONNECT + scan hooks + text-policy wired |
+| `native-modules/win-daemon`  | C++20                               | WinEvent hooks + message loop                                    |
+| `packages/net-shield`        | Rust                                | Scaffold + radix domain/IP filter done                           |
+| `packages/image-sandbox`     | Rust                                | Planned                                                          |
+| `packages/video-watchdog`    | Rust                                | Planned                                                          |
+| `native-modules/win-network` | C++                                 | Planned — Wintun driver + Windows routing                        |
 
 ---
 

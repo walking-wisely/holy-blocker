@@ -56,9 +56,9 @@ not interception happened.
 
 An earlier draft of this section suggested fixing it by "verifying a generated leaf against the CA
 rather than only inspecting its fields". **That advice was wrong and would not have caught this
-bug.** The 1975–4096 window *contains the present moment*, so chain verification succeeds and
+bug.** The 1975–4096 window _contains the present moment_, so chain verification succeeds and
 webpki raises no objection — rejection came from Firefox's own sanity limits, which webpki does not
-implement. The bug is only catchable by asserting an explicit *bound* on the validity period, which
+implement. The bug is only catchable by asserting an explicit _bound_ on the validity period, which
 is what `leaf_cert_validity_is_bounded_and_current` does. A chain-verification test is still worth
 having for signing and chain errors, but it is not the guard for this class of defect.
 
@@ -231,10 +231,10 @@ pub fn apply_mode(mode: ProtectionMode, action: Action, score: u32) -> ScanResul
 
 Mode mapping:
 
-| Engine `Action` | `Full`           | `WarnOnly` | `Off`   |
-|-----------------|------------------|------------|---------|
-| `Block`         | `Block { score }`| `Allow`    | `Allow` |
-| any other       | `Allow`          | `Allow`    | `Allow` |
+| Engine `Action` | `Full`            | `WarnOnly` | `Off`   |
+| --------------- | ----------------- | ---------- | ------- |
+| `Block`         | `Block { score }` | `Allow`    | `Allow` |
+| any other       | `Allow`           | `Allow`    | `Allow` |
 
 In `WarnOnly` the scan still runs and events are still emitted; only the HTTP verdict
 is downgraded. In `Off` the scan closures short-circuit before calling the engine.

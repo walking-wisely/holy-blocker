@@ -8,7 +8,7 @@ see the rationale above.
 
 **The split into DNS first and SNI/IP second is forced by the platform, not chosen for
 convenience.** A `VpnService` TUN cannot re-inject a packet the way the Windows Wintun path can:
-on Android the only way to *permit* a flow is to terminate it in userspace and re-originate it on
+on Android the only way to _permit_ a flow is to terminate it in userspace and re-originate it on
 a `protect()`ed socket. For UDP that is a socket per flow, which the DNS path does. For TCP it is
 a userspace TCP stack, which SNI and IP filtering both require and which is a step of its own
 size. Until that stack exists the TUN must claim **one /32 route** — the resolver address it
@@ -31,7 +31,7 @@ Decisions worth not relitigating:
   non-VPN network. If there are none, they go unanswered until there are — sending this user's
   queries to a third party they never chose is not something to default to.
 - **The forwarding path must exclude our own resolver address.** Once the TUN is up,
-  `TUN_DNS_SERVER` *is* the system's advertised resolver, so any "read the current DNS servers"
+  `TUN_DNS_SERVER` _is_ the system's advertised resolver, so any "read the current DNS servers"
   path hands back our own address and forwarding there writes the query straight back into the
   TUN it came from. Guarded twice: the `NetworkRequest` asks for `NET_CAPABILITY_NOT_VPN`, and
   `NetworkGuard.upstreamResolvers` drops our addresses whatever the system reports.
@@ -46,7 +46,7 @@ interface is torn down and recorded when consent is lost, and the block lifts wi
 things the unit tests could not have caught, all found by that first run:
 
 - **`ACCESS_NETWORK_STATE` was missing.** `registerNetworkCallback` throws `SecurityException`
-  without it, *after* `establish()` has returned — so the TUN was up with a dead service behind
+  without it, _after_ `establish()` has returned — so the TUN was up with a dead service behind
   it. Establishing a VPN and then crashing is worse than never establishing one.
 - **`INTERNET` was missing** — this app had never needed network access before. `send()` then
   fails with `SocketException`, so permitted lookups go unanswered while blocked ones still
@@ -67,7 +67,7 @@ it is not worth holding the interface down for.
 resolver, so a positive result cached before the VPN came up survives it coming up — the filter
 never sees the query and `ping` still reports an address. `ndc resolver flushnetdns` fails
 silently for a non-root shell, so the script reboots instead and runs the blocked check on a cold
-cache. And assert on the *positive* form of `ping`'s output, never on an error string: `ping` has
+cache. And assert on the _positive_ form of `ping`'s output, never on an error string: `ping` has
 several ways of saying a name did not resolve, and matching one of them makes the others read as
 success — a test that passes when the guard is broken.
 

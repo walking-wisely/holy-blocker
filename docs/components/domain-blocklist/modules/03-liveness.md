@@ -37,7 +37,6 @@ Responsibilities:
   **Reducing the A and AAAA lookups to one `Verdict`** — the two queries are independent and can
   disagree (e.g. A returns `NXDOMAIN` while AAAA times out), so `check()` applies this order,
   evaluated top to bottom:
-
   1. If **either** lookup (or its CNAME chain) resolves to an address, the result is `Alive`. One
      working address family is enough for the domain to be reachable.
   2. Otherwise, if **both** lookups unambiguously return `NXDOMAIN`, the result is `Dead`.
@@ -53,7 +52,7 @@ Responsibilities:
   retention.
 - **An explicitly configured resolver, never the host's system resolver.** The address is
   configuration, defaulting to Cloudflare's unfiltered `1.1.1.1` / `2606:4700:4700::1111` —
-  explicitly *not* the `1.1.1.2` or `1.1.1.3` filtering variants. A CI provider's default resolver
+  explicitly _not_ the `1.1.1.2` or `1.1.1.3` filtering variants. A CI provider's default resolver
   is frequently a filtering one, and that failure is silent and total.
 - **`canary_check() -> CanaryResult`, run before every sweep and gating it.** A small fixed control
   set, checked in both directions:

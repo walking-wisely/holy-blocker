@@ -1,4 +1,4 @@
-# What Layer 2 does *not* cover on macOS — honest limits
+# What Layer 2 does _not_ cover on macOS — honest limits
 
 Part of the [macOS Daemon plan](plan.md).
 
@@ -12,7 +12,7 @@ later:
   of the display, no window composites above it. Module 13 is the only lever, and it does not always
   apply.
 - **Screen Recording is permanently revocable.** Apple reserves this from MDM specifically so it
-  always remains user-consentable, which also means it always remains user-*revocable* by anyone who
+  always remains user-consentable, which also means it always remains user-_revocable_ by anyone who
   can authenticate as an admin. The mitigation is detection and reporting (module 7), never
   prevention.
 - **Nothing is captured while the session is locked or the display is asleep** — correct behaviour,

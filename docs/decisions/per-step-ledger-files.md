@@ -1,11 +1,11 @@
 # ADR: One file per step in the ledger
 
-| Field | Value |
-|---|---|
-| **Status** | Accepted |
-| **Date** | 2026-10-02 |
-| **Owner** | Ivan Dutov |
-| **Supersedes** | — |
+| Field             | Value                                                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**        | Accepted                                                                                                                         |
+| **Date**          | 2026-10-02                                                                                                                       |
+| **Owner**         | Ivan Dutov                                                                                                                       |
+| **Supersedes**    | —                                                                                                                                |
 | **Superseded by** | Decisions 3 and 4 and the "derive `done`" rejection, by [ledger-order-and-derived-status.md](ledger-order-and-derived-status.md) |
 
 Tier: architecture, decided by the owner. It meets none of the escalation triggers in
@@ -20,11 +20,11 @@ tier 0 and the attack on it is recorded below instead.
 The repository runs many parallel worktrees, and each step PR edits shared state files. Two
 measurements, taken on 2026-10-02:
 
-| Measurement | Result |
-|---|---|
-| Two branches each flip a different `pending` step in `docs/components/mac-daemon/steps.toml` | merges cleanly |
-| Two branches each append a new `[[step]]` to the end of the same `steps.toml` | **conflicts** |
-| Files most often touched by merged non-merge commits since 2026-09-01 | `docs/engineering/steps.toml` 13, `docs/engineering/plan.md` 13, `CLAUDE.md` 9, `docs/components/machine-learning/plan.md` 6 |
+| Measurement                                                                                  | Result                                                                                                                       |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Two branches each flip a different `pending` step in `docs/components/mac-daemon/steps.toml` | merges cleanly                                                                                                               |
+| Two branches each append a new `[[step]]` to the end of the same `steps.toml`                | **conflicts**                                                                                                                |
+| Files most often touched by merged non-merge commits since 2026-09-01                        | `docs/engineering/steps.toml` 13, `docs/engineering/plan.md` 13, `CLAUDE.md` 9, `docs/components/machine-learning/plan.md` 6 |
 
 So the conflict is not "every merge, every step". It is: **appends to a shared file**
 (a new step, a new plan section), **two edits to the same step**, and **state that is written
@@ -67,13 +67,13 @@ when a plan is authored, not when a step lands.
 
 ## Rejected alternatives
 
-| Alternative | Why not |
-|---|---|
-| GitHub Issues / Projects as the source of truth | Not versioned with the code (a branch cannot say "done here, pending on master"), needs network and `gh` auth for `ledger next` and `todos`, and cannot be validated against `plan.md`, `coverage.md` and manifest `paths` in CI. A one-way mirror to a Project board is compatible with this decision and is left for later |
-| Derive `done` from merged PRs that name the step id | Removes the status field entirely, but makes `ledger next` need `gh` or full git history, breaks offline use and worktree-local views, and cannot represent `at-pr` or `observation` acceptance. Revisit if status drift persists after this change |
-| Keep one `steps.toml`, add `merge=union` in `.gitattributes` | Union merge concatenates both sides, which duplicates a step edited on both and silently accepts two conflicting statuses for the same id |
-| An `order` field in each step file | Two steps inserted at the same position renumber each other, recreating the conflict in a smaller file |
-| One file per component for status plus a separate definitions file | Status for a component is still one file every step PR edits |
+| Alternative                                                        | Why not                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub Issues / Projects as the source of truth                    | Not versioned with the code (a branch cannot say "done here, pending on master"), needs network and `gh` auth for `ledger next` and `todos`, and cannot be validated against `plan.md`, `coverage.md` and manifest `paths` in CI. A one-way mirror to a Project board is compatible with this decision and is left for later |
+| Derive `done` from merged PRs that name the step id                | Removes the status field entirely, but makes `ledger next` need `gh` or full git history, breaks offline use and worktree-local views, and cannot represent `at-pr` or `observation` acceptance. Revisit if status drift persists after this change                                                                          |
+| Keep one `steps.toml`, add `merge=union` in `.gitattributes`       | Union merge concatenates both sides, which duplicates a step edited on both and silently accepts two conflicting statuses for the same id                                                                                                                                                                                    |
+| An `order` field in each step file                                 | Two steps inserted at the same position renumber each other, recreating the conflict in a smaller file                                                                                                                                                                                                                       |
+| One file per component for status plus a separate definitions file | Status for a component is still one file every step PR edits                                                                                                                                                                                                                                                                 |
 
 ## What this does not cover
 

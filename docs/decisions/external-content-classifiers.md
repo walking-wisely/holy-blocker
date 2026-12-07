@@ -40,12 +40,12 @@ Quality measurement for the image path is split in two, deliberately:
   life/sexual orientation are special-category personal data under GDPR
   Art. 9 (and Ukraine's equivalent). Sending them to a third party requires
   either the purely-personal/household exemption or explicit consent from
-  *the data subject* — and a startup a week old has no established DPA,
+  _the data subject_ — and a startup a week old has no established DPA,
   audited retention policy, or subprocessor terms.
-- **Legal — correspondence.** Self-consent only covers content *you*
+- **Legal — correspondence.** Self-consent only covers content _you_
   authored. Text sent by another person (chat) makes that person a second,
   non-consenting data subject; forwarding their message to a third-party
-  classifier is closer to *Ryneš* (C-212/13) — processing that extends beyond
+  classifier is closer to _Ryneš_ (C-212/13) — processing that extends beyond
   the purely private sphere loses the household exemption — and separately
   implicates confidentiality-of-correspondence law (in Ukraine, constitutional
   Art. 31), independent of data-protection law entirely.
@@ -66,7 +66,7 @@ out on unrelated grounds.
 **VisionLaya:**
 
 - No NSFW-specific benchmark exists for it at all — the only published number
-  is 69.1% on a 59,427-question *general* multi-task visual-QA suite,
+  is 69.1% on a 59,427-question _general_ multi-task visual-QA suite,
   unrelated to explicit-content judgment.
 - It is an independent fork, unaffiliated with Laya's original authors,
   published days before this decision was written, with its own evaluation
@@ -100,8 +100,8 @@ out on unrelated grounds.
 - Downloading the raw datasets behind published NSFW benchmarks (LSPD,
   NudeNet's training/eval set) to reproduce their numbers locally — holding
   that corpus recreates the CSAM-adjacent possession risk this project has
-  already ruled out for any self-assembled dataset. Published *numbers* are
-  cited; the *images* behind them are never fetched.
+  already ruled out for any self-assembled dataset. Published _numbers_ are
+  cited; the _images_ behind them are never fetched.
 
 ## Consequences
 

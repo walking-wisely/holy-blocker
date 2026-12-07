@@ -21,14 +21,14 @@ between a bad build and a signed one.
   see the decision doc's [Distribution](../../../decisions/domain-blocklist-sourcing.md#distribution)
   trust contract for what "the previous manifest" means.
 - `growth_gate(prev_keys: PreviousBuild<&BTreeSet<String>>, new_keys, max_add_pct) -> GateResult` —
-  fails when *added* entries exceed **10%** of the previous published build. Catches a compromised
+  fails when _added_ entries exceed **10%** of the previous published build. Catches a compromised
   or mis-bumped upstream injecting bulk entries. Shrinkage and growth are separate gates because
   they catch opposite failures.
 - `false_positive_gate(merged, control_set, exclusions, max_fp_rate, min_control_size) ->
   GateResult` — evaluates the merged list against a **known-good negative control**: the
   [Tranco](https://tranco-list.eu/) top-N list, pinned to a specific daily release like any other
   source. See the decision doc's ["A measured false-positive gate on every
-  build"](../../../decisions/domain-blocklist-sourcing.md#3-a-measured-false-positive-gate-on-every-build)
+build"](../../../decisions/domain-blocklist-sourcing.md#3-a-measured-false-positive-gate-on-every-build)
   for the full design; in short:
   - `false_positive_hits(merged, control_set) -> Vec<FalsePositiveHit>` finds every control-set
     domain the merged list blocks, normalizing `control_set` identically to `merged`'s own keys

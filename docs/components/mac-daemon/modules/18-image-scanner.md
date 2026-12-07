@@ -3,7 +3,7 @@
 Part of the [macOS Daemon plan](../plan.md).
 
 **The first thing in this daemon that looks at a pixel.** `AccessibilityScanner` reads what
-applications *declare*; this reads what is actually drawn. `packages/image-sandbox` is consumed over
+applications _declare_; this reads what is actually drawn. `packages/image-sandbox` is consumed over
 a new `packages/image-sandbox-ffi` wrapper, exactly as `text-policy-ffi` is — so the geometry, the
 reduction and the threshold all stay in Rust and Swift never re-derives any of them.
 
@@ -28,7 +28,7 @@ half, LiteRT is the Android half. `apps/mobile` must not be wired to this crate.
   `FakeImageClassifier`, `ClassificationDispatching` with a background queue and an inline
   dispatcher, `ImageMapping.scanVerdict(for:)`, and the scanner itself.
 - **`ScanLoop` now takes two scanners**, one per cadence. The single-scanner initializer is kept as
-  a convenience, because the scheduling tests are about *when* a scan happens rather than which
+  a convenience, because the scheduling tests are about _when_ a scan happens rather than which
   scanner runs.
 - **The model ships inside the signed bundle** — `AppBundle.assemble` gained a `resources:`
   argument and `AppBundle.classifierModelName`; `scripts/bundle.sh` passes the artifact path.
@@ -42,7 +42,7 @@ half, LiteRT is the Android half. `apps/mobile` must not be wired to this crate.
    this machine: **5.3 ms for one tile** (a square frame), 9.6 ms at 1024×1024, and a 1.54-aspect
    display frame is three tiles. Twenty milliseconds of inference on the main thread twice a second
    is a visible stutter in the interstitial the daemon is trying to put up. So `scan(_:)` dispatches
-   the work to a serial background queue and returns the most recent *completed* verdict; the cost
+   the work to a serial background queue and returns the most recent _completed_ verdict; the cost
    is one cadence of latency, well inside the debounce the loop already applies. The dispatcher is
    an injected protocol so tests stay synchronous and deterministic.
 2. **A tick with work in flight repeats the last verdict, never `.allow`** — the rule
@@ -50,7 +50,7 @@ half, LiteRT is the Android half. `apps/mobile` must not be wired to this crate.
    what comes back here, and an `.allow` between classifications would tear the interstitial down
    and rebuild it over content that never stopped being blocked. The in-flight guard is an atomic
    test-and-set, so ticks cannot queue up behind an inference slower than the cadence.
-3. **`Allow` carries an *optional* score, and the option is load-bearing.** `None` means nothing was
+3. **`Allow` carries an _optional_ score, and the option is load-bearing.** `None` means nothing was
    classified at all — no model, unreadable buffer, below the size floor, inference fault.
    `Some(0.02)` means the model ran and saw nothing. Collapsing them would make a silently broken
    image path indistinguishable from a clean screen, which is exactly the failure the first live
@@ -87,8 +87,8 @@ Real model, from Swift, with no TCC grant needed: `image-scan` loads
 gets `allow(score: 0.26607183)` back in 6.9 ms. The signed bundle passes
 `codesign --verify --deep --strict` with **both** nested dylibs validated, and the bundled binary
 runs the model **with the build tree's `.ffi/lib` moved away entirely** — proving the load is
-bundle-relative. Appending one byte to the bundled model makes `codesign` report *"a sealed resource
-is missing or invalid"*, so a swapped model invalidates the bundle rather than silently disabling
+bundle-relative. Appending one byte to the bundled model makes `codesign` report _"a sealed resource
+is missing or invalid"_, so a swapped model invalidates the bundle rather than silently disabling
 the image path.
 
 **Not yet verified:** the classifier has never run against a real captured frame, because that needs

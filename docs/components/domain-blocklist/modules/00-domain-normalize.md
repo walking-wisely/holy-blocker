@@ -32,12 +32,12 @@ happen **before** punycode encoding, or two spellings of the same name encode di
 3. Convert U-labels to A-labels — punycode encoding per **RFC 3492**, with code-point eligibility
    per **RFC 5892**. Storage and comparison are always in A-label form.
 4. **Validate lengths after conversion** — a label that exceeds 63 bytes or a full name that
-   exceeds 253 bytes *after* A-label expansion is rejected as malformed. Pre-conversion length is
+   exceeds 253 bytes _after_ A-label expansion is rejected as malformed. Pre-conversion length is
    not a valid check; punycode expands.
 
 **There is no `www.`-stripping step, deliberately.** An earlier draft of this design stripped a
 leading `www.` label before comparison, on the theory that it was "just a comparison convenience."
-It wasn't: `classify_scope` runs on the *same* string `normalize()` produces, so a stripped
+It wasn't: `classify_scope` runs on the _same_ string `normalize()` produces, so a stripped
 `www.example.com` and a bare `example.com` collapsed onto the identical comparison key and could
 not be told apart downstream — a source entry meant to name only the `www` host silently became
 indistinguishable from one naming the apex, and a query for the bare domain incorrectly matched a
@@ -51,7 +51,7 @@ no longer silently over-blocks.
 
 `classify_scope` returns `Apex` only when the normalized entry is exactly the registrable domain
 (eTLD+1) per the Public Suffix List; `ExactHost` otherwise; and `None` (refuse the entry as an apex
-rule) when the entry *is* a public suffix or appears on the shared-hosting denylist. Test this
+rule) when the entry _is_ a public suffix or appears on the shared-hosting denylist. Test this
 first and hard: `com`, `co.uk`, `blogspot.com`, `s3.amazonaws.com` must never produce `Apex`, while
 `someone.blogspot.com` must. Also test the `www.` case directly: an `ExactHost` entry for
 `www.example.com` must match a query for `www.example.com`, and must **not** match `example.com` or

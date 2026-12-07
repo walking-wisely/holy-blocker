@@ -63,13 +63,13 @@ if (
 }
 ```
 
-A policy set consisting of *only* `Certificates.ImportEnterpriseRoots` short-circuits to INACTIVE
+A policy set consisting of _only_ `Certificates.ImportEnterpriseRoots` short-circuits to INACTIVE
 and returns before `_activatePolicies` — so the policy is genuinely not applied, not merely
 reported oddly. **To make `ImportEnterpriseRoots` take effect via policy you must ship at least one
 other policy alongside it.** There is no warning; `about:policies` just says the service is
 inactive.
 
-Note what this does *not* mean. `forced`-ness was a dead end: hand-creating
+Note what this does _not_ mean. `forced`-ness was a dead end: hand-creating
 `/Library/Managed Preferences/org.mozilla.firefox.plist` does flip
 `CFPreferencesAppValueIsForced` to true (measured), and Firefox still reported inactive, because the
 short-circuit above is the real gate. Mozilla's KB advertising

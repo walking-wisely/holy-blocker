@@ -5,7 +5,7 @@ Part of the [Mobile plan](../plan.md).
 **It is not what keeps the guard alive, and no copy about it should imply otherwise.** An
 `AccessibilityService` is bound by the system and is rebound after a reboot for as long as it
 stays enabled, so a foreground service makes the guard neither harder to kill nor able to survive
-anything it could not survive already. What it adds is a process that is still running *after* the
+anything it could not survive already. What it adds is a process that is still running _after_ the
 guard stops:
 
 - **It closes the "still-alive process" half of the detection surface** in
@@ -18,8 +18,8 @@ guard stops:
   the same second.
 - **It is the FGS host steps 10 and 11 need.** `VpnService` and `MediaProjection` both require
   one, and the `MediaProjection` start order (§6) is strict.
-- **It is the status surface.** One ongoing, silent notification saying which of *armed*,
-  *running* and *recognised device* is actually true — the three disagree routinely, and that
+- **It is the status surface.** One ongoing, silent notification saying which of _armed_,
+  _running_ and _recognised device_ is actually true — the three disagree routinely, and that
   disagreement is the only thing worth a permanent notification.
 
 `GuardStatus` holds all of it: health, the message priority, and whether the service still has

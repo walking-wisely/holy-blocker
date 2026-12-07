@@ -12,17 +12,17 @@
 
 ## Section map
 
-| Question | Section |
-|---|---|
+| Question                                                | Section                                                                                                                        |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | What is legally off-limits, and how a report is handled | [Legal boundary](#legal-boundary-settled-first-because-it-constrains-everything-else), [The CSAM boundary](#the-csam-boundary) |
-| Which lists, and how revisions are pinned | [Sources](#sources) |
-| How sources are merged, scoped and normalized | [Combining sources](#combining-sources) |
-| What blocks a release | [Publish gates](#publish-gates) |
-| Why DNS-only, and how the TTL cache works | [Liveness revalidation](#liveness-revalidation-dns-only-centralized-cached-with-a-ttl) |
-| The on-device format and lookup | [On-device storage and lookup](#on-device-storage-and-lookup) |
-| Urgent updates between rebuilds | [Fast-cadence overlay tier](#a-fast-cadence-overlay-tier-so-an-update-need-not-wait-for-the-next-bulk-rebuild) |
-| Signing, manifest, trust contract | [Distribution](#distribution) |
-| What was considered and refused | [Rejected alternatives](#rejected-alternatives) |
+| Which lists, and how revisions are pinned               | [Sources](#sources)                                                                                                            |
+| How sources are merged, scoped and normalized           | [Combining sources](#combining-sources)                                                                                        |
+| What blocks a release                                   | [Publish gates](#publish-gates)                                                                                                |
+| Why DNS-only, and how the TTL cache works               | [Liveness revalidation](#liveness-revalidation-dns-only-centralized-cached-with-a-ttl)                                         |
+| The on-device format and lookup                         | [On-device storage and lookup](#on-device-storage-and-lookup)                                                                  |
+| Urgent updates between rebuilds                         | [Fast-cadence overlay tier](#a-fast-cadence-overlay-tier-so-an-update-need-not-wait-for-the-next-bulk-rebuild)                 |
+| Signing, manifest, trust contract                       | [Distribution](#distribution)                                                                                                  |
+| What was considered and refused                         | [Rejected alternatives](#rejected-alternatives)                                                                                |
 
 ## Status
 
@@ -65,7 +65,7 @@ not collect, log, or transmit which domains a specific user visited.** That is t
 processing that matters here, and no part of this design does it — verdicts are computed on-device
 against a locally-held artifact, and nothing about a lookup leaves the device.
 
-The claim is *not* "this system never phones home." It does, in exactly one place: the
+The claim is _not_ "this system never phones home." It does, in exactly one place: the
 [distribution](#distribution) fetch. Downloading a blocklist bundle from a public host is an
 outbound request that reveals to that host (and to anyone on the path) that a given IP address runs
 adult-content-filtering software, on a recurring cadence. That is a real, if much smaller, privacy
@@ -98,7 +98,7 @@ author's reading, offered as the starting point for counsel review, not a substi
 
 **Notice (working assumption).** Individual notice to every operator in a multi-million-entry
 aggregated list is disproportionate, so **Art. 14(5)(b)** applies. That exemption is not silence —
-the obligation it substitutes is a *public, general notice*: a published statement describing what
+the obligation it substitutes is a _public, general notice_: a published statement describing what
 the pipeline classifies, which sources it draws from, and how to dispute an entry. Publishing that
 statement is a shipping requirement, not a nicety, and its wording is part of what counsel review
 above needs to cover before the pipeline ships to real users.
@@ -114,7 +114,7 @@ two-word domains. Its value is that it turns "review everything" (impossible) in
 tractable slice" (routine).
 
 **Dispute and rectification.** The device-local allowlist is not a remedy for an operator: it does
-not reach them, and they need a channel *into* the pipeline, not one out of it. A public
+not reach them, and they need a channel _into_ the pipeline, not one out of it. A public
 operator-facing channel (a form or a published contact address, named in the general notice) is
 therefore required, and disputes split into two tracks with different correct outcomes:
 
@@ -192,7 +192,7 @@ Each source is pinned to a **specific release tag or commit hash**, recorded in 
 checked-in configuration. Moving to a newer upstream revision is an explicit version bump — a
 reviewed diff in a pull request — not something a scheduled run does by itself.
 
-This is the integrity gate on the *upstream* leg, which signing alone does not provide: the
+This is the integrity gate on the _upstream_ leg, which signing alone does not provide: the
 Ed25519 signature described under [Distribution](#distribution) proves the artifact came from this
 pipeline, and says nothing about whether a compromised upstream repository or a bad merged PR fed
 it garbage. Auto-fetching `HEAD` would launder an upstream compromise into a validly signed
@@ -208,7 +208,7 @@ build.** This document deliberately does not assert what any of the three licens
 licenses change, and an assertion in a decision doc is exactly the kind of one-time assumption that
 goes stale silently.
 
-What the design needs to know is which license *shapes* would break it, since the artifact is a
+What the design needs to know is which license _shapes_ would break it, since the artifact is a
 redistributed derived binary:
 
 - **Share-alike / copyleft terms** that propagate into a derived combined work would attach to the
@@ -270,7 +270,7 @@ Two distinct things must not be conflated:
 (eTLD+1).** It is never inferred by stripping a prefix. A source entry of `www.example.com` is
 **not** eTLD+1 — `www` is a label below the registrable domain — so it normalizes to its own
 comparison key and scopes to `ExactHost`, matching only `www.example.com`. A source entry of
-`example.com` *is* eTLD+1 and becomes `Apex`, which — because `Apex` covers everything under the
+`example.com` _is_ eTLD+1 and becomes `Apex`, which — because `Apex` covers everything under the
 domain — already matches `www.example.com` too, without the two entries needing to share a
 comparison key. Because the query side applies the identical `normalize()`, a lookup of
 `www.example.com` matches the `ExactHost` rule (or the `Apex` rule if one exists for the bare
@@ -281,12 +281,12 @@ it or the apex directly.
 Registrability is decided against the **[Public Suffix List](https://publicsuffix.org/)**, checked
 at build time:
 
-- An entry that *is* a public suffix (`com`, `co.uk`, `s3.amazonaws.com`, `blogspot.com`) is
+- An entry that _is_ a public suffix (`com`, `co.uk`, `s3.amazonaws.com`, `blogspot.com`) is
   **refused as an apex rule outright**. Nothing about the design should ever be able to emit a rule
   covering an entire multi-tenant provider.
 - An entry below a public suffix that is not eTLD+1 (`foo.bar.example.com`) is kept as
   `ExactHost`, not promoted.
-- An entry that *is* eTLD+1 under a provider suffix (`someone.blogspot.com`, since the PSL lists
+- An entry that _is_ eTLD+1 under a provider suffix (`someone.blogspot.com`, since the PSL lists
   `blogspot.com`) is legitimately `Apex` — that is the tenant's own registrable space, and the PSL
   is precisely what tells the two cases apart.
 - **A small, explicit, checked-in denylist of major shared-hosting apexes** backstops the PSL,
@@ -299,7 +299,7 @@ Track which source(s) flagged each domain, not just the domain itself. This matt
 source turns out to be low-quality or disappears, it can be backed out cleanly; (b) if a user
 disputes a block, the pipeline can say why it's blocked instead of shrugging.
 
-Provenance is a forensic tool, not a quality control. It tells you which source was wrong *after* a
+Provenance is a forensic tool, not a quality control. It tells you which source was wrong _after_ a
 false positive has already shipped — which is why the union needs the measured gate below rather
 than trusting the sources to be individually clean.
 
@@ -327,7 +327,7 @@ refuses to publish if it fails:
   category tag is assigned at the file/directory level, not per domain — see the plan's module 1
   input-shape notes: StevenBlack's `porn` extension, hagezi's NSFW list, and UT1's `adult`
   directory are each fetched as a single trusted unit, so one source's tag can be that source's own
-  curation mistake (a domain the file shouldn't have included). Two *independently maintained*
+  curation mistake (a domain the file shouldn't have included). Two _independently maintained_
   sources agreeing on the same domain is a much stronger signal than either one alone, without
   needing any classification beyond what the pipeline already fetches:
   - A control-set hit corroborated by **two or more** sources is treated as correctly blocked and
@@ -358,7 +358,7 @@ refuses to publish if it fails:
 - **A control set that comes back empty or suspiciously small fails outright**, rather than
   measuring a 0% rate against nothing — a truncated download, a parse bug, or a maintenance page
   standing in for Tranco's real list must never look identical to "measured, and clean."
-- The build also reports *which* control entries were hit and under which sources, so a regression
+- The build also reports _which_ control entries were hit and under which sources, so a regression
   names the source that caused it.
 
 This mirrors `machine-learning`'s `gate.py` release guardrail: the project already refuses to ship a
@@ -374,14 +374,14 @@ routing matches into a review queue. It changes no verdict on its own.
 
 False positives are inevitable with any aggregated list, and there needs to be a local,
 no-appeal-required way to unblock a domain the household actually trusts. This decision fixes the
-*precedence* (allowlist checked before the shipped list, always wins) and the *ownership* (local to
+_precedence_ (allowlist checked before the shipped list, always wins) and the _ownership_ (local to
 the device, never uploaded or reconciled against anything this pipeline produces); it deliberately
 leaves the exact matching semantics and persistence mechanics to `net-shield`'s own plan, since
 that's the crate that actually evaluates a query against both. The full precedence model, including
 where FST-sourced rules sit relative to `net-shield`'s existing explicit rules, is specified in
 [the plan](../components/domain-blocklist/plan.md) module 6.
 
-This is a *user's* remedy. It is not an operator's remedy — see the dispute channel above.
+This is a _user's_ remedy. It is not an operator's remedy — see the dispute channel above.
 
 #### 6. Don't blend categories silently
 
@@ -397,17 +397,17 @@ set; it does not require all of a domain's categories to match. The exact type
 ### Publish gates
 
 Signing proves an artifact came from this pipeline. It says nothing about whether the pipeline
-produced a *sane* artifact. Six checks stand between a completed build and a published bundle, and
+produced a _sane_ artifact. Six checks stand between a completed build and a published bundle, and
 **each one requires explicit human sign-off to override — never an automatic publish**:
 
-| Gate | Refuses to publish when | Why |
-|---|---|---|
-| Liveness canary | any canary domain returns anything but its expected verdict | a filtering or hijacking resolver would otherwise prune the list to nothing |
-| Shrinkage | entry count drops **>10%** below the previous published build, or below an absolute floor | catches a bad sweep, a source that silently emptied, a parser regression |
-| Growth | *added* entries exceed **10%** of the previous published build | catches a compromised or mis-bumped upstream injecting bulk entries |
-| False-positive rate | the uncorroborated, unreviewed review-queue rate against the control set exceeds its threshold, or the control set itself is suspiciously small | catches noise amplification across the union, and a broken control-set fetch masquerading as a clean measurement |
-| Artifact size | the built `.fst` exceeds its size budget | catches unbounded growth before a device pays for it |
-| License | any source that contributed entries has no license snapshot, an ambiguous (duplicated) one, or one off the allowlist | re-checks the [fetch-time license gate](#license-gate) at publish time so it can't be bypassed or weakened in between |
+| Gate                | Refuses to publish when                                                                                                                         | Why                                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Liveness canary     | any canary domain returns anything but its expected verdict                                                                                     | a filtering or hijacking resolver would otherwise prune the list to nothing                                           |
+| Shrinkage           | entry count drops **>10%** below the previous published build, or below an absolute floor                                                       | catches a bad sweep, a source that silently emptied, a parser regression                                              |
+| Growth              | _added_ entries exceed **10%** of the previous published build                                                                                  | catches a compromised or mis-bumped upstream injecting bulk entries                                                   |
+| False-positive rate | the uncorroborated, unreviewed review-queue rate against the control set exceeds its threshold, or the control set itself is suspiciously small | catches noise amplification across the union, and a broken control-set fetch masquerading as a clean measurement      |
+| Artifact size       | the built `.fst` exceeds its size budget                                                                                                        | catches unbounded growth before a device pays for it                                                                  |
+| License             | any source that contributed entries has no license snapshot, an ambiguous (duplicated) one, or one off the allowlist                            | re-checks the [fetch-time license gate](#license-gate) at publish time so it can't be bypassed or weakened in between |
 
 The percentages are starting values chosen to be tight enough to catch a category error and loose
 enough not to fire on ordinary churn; like every other constant here they are to be re-derived once
@@ -436,11 +436,11 @@ application-layer request that could retrieve a page body.
 The verdict is a three-way match, not a boolean, because DNS has more failure modes than "up" or
 "down":
 
-| Response | Verdict | Effect on next build |
-|---|---|---|
-| A/AAAA record, or a CNAME chain resolving to one | Alive | kept |
-| NXDOMAIN | Dead | pruned |
-| NODATA, SERVFAIL, REFUSED, timeout, or a malformed/unparseable response | Unknown | **kept, unchanged** |
+| Response                                                                | Verdict | Effect on next build |
+| ----------------------------------------------------------------------- | ------- | -------------------- |
+| A/AAAA record, or a CNAME chain resolving to one                        | Alive   | kept                 |
+| NXDOMAIN                                                                | Dead    | pruned               |
+| NODATA, SERVFAIL, REFUSED, timeout, or a malformed/unparseable response | Unknown | **kept, unchanged**  |
 
 Only `NXDOMAIN` prunes an entry. Everything else that isn't a clean positive answer is `Unknown`,
 not `Dead` — a resolver having a bad moment, a transient SERVFAIL, or a timeout must never be able
@@ -476,11 +476,11 @@ Three mechanisms, all required:
 **A named, non-filtering resolver.** The pipeline is configured with an explicit resolver address
 and does not use the host's system resolver, which on a CI runner is whatever the provider
 happens to supply. The default is Cloudflare's unfiltered `1.1.1.1` / `2606:4700:4700::1111`,
-explicitly *not* the `1.1.1.2` (malware) or `1.1.1.3` (family) variants. Any substitute must be
+explicitly _not_ the `1.1.1.2` (malware) or `1.1.1.3` (family) variants. Any substitute must be
 documented and canary-verified the same way.
 
 **Two-resolver corroboration before pruning.** A `Dead` verdict from a single resolver is never
-sufficient on its own — a domain is only actually pruned once a *second*, independently-configured
+sufficient on its own — a domain is only actually pruned once a _second_, independently-configured
 resolver (a different operator, a different anycast network) also produces `Dead` for it. An
 earlier design tried to establish that same trust from DNSSEC authentication (the AD bit) on a
 single resolver's own answer instead, and that was measured, live, to be the wrong mechanism: most
@@ -498,7 +498,7 @@ do with adult content, checked in both directions:
   `root-servers.net`, a major-CDN hostname) must each return `Alive`.
 - At least one **reserved name guaranteed not to resolve** (RFC 2606 / RFC 6761 — `invalid.` and a
   name under `test.`) must return `Dead`. This second direction catches the resolver that
-  NXDOMAIN-rewrites to a wildcard sink, which would produce the *opposite* failure: nothing ever
+  NXDOMAIN-rewrites to a wildcard sink, which would produce the _opposite_ failure: nothing ever
   prunes, and the list quietly stops being maintained. A real deployment should also mix in a
   **per-run random-nonce control** under a real, currently-registered zone (`nonce_dead_control` in
   the same module) — but never a zone hosted behind a provider that answers a nonexistent name with
@@ -519,39 +519,39 @@ The control set above is deliberately drawn from **outside** the category this p
 nonce (see [`packages/domain-blocklist`'s `liveness::canary`
 module](../../packages/domain-blocklist/src/liveness/canary.rs) for the implementation). That
 shape catches an indiscriminate sink and an indiscriminate NXDOMAIN rewrite — a resolver that lies
-about *everything*. It cannot catch a resolver that lies about *only this category*.
+about _everything_. It cannot catch a resolver that lies about _only this category_.
 
 A resolver that filters adult content specifically, and nothing else, answers every alive control
 honestly (they're all non-adult, by construction), answers every dead control honestly (reserved
 names and a nonce aren't in the category either), and then silently NXDOMAINs the entire real
 sweep. The canary passes. The sweep prunes the list to near-zero. This is not a hypothetical
-edge case — it is the *ordinary* shape of the exact failure this mechanism exists to catch, and it
+edge case — it is the _ordinary_ shape of the exact failure this mechanism exists to catch, and it
 is documented as the single most dangerous failure mode two paragraphs above this one. Concrete,
 real deployments with exactly this shape: UK ISP-level content filtering, Italy's AGCOM blocking
 regime, a CI provider's "family-safe" network default, and Cloudflare's own `1.1.1.3` family-filter
-resolver variant (already named above as the resolver this pipeline must *not* use — the canary as
+resolver variant (already named above as the resolver this pipeline must _not_ use — the canary as
 currently shaped would not detect accidentally ending up on it anyway).
 
-**The fix is a known, standard technique the canary does not yet apply:** an *in-category* alive
+**The fix is a known, standard technique the canary does not yet apply:** an _in-category_ alive
 control — a domain a category-targeting filter would block, but which is not itself sensitive
 content and is safe to check into a public repository. Filtering vendors publish exactly this kind
 of test hostname for other categories (Cisco/OpenDNS's malware/phishing test domains are the
 well-known pattern); an equivalent for the adult-content category, sourced from a filtering
-vendor's *current* published documentation at deployment time, would close the gap the same way.
+vendor's _current_ published documentation at deployment time, would close the gap the same way.
 
 **Why this repository cannot supply that value itself, and does not attempt to:**
 
 1. This project's own conventions (`CLAUDE.md`) forbid checking adult-content domains — real or
    placeholder — into this public repository, even as a test fixture, and even for a security
    control whose job is to detect adult-content filtering. That rule is not relaxed for this case.
-2. A vendor-published test domain must be taken from that vendor's *current* documentation, not
+2. A vendor-published test domain must be taken from that vendor's _current_ documentation, not
    from a model's training-data memory or an engineer's recollection — a stale or misremembered
    hostname is worse than an honest gap, since it would silently stop testing anything the moment
    the vendor retires or repurposes it.
 
 Both constraints point the same way: **sourcing an in-category control is a deployment-time
 operator responsibility, not something this codebase can discharge.** No code change is needed to
-*support* it — `CanaryConfig::new`'s existing `alive_controls: Vec<String>` parameter already
+_support_ it — `CanaryConfig::new`'s existing `alive_controls: Vec<String>` parameter already
 accepts any number of domains from any category; there is nothing about its shape that privileges
 "non-adult" domains over any other kind of alive control. The gap is entirely in the data supplied
 at construction time, which belongs to `cli` (module 7, unbuilt). When that module is built, its
@@ -628,7 +628,7 @@ document's earlier "watch the canary" reasoning predicted a real ceiling would l
 **This result does not tell us where the real ceiling is, and must not be read as one.** It was
 measured from one development machine's residential/office network and its own, unrelated IP
 reputation history at 1.1.1.1/8.8.8.8 — a VPS's datacenter uplink and IP history could show a higher
-ceiling, a lower one, or a different failure signature entirely. What it *does* tell us: the
+ceiling, a lower one, or a different failure signature entirely. What it _does_ tell us: the
 instinct to just multiply the default qps by the corpus-size growth factor and ship that as the new
 default is not safe, because the first real test of that exact jump produced a real degradation
 signal, not a clean pass. **The correct next step is the incremental, canary-monitored qps ramp this
@@ -654,19 +654,19 @@ uplink), each step a real `--sample` slice (a new CLI flag added for exactly thi
 own doc comment in `cli.rs`) of the actual fetched 4.75M-domain corpus, against real 1.1.1.1/8.8.8.8
 resolvers, canary passing at every step:
 
-| qps / concurrency | sample | Unknown% | Timeouts | UncorroboratedDead |
-|---|---|---|---|---|
-| 11.5 / 50 (shipped default) | 2,000 | 2.35% | 0 | 0 |
-| 23 / 100 | 4,000 | 1.98% | 5 | 0 |
-| 46 / 200 | 8,000 | 1.80% | 10 | 0 |
-| 92 / 400 | 16,000 | 1.43% | 14 | 0 |
+| qps / concurrency           | sample | Unknown% | Timeouts | UncorroboratedDead |
+| --------------------------- | ------ | -------- | -------- | ------------------ |
+| 11.5 / 50 (shipped default) | 2,000  | 2.35%    | 0        | 0                  |
+| 23 / 100                    | 4,000  | 1.98%    | 5        | 0                  |
+| 46 / 200                    | 8,000  | 1.80%    | 10       | 0                  |
+| 92 / 400                    | 16,000 | 1.43%    | 14       | 0                  |
 
 No degradation signal anywhere in this ramp, unlike the dev-machine measurement above, which broke
 down at 57.5 qps (10.6% Unknown, 15x worse). This VPS's datacenter uplink and IP reputation history
 tolerate roughly 8x the shipped default cleanly — confirming the section above's own caveat that a
 VPS could show a materially different ceiling than a residential/office network, in either
 direction. **This does not change the shipped CLI defaults** — the defaults are a safe floor for an
-unknown deployment host, and this result is evidence for *this* host's operator to raise `--qps`
+unknown deployment host, and this result is evidence for _this_ host's operator to raise `--qps`
 explicitly for its own scheduled runs, not a reason to move the shipped default itself. A full
 92 qps / 400-concurrency production sweep against the complete real corpus was then launched from
 this measurement, detached from the invoking shell (`setsid`/`disown`, reparented to PID 1) so it
@@ -707,7 +707,7 @@ three months of accumulated state.
 
 #### Measured 2026-08-16: the cache's in-process representation — redb, not a `HashMap` blob
 
-The persistent-storage question above (*where* the cache lives between runs) is separate from *how*
+The persistent-storage question above (_where_ the cache lives between runs) is separate from _how_
 it's held while a run is using it, and the second question turned out to be the one actually driving
 memory cost. `cache_store.rs` currently loads the whole cache into a `HashMap<String, CacheEntry>`
 for the sweep's duration and reserializes the entire map to one bincode blob on every checkpoint.
@@ -899,14 +899,14 @@ labels** (Rust's `fst` crate — pure Rust, no native C/C++ cross-compilation bu
 - **Non-lossy** — an exact map from key to a small provenance/scope ID, not a probabilistic
   structure. No Bloom filter as the primary structure: a Bloom filter's false positives fail the
   non-lossy requirement outright.
-- **Compact** — an FST shares both common prefixes *and* common suffixes across entries, unlike a
+- **Compact** — an FST shares both common prefixes _and_ common suffixes across entries, unlike a
   plain trie which only shares prefixes. Domain data compresses well under this (`.com`, common
   subdomain patterns, common second-level names all collapse into shared DFA states).
 
   **The commonly quoted 2–4 bytes/entry figure describes a bare set, and this design builds a
   `Map`.** States whose output values differ cannot be merged, so a per-key value degrades exactly
   the suffix-sharing the estimate depends on. The mitigation is to make the value space small:
-  canonicalize the *combination* of `{sources, category, scope}` into a small enumerated set of
+  canonicalize the _combination_ of `{sources, category, scope}` into a small enumerated set of
   provenance IDs — most domains will share one of a few dozen combinations — rather than treating
   every domain's provenance as unique. That bounds how much the value hurts compression, but it
   does not restore the bare-set figure. **The bytes-per-entry number must be measured against a
@@ -939,7 +939,7 @@ labels** (Rust's `fst` crate — pure Rust, no native C/C++ cross-compilation bu
 The artifact is **mmap-backed, not eagerly loaded into a heap buffer**. The previous framing claimed
 both "microsecond-scale, no meaningful penalty" and "reclaimable under memory pressure," which
 cannot both hold: eviction is precisely what makes the next access expensive. You do not get a
-mapping that is always cheap *and* evictable.
+mapping that is always cheap _and_ evictable.
 
 The real trade:
 
@@ -972,7 +972,7 @@ repeats the last verdict rather than stalling or defaulting to allow.
 Mechanics:
 
 - Hold the mapping behind a reference-counted handle (`Arc<Mmap>` via the `memmap2` crate). During
-  a swap, the old and new mappings *can* briefly coexist — any lookup already holding a clone of the
+  a swap, the old and new mappings _can_ briefly coexist — any lookup already holding a clone of the
   old `Arc` keeps it alive until it finishes — so this is not a claim that only one copy is ever
   resident. The property that holds is narrower and still the important one: neither mapping is ever
   force-retained beyond what's in use, both are file-backed and therefore reclaimable the moment
@@ -983,7 +983,7 @@ Mechanics:
   the old one (atomic on POSIX filesystems, including Android's) — never overwrite the mapped file
   in place.
 - **The last-known-good fallback needs a durable second copy, not just an atomic `rename()`.** A
-  single-slot layout (one `.fst` + one manifest, replaced in place) has nothing to fall back *to*
+  single-slot layout (one `.fst` + one manifest, replaced in place) has nothing to fall back _to_
   once the new file has replaced the old one — "fails closed to the last-known-good mapping" is only
   true if a last-known-good file still exists on disk. The layout is therefore **two slots**,
   `current/` and `previous/`, each holding a `.fst` + manifest pair, plus a small separate
@@ -993,7 +993,7 @@ Mechanics:
      makes the file's existence durable, not just its contents).
   3. Verify the new manifest's signature and `fst_digest` **from the temp location**, before it
      becomes anything's `current`.
-  4. Move the *existing* `current/` to `previous/` (replacing whatever was there), then `rename()`
+  4. Move the _existing_ `current/` to `previous/` (replacing whatever was there), then `rename()`
      the temp directory to `current/`, then `fsync` the parent directory to persist both renames.
   5. Only after step 4 completes does the loader update the persisted high-water mark, itself written
      via the same temp-write-`fsync`-`rename` pattern, and only that write is what makes the update
@@ -1007,7 +1007,7 @@ Mechanics:
     closed to **no mapping** rather than fabricating one — `net-shield`'s existing default action for
     an unloadable filter applies, the same as any other missing-artifact case, and this state is
     surfaced the same way a revoked permission is elsewhere in this project, not silently swallowed.
-  - This sequence is why an interrupted update can never leave a client with an unverifiable *and*
+  - This sequence is why an interrupted update can never leave a client with an unverifiable _and_
     unrecoverable state: at every point up to step 4, `current/` is untouched and still the prior
     good version; from step 4 onward, `previous/` holds that same prior good version as a fallback.
     Test the crash points explicitly: a crash before step 4 (current unaffected), a crash during the
@@ -1063,7 +1063,7 @@ one incidentally weakened by a distribution optimization.
 
 ### Distribution
 
-The FST file *is* the signed, distributed artifact — no separate transform happens on the client.
+The FST file _is_ the signed, distributed artifact — no separate transform happens on the client.
 The pipeline that does normalize → merge → gate → liveness-TTL-prune also emits the final `.fst`
 file and a manifest, and publishes it (e.g. GitHub Releases — no login required, CDN-cached, cheap
 conditional `ETag` GETs for clients that are already current). Client updates are opt-in, never
@@ -1083,7 +1083,7 @@ under [Users](#users) about the fetch itself being an outbound signal.
 - **Each Ed25519 signature covers the manifest bytes with that entry's `key_id` excluded** (the
   `key_id`/`signature` list itself is appended after signing, not signed over — otherwise adding a
   second signature during rotation would invalidate the first). `fst_digest` is already a field
-  *inside* the signed portion, so signing it already binds the artifact transitively; the earlier
+  _inside_ the signed portion, so signing it already binds the artifact transitively; the earlier
   `fst_digest || manifest_bytes` construction concatenated the digest with bytes that already
   contained it, which added a way to get the framing wrong and no security property.
 - A client verifies against **any one** `{key_id, signature}` entry whose `key_id` is in its own
@@ -1107,8 +1107,8 @@ under [Users](#users) about the fetch itself being an outbound signal.
   update stance.
 - **Key rotation, both sides.** The binary ships a small list of trusted public keys, not a single
   hardcoded one, but a client's trusted set only helps if the pipeline actually produces something
-  that set can verify — keeping an old key trusted in a *new* binary does nothing for a client still
-  running the *old* binary, which only knows the old key. So the pipeline, not just the client, has
+  that set can verify — keeping an old key trusted in a _new_ binary does nothing for a client still
+  running the _old_ binary, which only knows the old key. So the pipeline, not just the client, has
   an overlap obligation:
   1. Ship an app update that adds the new key to the trusted set. No client yet requires it.
   2. Once that update has had a full release cycle to reach clients, the pipeline switches to
@@ -1120,14 +1120,14 @@ under [Users](#users) about the fetch itself being an outbound signal.
      new-key-only. Retiring the old key from clients' trusted sets can follow in a later app update;
      it is not itself security-critical, since an unused trusted key that nothing signs with anymore
      is inert.
-  A key is never removed from the trusted set in the same release that introduces its replacement,
-  and the pipeline never stops producing a signature an already-shipped client can verify before that
-  client has had a real chance to update. Test the dual-signature manifest against both an
-  old-key-only and a both-keys-trusted client.
+     A key is never removed from the trusted set in the same release that introduces its replacement,
+     and the pipeline never stops producing a signature an already-shipped client can verify before that
+     client has had a real chance to update. Test the dual-signature manifest against both an
+     old-key-only and a both-keys-trusted client.
 
 **Verification runs on every process start, not only on update.** The tradeoff is explicit: it costs
 one sequential read and hash of the artifact per start (which, per the mmap section, is not wasted —
-it warms the mapping), and it is the only thing that detects an on-disk tamper *between* updates.
+it warms the mapping), and it is the only thing that detects an on-disk tamper _between_ updates.
 Verifying only on update would make the check cheaper and leave a modified file undetected until the
 next update, which on an opt-in update cadence could be indefinitely. A daemon starts rarely and
 runs for a long time, so the cost lands in the right place. If a boot-time measurement ever shows it
@@ -1137,7 +1137,7 @@ matters, the answer is a faster hash or an OS-level integrity mechanism — not 
 
 Opt-in updates mean a client can sit on a months-old list forever, silently, which is in tension
 with the freshness the trust design assumes. The stance does not change — no unconsented background
-network call — but the *silence* does: the client **surfaces a visible in-app indicator when the
+network call — but the _silence_ does: the client **surfaces a visible in-app indicator when the
 loaded manifest's `build_time` is older than three cadence periods**, so a user who has ignored
 updates knows the list is stale rather than assuming it is current. Staleness a user can see is a
 choice; staleness they can't is a defect.

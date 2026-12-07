@@ -46,11 +46,11 @@ immediately; the custom-app list panel. Nothing else.
 The ledger computes order from `depends_on`; each step's specification is in "Step specifications" below. Run
 `python3 -m tools.plan.ledger next docs/components/desktop`.
 
-| Group | Steps | MVP |
-|---|---|---|
-| shell | `desktop.tauri-shell`, `desktop.release-guard` | yes |
-| panel | `desktop.daemon-socket`, `desktop.adopt-daemon-ipc`, `desktop.socket-hardening`, `desktop.status-view`, `desktop.protection-view`, `desktop.custom-app-panel`, `desktop.e2e-panel` | yes |
-| deferred | `desktop.tray`, `desktop.voice-adapter`, `desktop.override-gate-view` | no |
+| Group    | Steps                                                                                                                                                                              | MVP |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| shell    | `desktop.tauri-shell`, `desktop.release-guard`                                                                                                                                     | yes |
+| panel    | `desktop.daemon-socket`, `desktop.adopt-daemon-ipc`, `desktop.socket-hardening`, `desktop.status-view`, `desktop.protection-view`, `desktop.custom-app-panel`, `desktop.e2e-panel` | yes |
+| deferred | `desktop.tray`, `desktop.voice-adapter`, `desktop.override-gate-view`                                                                                                              | no  |
 
 The daemon side lives in `mac-daemon`: `mac-daemon.panel-socket`, `mac-daemon.peer-auth` and `mac-daemon.block-counts`; the
 shared framing, handshake and limits live in `daemon-ipc`. Cross-component edges are

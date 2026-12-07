@@ -2,7 +2,7 @@
 
 Part of the [Mobile plan](../plan.md).
 
-Uses `TYPE_ACCESSIBILITY_OVERLAY`, which an accessibility service may draw *without* a
+Uses `TYPE_ACCESSIBILITY_OVERLAY`, which an accessibility service may draw _without_ a
 separate "display over other apps" grant, and which sits above `TYPE_APPLICATION_OVERLAY`.
 The opaque cover swallows touches so content underneath cannot be interacted with blind; the
 warn tint stays passive (`FLAG_NOT_TOUCHABLE`).
