@@ -32,6 +32,7 @@ How the codebase is built, tested, and maintained. Audience: contributors.
 - [`security-backlog.md`](engineering/security-backlog.md) — secure SDLC, trust-boundary hardening, release-integrity work
 - [`aspect-skills-plan.md`](engineering/aspect-skills-plan.md) — plan for privacy/compliance, testing, and security agent skills
 - [`coverage.md`](engineering/coverage.md) — the coverage ledger: what actually gets blocked, on which platform, by which layer, and what does not
+- [`flows/`](engineering/flows/README.md) — why each developer flow is built as it is, and what has been tried
 - [`secrets-for-agents.md`](engineering/secrets-for-agents.md) — proposal: how agent-run end-to-end work gets credentials without `.env` files
 
 ### [`decisions/`](decisions/)
