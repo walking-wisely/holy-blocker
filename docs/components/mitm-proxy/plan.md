@@ -95,8 +95,8 @@ impl TlsState {
 Add to `Cargo.toml`:
 
 ```toml
-rcgen          = "0.13"
-rustls         = { version = "0.23", features = ["ring"] }
+rcgen          = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem", "x509-parser"] }
+rustls         = "0.23"
 tokio-rustls   = "0.26"
 rustls-native-certs = "0.8"
 ```
@@ -273,6 +273,10 @@ Tests to write:
 <!-- step: mitm-proxy.integration-tests -->
 11. ~~Refuse listed hosts from the signed domain blocklist (`src/blocklist.rs`, `--blocklist-dir`, `--blocklist-key`): the plain-HTTP and CONNECT authority, the TLS SNI, and the inner `Host` header. A name that cannot be normalized is refused; IP literals are not matched; with no `--blocklist-dir` nothing is filtered.~~ **Done.**
 <!-- step: mitm-proxy.domain-blocklist -->
+12. ~~Use `aws-lc-rs` as the only crypto provider in the shipped build, for both TLS legs and certificate signing, so key exchange can use the hybrid post-quantum group `X25519MLKEM768`. rustls 0.23.48 deprecates its `ring` provider.~~ **Done.**
+<!-- step: mitm-proxy.aws-lc-provider -->
+
+Reference documents for step 12: the [IANA TLS Supported Groups registry](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-parameters-8) and [the rustls crypto provider docs](https://docs.rs/rustls/0.23/rustls/crypto/index.html).
 
 8. ~~Add end-to-end integration tests (`tests/proxy_integration.rs`): spin up real TCP listeners on ephemeral ports and drive them with a `reqwest` client configured to use the proxy. Covers plain HTTP forwarding and the full CONNECT → TLS interception → tunnel → origin round trip. Add `reqwest` (rustls-tls) to dev-dependencies; expose `proxy` and `connect` modules from `lib.rs` so integration tests can import `proxy::handle`.~~ **Done.**
 
