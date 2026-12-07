@@ -47,18 +47,19 @@ Each platform implements this interface and passes it to `VoiceGate`:
 
 ```ts
 interface VoiceAdapter {
-  startRecording(): Promise<void>
-  stopRecording(): Promise<RecordingResult>
+  startRecording(): Promise<void>;
+  stopRecording(): Promise<RecordingResult>;
 }
 
 type RecordingResult = {
-  audioBuffer: ArrayBuffer   // raw PCM, 16 kHz mono, 16-bit
-  transcript: string         // best-effort transcription from platform SR
-  durationMs: number         // wall-clock ms from start to stop
-}
+  audioBuffer: ArrayBuffer; // raw PCM, 16 kHz mono, 16-bit
+  transcript: string; // best-effort transcription from platform SR
+  durationMs: number; // wall-clock ms from start to stop
+};
 ```
 
 Platform implementations live outside this package:
+
 - **Desktop (Tauri)**: an adapter in `apps/desktop` — microphone capture with on-device recognition only; the audio buffer stays in memory and is never written or logged. The Web Speech API is rejected ([tauri-desktop-panel.md](../../decisions/tauri-desktop-panel.md)); the recognizer and its word-timestamp source are chosen in `voice-gate.desktop-adapter`.
 - **React Native (future)**: `apps/mobile/src/voice-adapter-rn.ts` — uses `@react-native-voice/voice` and `react-native-audio-record`.
 
@@ -69,16 +70,17 @@ Platform implementations live outside this package:
 Selects the verse the user must read.
 
 Responsibilities:
+
 - Maintain a curated list of verses relevant to purity, temptation, and perseverance (e.g. 1 Corinthians 10:13, Romans 8:13, James 1:14–15, Psalm 119:9–11, Matthew 5:8).
 - `pick(): Verse` — returns a pseudo-random verse not repeated until the full list has cycled.
 - Each `Verse` carries `{ reference: string; text: string; wordCount: number }`.
 
 ```ts
 type Verse = {
-  reference: string   // e.g. "1 Corinthians 10:13"
-  text: string        // full KJV text
-  wordCount: number
-}
+  reference: string; // e.g. "1 Corinthians 10:13"
+  text: string; // full KJV text
+  wordCount: number;
+};
 ```
 
 ### `src/transcript-matcher.ts`
@@ -86,6 +88,7 @@ type Verse = {
 Checks whether the spoken transcript matches the required verse well enough to pass.
 
 Responsibilities:
+
 - Normalise both strings (lowercase, strip punctuation, collapse whitespace).
 - Compute word-level Jaccard similarity between the verse and the transcript.
 - Return `{ matched: boolean; similarity: number }`.
@@ -100,6 +103,7 @@ mishearing.
 Ensures the user is not rushing through the verse.
 
 Responsibilities:
+
 - Accept `{ wordCount: number; durationMs: number }`.
 - Compute words-per-minute.
 - Reject if WPM exceeds a configurable ceiling (default 160 WPM — comfortable reading pace
@@ -113,6 +117,7 @@ No ML needed — pure arithmetic from timestamps the speech recognition API alre
 Distinguishes a live human voice from silence, TTS playback, or a recording.
 
 Responsibilities:
+
 - Load an ONNX anti-spoofing model (RawNet2 or equivalent) from a path supplied at
   construction time.
 - Accept a 16 kHz mono PCM `ArrayBuffer`.
@@ -126,7 +131,7 @@ binary asset; provisioned separately like other models under `data/models/`).
 
 ```ts
 interface OnnxRuntime {
-  run(modelPath: string, input: Float32Array): Promise<Float32Array>
+  run(modelPath: string, input: Float32Array): Promise<Float32Array>;
 }
 ```
 
@@ -140,19 +145,19 @@ classifier into a single `attempt()` call.
 
 ```ts
 type GateConfig = {
-  transcriptThreshold?: number   // default 0.80
-  maxWpm?: number                // default 160
-  livenessThreshold?: number     // default 0.60
-}
+  transcriptThreshold?: number; // default 0.80
+  maxWpm?: number; // default 160
+  livenessThreshold?: number; // default 0.60
+};
 
 type GateResult =
   | { passed: true }
-  | { passed: false; failReason: "transcript" | "rate" | "liveness" | "error" }
+  | { passed: false; failReason: "transcript" | "rate" | "liveness" | "error" };
 
 class VoiceGate {
-  constructor(adapter: VoiceAdapter, classifier: LivenessClassifier, config?: GateConfig)
-  currentVerse(): Verse
-  attempt(): Promise<GateResult>
+  constructor(adapter: VoiceAdapter, classifier: LivenessClassifier, config?: GateConfig);
+  currentVerse(): Verse;
+  attempt(): Promise<GateResult>;
 }
 ```
 

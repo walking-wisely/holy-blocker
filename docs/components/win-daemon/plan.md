@@ -165,11 +165,11 @@ public:
 
 Outbound message payloads (indicative; the shapes and the `ts` encoding are fixed by the `daemon-ipc` schema):
 
-| `type`          | Key fields                                              |
-| --------------- | ------------------------------------------------------- |
-| `heartbeat`     | `{"ts": "<iso8601>", "version": "<semver>"}`            |
+| `type`          | Key fields                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `heartbeat`     | `{"ts": "<iso8601>", "version": "<semver>"}`                                                      |
 | `scan_event`    | `{"action": "block\|warn\|allow", "score": 0.0, "source": "ocr\|image\|text", "ts": "<iso8601>"}` |
-| `status_update` | `{"state": "idle\|scanning\|acting"}`                   |
+| `status_update` | `{"state": "idle\|scanning\|acting"}`                                                             |
 
 There is no inbound `config_update`. A raw message carrying `protection_mode` and thresholds lets any client
 set `off` with no cooldown, which [tauri-desktop-panel.md](../../decisions/tauri-desktop-panel.md) decision 3

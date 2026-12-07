@@ -2,21 +2,21 @@
 
 This document is the build plan for `native-modules/win-network/`: the privileged Windows Service that installs and manages the Wintun virtual adapter used by `packages/net-shield/`.
 
-For the filtering logic that *runs on top of* this adapter, see [net-shield/PLAN.md](../net-shield/plan.md).  
+For the filtering logic that _runs on top of_ this adapter, see [net-shield/PLAN.md](../net-shield/plan.md).  
 For the overall packet pipeline, see [network-pipeline.md](../../architecture/network-pipeline.md).
 
 ## Responsibility boundary
 
-| Responsibility | Owner |
-|---|---|
-| Domain trie, CIDR filter, SNI parser | `packages/net-shield/` (Rust) |
-| Packet read loop, block/allow/proxy dispatch | `packages/net-shield/` (Rust) |
-| Wintun driver install / uninstall | `native-modules/win-network/` (C++20) |
-| Virtual adapter create / destroy | `native-modules/win-network/` (C++20) |
-| Windows routing rules (`netsh` / IP Helper API) | `native-modules/win-network/` (C++20) |
+| Responsibility                                     | Owner                                 |
+| -------------------------------------------------- | ------------------------------------- |
+| Domain trie, CIDR filter, SNI parser               | `packages/net-shield/` (Rust)         |
+| Packet read loop, block/allow/proxy dispatch       | `packages/net-shield/` (Rust)         |
+| Wintun driver install / uninstall                  | `native-modules/win-network/` (C++20) |
+| Virtual adapter create / destroy                   | `native-modules/win-network/` (C++20) |
+| Windows routing rules (`netsh` / IP Helper API)    | `native-modules/win-network/` (C++20) |
 | Windows Service host (SCM registration, lifecycle) | `native-modules/win-network/` (C++20) |
-| IPC server (named pipe) for desktop app commands | `native-modules/win-network/` (C++20) |
-| Adapter lifetime across reboots and sleep/wake | `native-modules/win-network/` (C++20) |
+| IPC server (named pipe) for desktop app commands   | `native-modules/win-network/` (C++20) |
+| Adapter lifetime across reboots and sleep/wake     | `native-modules/win-network/` (C++20) |
 
 `net-shield` never calls Win32 routing APIs. `win-network` never reads packet content.
 
@@ -115,12 +115,12 @@ Responsibilities:
 
 Supported commands (first iteration):
 
-| Command | Effect |
-|---|---|
-| `{"cmd":"start"}` | Install adapter if absent, add routing rules, start net-shield loop |
-| `{"cmd":"stop"}` | Stop net-shield loop, remove routing rules, close adapter |
-| `{"cmd":"status"}` | Returns `{"state":"running"|"stopped"|"error","error":"..."}` |
-| `{"cmd":"reload_rules","path":"..."}` | Hot-reload filter rules from the given file path |
+| Command                               | Effect                                                              |
+| ------------------------------------- | ------------------------------------------------------------------- |
+| `{"cmd":"start"}`                     | Install adapter if absent, add routing rules, start net-shield loop |
+| `{"cmd":"stop"}`                      | Stop net-shield loop, remove routing rules, close adapter           |
+| `{"cmd":"status"}`                    | Returns `{"state":"running"                                         | "stopped" | "error","error":"..."}` |
+| `{"cmd":"reload_rules","path":"..."}` | Hot-reload filter rules from the given file path                    |
 
 Responses always include `{"ok":true}` or `{"ok":false,"error":"..."}`.
 
@@ -167,6 +167,7 @@ Most bugs live in logic, not in whether the Wintun driver actually loaded. The t
 Pure C++ with no Win32 headers at all. Compiles and runs on Linux or macOS if needed, but more importantly runs on any Windows box in a normal user session.
 
 Covers:
+
 - JSON command parsing and response serialization (`ipc_server` command dispatch)
 - DACL descriptor string construction (verify the SDDL string is correct before handing it to `ConvertStringSecurityDescriptorToSecurityDescriptor`)
 - Registry key path formatting and adapter GUID round-tripping
@@ -182,6 +183,7 @@ The `fake_win32` static lib replaces real Win32 symbols at link time. Your produ
 CMake flag: `-DHOLY_BLOCKER_FAKE_WIN32=ON`
 
 When this flag is set:
+
 - `src/` files include `fake_win32/win32_api.h` instead of `<windows.h>` and the Wintun headers. The fake header declares identical signatures.
 - The `net_svc_tests` target links `fake_win32` instead of the real Windows SDK import libs.
 - `fake_win32/recorder.h` exposes a `FakeWin32::CallLog` singleton that tests can inspect and reset between cases.
@@ -206,17 +208,17 @@ TEST(RoutingManager, AddDefaultRouteCallsCreateIpForwardEntry2) {
 
 What the shim covers:
 
-| Real API | Fake behaviour |
-|---|---|
-| `WintunCreateAdapter` | Records name/GUID args; returns a fake `WINTUN_ADAPTER_HANDLE` |
-| `WintunOpenAdapter` | Looks up GUID in a fake registry map; returns handle or `NULL` |
-| `WintunStartSession` | Returns a fake `WINTUN_SESSION_HANDLE` |
-| `WintunDeleteAdapter` | Records call; removes from fake registry map |
-| `CreateIpForwardEntry2` | Records `MIB_IPFORWARD_ROW2`; returns configurable `NO_ERROR` or error code |
-| `DeleteIpForwardEntry2` | Records args |
-| `SetInterfaceDnsSettings` | Records args |
-| `RegSetValueExW` / `RegGetValueW` | In-memory map; no actual registry touched |
-| `OpenSCManager` / `CreateService` / `DeleteService` | Records args; returns fake handles |
+| Real API                                            | Fake behaviour                                                              |
+| --------------------------------------------------- | --------------------------------------------------------------------------- |
+| `WintunCreateAdapter`                               | Records name/GUID args; returns a fake `WINTUN_ADAPTER_HANDLE`              |
+| `WintunOpenAdapter`                                 | Looks up GUID in a fake registry map; returns handle or `NULL`              |
+| `WintunStartSession`                                | Returns a fake `WINTUN_SESSION_HANDLE`                                      |
+| `WintunDeleteAdapter`                               | Records call; removes from fake registry map                                |
+| `CreateIpForwardEntry2`                             | Records `MIB_IPFORWARD_ROW2`; returns configurable `NO_ERROR` or error code |
+| `DeleteIpForwardEntry2`                             | Records args                                                                |
+| `SetInterfaceDnsSettings`                           | Records args                                                                |
+| `RegSetValueExW` / `RegGetValueW`                   | In-memory map; no actual registry touched                                   |
+| `OpenSCManager` / `CreateService` / `DeleteService` | Records args; returns fake handles                                          |
 
 This layer runs on any Windows machine in a standard user session — no UAC prompt, no Wintun driver, no routing table changes. GitHub Actions `windows-latest` runners qualify. All layer-0 and layer-1 tests are the `net_svc_tests` target and run in normal CI.
 
@@ -238,6 +240,7 @@ TEST(WintunAdapter, InstallAndOpen) {
 This means accidentally running the binary as a normal user produces `[ SKIPPED ]` output rather than failures. Running elevated on a dev machine or a self-hosted CI runner with admin access produces real results.
 
 Integration tests are **not** run in standard CI. They are run:
+
 - Manually before a significant merge that changes `wintun_adapter` or `routing`.
 - On a self-hosted Windows runner (can be a local VM) when the adapter lifecycle code changes.
 

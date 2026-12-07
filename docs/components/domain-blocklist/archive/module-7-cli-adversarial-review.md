@@ -65,7 +65,7 @@ when the caller drives `fetch_async`/`lookup_async` — it is unused on the asyn
 is no retry loop anywhere in `net.rs` or `sweep.rs` — every resolver client in existence retries
 2-3 times because UDP loss is the normal case, not the exception.
 
-For the *data* sweep this fails safe (`Unknown(Timeout)` never prunes). For the **canary** it is
+For the _data_ sweep this fails safe (`Unknown(Timeout)` never prunes). For the **canary** it is
 fatal: `sweep.rs:110-129` (`canary_pass_async`) requires each alive control to be exactly
 `Verdict::Alive` and each dead control exactly `Verdict::Dead`; anything else is a failure, and
 `sweep.rs:216-222` turns that into `SweepError::MidSweepCanaryFailed`, aborting the whole run.
@@ -85,7 +85,7 @@ layer that drives it: a transient failure made indistinguishable from a real neg
 highest-cost consequence attached.
 
 **Fix:** retry each query 2-3 times with jitter before returning `Unknown`, and separately require
-a canary control to fail on *repeat* observation (or across both resolvers) before condemning the
+a canary control to fail on _repeat_ observation (or across both resolvers) before condemning the
 sweep.
 
 ## High
@@ -179,7 +179,7 @@ force a re-check of any `Dead`-cached domain regardless of TTL.
 and (unless A resolved) an AAAA query to each. So one "domain start" is 2-4 queries: **23-46 qps
 against `1.1.1.1` and simultaneously 23-46 qps against `8.8.8.8`**, 46-92 total.
 
-The plan's ~23 qps figure is a *total query* budget (1M domains × 2 queries ÷ 86,400 s).
+The plan's ~23 qps figure is a _total query_ budget (1M domains × 2 queries ÷ 86,400 s).
 `sweep.rs:39-42`'s own doc comment concedes this ("a caller wanting the plan's exact raw-query qps
 should divide accordingly") — but then ships 23.0 as the default, i.e. the out-of-box
 configuration is the one the doc says to divide.
@@ -188,7 +188,7 @@ configuration is the one the doc says to divide.
 
 The rate limiter itself is **correct at the boundaries** and no burst was found:
 `sweep.rs:178-186` anchors deadlines at `start + interval*idx` per chunk with `start` captured
-before the chunk, and the mid-chunk canary (`sweep.rs:216`) runs *after* the chunk, pushing the
+before the chunk, and the mid-chunk canary (`sweep.rs:216`) runs _after_ the chunk, pushing the
 next chunk's `start` later. Every deviation is in the slower-than-target direction. The flagged
 "untested chunk-boundary design" is sound; the constant it is fed is not.
 
@@ -198,8 +198,8 @@ next chunk's `start` later. Every deviation is in the slower-than-target directi
 
 `main.rs:240` is a plain `for job in jobs { ... .await ... }`. Five sources, each independent:
 StevenBlack and Hagezi each make three sequential GitHub calls (`fetch_async`: revision → license →
-content), and each of the three UT1 categories makes two (tarball + a *re-fetch of the same
-site-global license page*, `ut1.rs:307-309`, which the file's own comment notes could be fetched
+content), and each of the three UT1 categories makes two (tarball + a _re-fetch of the same
+site-global license page_, `ut1.rs:307-309`, which the file's own comment notes could be fetched
 once). That is ~12 sequential round trips plus three multi-MB downloads, where a
 `futures::try_join_all` over `jobs` would collapse it to the slowest single source. `futures` is
 already a dependency.
@@ -209,9 +209,9 @@ already a dependency.
 `fetchers/github.rs:531` — `GithubSourceFetcher::new` wires
 `delay: Arc::new(std::thread::sleep)`, and `get_with_retry` calls
 `(self.delay)(policy.backoff_for(attempt))` (`github.rs:732`) inside an `async fn`. The field's own
-doc comment (`github.rs:506-510`) says: *"only safe here because the runtime is a
+doc comment (`github.rs:506-510`) says: _"only safe here because the runtime is a
 single-current-thread runtime run under `block_on` — switching the pipeline to await its futures
-directly must also switch this to `tokio::time::sleep`."*
+directly must also switch this to `tokio::time::sleep`."_
 
 `main.rs:256` does exactly that — `.fetch_async(&job.config).await` from the multi-thread
 runtime — and does not switch the sleep. A rate-limited or 5xx GitHub response blocks a runtime
@@ -237,7 +237,7 @@ will be read by the next implementer as coverage that exists.
 
 `liveness/net.rs:120-123`: `QueryFailure::Transport` → `LookupResult::Unknown(UnknownReason::Malformed)`.
 A connection reset, an unreachable network, or a socket-bind failure is therefore persisted in the
-liveness cache as a *protocol* error indistinguishable from a resolver emitting garbage.
+liveness cache as a _protocol_ error indistinguishable from a resolver emitting garbage.
 `UnknownReason` has no transport variant and none was added.
 
 **Failure scenario:** the build host loses egress for two hours mid-sweep; the cache fills with
@@ -249,7 +249,7 @@ of my list Malformed?" investigates the resolver instead of the network. Pruning
 
 `main.rs:324-355`. Assessment, split by axis:
 
-- **License: sound.** It asserts every grouped snapshot agrees via `spdx_matches` and *bails* on
+- **License: sound.** It asserts every grouped snapshot agrees via `spdx_matches` and _bails_ on
   disagreement (`main.rs:333-340`) rather than silently picking one. This correctly preserves
   `license_gate`'s one-snapshot-per-`SourceId` invariant instead of weakening the gate.
 - **Revision: lossy in a way that matters.** `main.rs:341-345` joins the three UT1 revisions with
@@ -280,7 +280,7 @@ default-configured run prints nothing at all until it exits.
 ### 14. `publish`'s rotation is atomic per file but not across the pair
 
 `slots.rs:118-123` rotates `artifact.fst` then `manifest.bin` as two separate `rename`s. An
-interruption between them leaves `previous/` holding the *new-old* artifact beside the *old-old*
+interruption between them leaves `previous/` holding the _new-old_ artifact beside the _old-old_
 manifest (digest mismatch) while `current/` holds only a manifest. `net-shield`'s `load()`
 (`blocklist.rs:108-122`) then gets `SlotMissing` on `current/` and `DigestMismatch` on `previous/`
 and returns `Err` — **both slots unusable, no artifact on device**. It fails closed and the next
@@ -322,24 +322,24 @@ is_special_use_domain` to the existing `liveness` re-export list; `liveness/mod.
 `#[cfg(feature = "net")] pub mod net;` and its matching re-export. No signature, no behaviour, no
 existing export changed, and `types.rs`/`sources/`/`merge.rs`/`gates.rs`/`fst_build.rs`/
 `liveness/{lookup,cache,canary,corroboration}.rs` are untouched per `git status`. **The caveat:**
-`Cargo.toml` is *not* additive-only in effect — the new non-optional dependencies change what every
+`Cargo.toml` is _not_ additive-only in effect — the new non-optional dependencies change what every
 downstream consumer compiles (finding 3).
 
 **(b) `slots.rs` matches `BlocklistArtifact::load` byte-for-byte — CONFIRMED.** Verified field by
 field against `packages/net-shield/src/blocklist.rs`:
 
-| | `slots.rs` | `net-shield/blocklist.rs` |
-|---|---|---|
-| artifact file | `"artifact.fst"` (:22) | `"artifact.fst"` (:38) |
-| manifest file | `"manifest.bin"` (:24) | `"manifest.bin"` (:40) |
-| slot dirs | `"current"` / `"previous"` (:25-26) | `"current"` / `"previous"` (:41-42) |
-| manifest codec | `bincode::serialize` (:127) | `bincode::deserialize` (:143) |
-| digest | `Sha256` over raw fst bytes (:82-85) | `Sha256` over the mmap (:157-159) |
-| order | writes `current/`, rotates old → `previous/` | reads `Current` then `Previous` (:110) |
+|                | `slots.rs`                                   | `net-shield/blocklist.rs`              |
+| -------------- | -------------------------------------------- | -------------------------------------- |
+| artifact file  | `"artifact.fst"` (:22)                       | `"artifact.fst"` (:38)                 |
+| manifest file  | `"manifest.bin"` (:24)                       | `"manifest.bin"` (:40)                 |
+| slot dirs      | `"current"` / `"previous"` (:25-26)          | `"current"` / `"previous"` (:41-42)    |
+| manifest codec | `bincode::serialize` (:127)                  | `bincode::deserialize` (:143)          |
+| digest         | `Sha256` over raw fst bytes (:82-85)         | `Sha256` over the mmap (:157-159)      |
+| order          | writes `current/`, rotates old → `previous/` | reads `Current` then `Previous` (:110) |
 
 Rotation direction is correct: the build being replaced becomes the fallback, which is what
-`load()`'s fallback expects. The only gap is the cross-file atomicity in finding 14 — the *names
-and order* match exactly; the *interruption window* does not produce a state `load()` can recover
+`load()`'s fallback expects. The only gap is the cross-file atomicity in finding 14 — the _names
+and order_ match exactly; the _interruption window_ does not produce a state `load()` can recover
 from without a rerun.
 
 ## Coverage note

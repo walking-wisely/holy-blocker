@@ -10,7 +10,7 @@ On desktop, Layer 1 (the MITM proxy) does the heavy lifting and Layer 2 (capture
 path) supplements it. On Android that ordering flips, and the reason is not a preference:
 
 - **There is no general MITM on stock Android.** Apps targeting API 24+ trust only the
-  *system* certificate store. A user-installed CA lands in the user store, which Chrome and
+  _system_ certificate store. A user-installed CA lands in the user store, which Chrome and
   almost every other app ignore. Installing into the system store needs root or a custom ROM.
   So `scan_body` — the desktop content proxy — has no Android equivalent.
 - **What survives at the network layer** is only what is visible without decryption: DNS
@@ -141,12 +141,12 @@ Specification: [modules/09-the-image-path.md](modules/09-the-image-path.md).
 `packages/text-policy-ffi` is a UniFFI wrapper over `text-policy`, added for this module. It
 produces two things with different prerequisites:
 
-| Output | Needs | Built by |
-|---|---|---|
-| Kotlin bindings (`app/src/generated/kotlin`) | cargo only | `scripts/build-ffi.sh` |
+| Output                                                   | Needs           | Built by               |
+| -------------------------------------------------------- | --------------- | ---------------------- |
+| Kotlin bindings (`app/src/generated/kotlin`)             | cargo only      | `scripts/build-ffi.sh` |
 | `libtext_policy_ffi.so` per ABI (`app/src/main/jniLibs`) | NDK + cargo-ndk | `scripts/build-ffi.sh` |
 
-The bindings are generated from the *host* cdylib — they are platform independent, so binding
+The bindings are generated from the _host_ cdylib — they are platform independent, so binding
 generation does not need the NDK. Only the `.so` does. `scripts/build-ffi.sh` degrades
 gracefully: without cargo-ndk it refreshes bindings, skips the `.so`, and says so.
 
@@ -187,7 +187,7 @@ scaffolding and will fail at load time if they fall out of sync with the `.so`.
    matching rather than the class; see §7.
    <!-- step: mobile.device-admin -->
 7. ~~**The empty harvest** — the catch-all cannot fire on a tree with no text in it, which left
-   the device admin list unguarded and silently weakened `mentionsSelf` on *any* screen that
+   the device admin list unguarded and silently weakened `mentionsSelf` on _any_ screen that
    harvests empty.~~ **Done** — the rows are marked `accessibilityDataSensitive` and were being
    withheld from a service that does not declare `isAccessibilityTool`; declaring it is the whole
    fix, and the device-admin list is now backed out on an android-36 emulator. The leading
@@ -235,32 +235,32 @@ scaffolding and will fail at load time if they fall out of sync with the `.so`.
    history to shared storage and is a product decision, not a storage one.
    <!-- step: mobile.tamper-log -->
 10. ~~Foreground service + restart-on-boot.~~ **Done** — `policy/GuardStatus.kt` (pure),
-   `GuardStatusService.kt`, and `BootReceiver.kt`; see §8 above for what the service is and is not
-   for. **A boot receiver must not write a boot marker the rest of the system can trigger** —
-   measured while building step 9 and recorded here because it is not discoverable from the docs:
-   `ACTION_BOOT_COMPLETED` is delivered to this app every time it leaves the force-stopped state,
-   reproducibly, on an emulator minutes into its uptime. A `BOOT` entry was therefore written by
-   the force-stop itself, and `classifyConnect` — which trusted it — read the removal-shaped event
-   back as an ordinary restart. The reboot test is the monotonic clock going backwards and nothing
-   else. `BootReceiver` accordingly starts the status service and writes nothing at all.
+    `GuardStatusService.kt`, and `BootReceiver.kt`; see §8 above for what the service is and is not
+    for. **A boot receiver must not write a boot marker the rest of the system can trigger** —
+    measured while building step 9 and recorded here because it is not discoverable from the docs:
+    `ACTION_BOOT_COMPLETED` is delivered to this app every time it leaves the force-stopped state,
+    reproducibly, on an emulator minutes into its uptime. A `BOOT` entry was therefore written by
+    the force-stop itself, and `classifyConnect` — which trusted it — read the removal-shaped event
+    back as an ordinary restart. The reboot test is the monotonic clock going backwards and nothing
+    else. `BootReceiver` accordingly starts the status service and writes nothing at all.
 
-   **`classifyConnect` had to stop reading a single line, and that is the load-bearing change
+**`classifyConnect` had to stop reading a single line, and that is the load-bearing change
    here.** The status service outlives the accessibility service by design — noticing that the
-   guard stopped is its entire job — so it writes *between* sessions. Reading only the last entry
-   would have classified every clean off-and-on as a kill, destroying the one signal step 9 exists
-   to produce, and a small `elapsed` written after a reboot but before the guard binds would have
-   hidden the clock discontinuity behind it. It now takes the trailing `CLASSIFY_TAIL` entries,
-   anchors on the last `sessionBoundary` event, and reads the clock over the window from that
-   boundary to now — which also stops an *older* boot inside the tail from excusing the session
-   that just ended.
+guard stopped is its entire job — so it writes _between_ sessions. Reading only the last entry
+would have classified every clean off-and-on as a kill, destroying the one signal step 9 exists
+to produce, and a small `elapsed` written after a reboot but before the guard binds would have
+hidden the clock discontinuity behind it. It now takes the trailing `CLASSIFY_TAIL` entries,
+anchors on the last `sessionBoundary` event, and reads the clock over the window from that
+boundary to now — which also stops an _older_ boot inside the tail from excusing the session
+that just ended.
 
-   Verified on an android-36 arm64 emulator: an `adb` disable while armed is recorded within the
-   same second (`service_off` then `guard_unprotected`) and the notification says the guard is not
-   running; re-enabling reads `CLEAN_RESTART` **past** that intervening entry; a reboot reads
-   `AFTER_REBOOT` and `BOOT_COMPLETED` restores the service; a force-stop takes the service with it
-   (nothing restarts it, which is what the tamper log is for) and reads `UNCLEAN_STOP` on the next
-   connect; and with nothing armed and the guard disabled the service stops itself and posts
-   nothing.
+Verified on an android-36 arm64 emulator: an `adb` disable while armed is recorded within the
+same second (`service_off` then `guard_unprotected`) and the notification says the guard is not
+running; re-enabling reads `CLEAN_RESTART` **past** that intervening entry; a reboot reads
+`AFTER_REBOOT` and `BOOT_COMPLETED` restores the service; a force-stop takes the service with it
+(nothing restarts it, which is what the tamper log is for) and reads `UNCLEAN_STOP` on the next
+connect; and with nothing armed and the guard disabled the service stops itself and posts
+nothing.
    <!-- step: mobile.foreground-status-boot -->
 11. ~~`VpnService` DNS filter.~~ **Done for DNS; SNI/IP deferred to step 13.** `policy/NetworkGuard.kt`
     (pure) + `NetworkGuardService.kt`, over a new `packages/net-shield-ffi` wrapping net-shield's
@@ -303,7 +303,7 @@ scaffolding and will fail at load time if they fall out of sync with the `.so`.
     restores capture nor leaves the app claiming it did.
 
     **The defect that run found is the one worth carrying forward**: `isRunning` was set in the
-    service, but `onActivityResult` runs *before* `onResume`, so the onboarding screen re-read the
+    service, but `onActivityResult` runs _before_ `onResume`, so the onboarding screen re-read the
     flag before `startForeground` had happened and reported "Screen scanning is off" over a live
     projection. It is now set in `start()` before the service is dispatched and cleared on every
     refusal. A status surface that under-reports is the failure mode this product cannot afford —
@@ -319,10 +319,10 @@ scaffolding and will fail at load time if they fall out of sync with the `.so`.
     currently costs battery and returns nothing.
 
     a. `packages/classifier-head` + its FFI wrapper — pure arithmetic, no artifact needed, and
-       the reason this sub-order starts here. See [classifier-head/plan.md](../classifier-head/plan.md).
+    the reason this sub-order starts here. See [classifier-head/plan.md](../classifier-head/plan.md).
     b. The LiteRT interpreter on Android over a backbone `.tflite`, emitting the embedding —
-       which first needs `machine-learning` to ship an embedding-only export, since the current
-       one emits logits.
+    which first needs `machine-learning` to ship an embedding-only export, since the current
+    one emits logits.
     c. Model provisioning from `filesDir`, and `FrameSink` wired to the two.
 
     **Blocked on an artifact for verification, not for building.** `data/models/` is gitignored
@@ -379,7 +379,7 @@ Specification: [gotchas.md](gotchas.md).
 - End-to-end, network path: `scripts/smoke-test-vpn.sh` (reboots the device — it is the only
   reliable DNS cache flush available to a non-root shell).
 - End-to-end, capture path: `scripts/smoke-test-capture.sh` (also reboots, to prove capture does
-  *not* come back).
+  _not_ come back).
 
 `ANDROID_HOME` must point at the SDK (or add `local.properties`).
 

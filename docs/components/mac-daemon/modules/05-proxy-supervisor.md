@@ -23,7 +23,7 @@ restoring`) so the transitions are unit-testable without spawning anything.
 **A third ordering rule emerged while building this, and it is the least obvious of the three:
 system proxy settings must be applied exactly once per run.** `ProxyConfiguration.apply()`
 snapshots current settings before writing its own, so re-applying after a restart would capture
-*our* proxy as the machine's prior state — and `restore()` would then pin the user to a dead local
+_our_ proxy as the machine's prior state — and `restore()` would then pin the user to a dead local
 port permanently, with the real prior settings gone. The machine therefore tracks whether this run
 already owns a snapshot, and a restart that comes back healthy transitions straight to `configured`
 without re-applying.
@@ -32,5 +32,5 @@ without re-applying.
 loads its CA from the relative path `data/ca`, so the child's working directory is load-bearing and
 the port is not actually selectable yet. `MitmProxyProcess` accepts an `arguments` array so this
 side needs no change once the Rust binary grows a CLI, but until it does, `HOLY_BLOCKER_PROXY_PORT`
-only changes where the supervisor *probes*, not where the proxy *binds*. Giving `mitm-proxy` a
+only changes where the supervisor _probes_, not where the proxy _binds_. Giving `mitm-proxy` a
 `--port` and `--ca-dir` is a prerequisite for running on any other port.

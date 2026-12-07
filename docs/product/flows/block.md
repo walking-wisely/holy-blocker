@@ -20,8 +20,8 @@ SNI or IP matched in radix tree as known-unholy
 ```
 
 No event is emitted to the desktop because the proxy never saw the request.
-*(Future: net-shield should push a lightweight drop-event over a local socket so the
-desktop can count Phase-1 blocks separately.)*
+_(Future: net-shield should push a lightweight drop-event over a local socket so the
+desktop can count Phase-1 blocks separately.)_
 
 ### Phase 3 — proxy text gauntlet (URL or body scan)
 

@@ -3,7 +3,7 @@
 `HolyBlockerDaemon.app` must be signed with a **stable** code-signing identity before any TCC grant
 (Screen Recording, Accessibility, Input Monitoring) is worth making. This page is the operational
 reference: where the current identity lives, how to recreate it if it's lost, and how to rotate it
-deliberately. The reasoning for *why* this is a prerequisite lives in
+deliberately. The reasoning for _why_ this is a prerequisite lives in
 [plan.md](plan.md) (module 0); this page is just the "the cert died, now what" runbook.
 
 ## Why it has to be stable
@@ -87,7 +87,7 @@ scripts/bundle.sh
 
 Confirm the last line reads `grants survive a rebuild: true`.
 
-**Recreating after a loss produces a *different* certificate with the same name.** Even though the
+**Recreating after a loss produces a _different_ certificate with the same name.** Even though the
 subject name matches, the key material is new, so its identity to TCC is new. Any grant made
 against the old certificate is gone and Screen Recording / Accessibility must be re-granted through
 the real prompt. There is no way around this — it's the same property that makes the certificate

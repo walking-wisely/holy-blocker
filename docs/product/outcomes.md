@@ -74,7 +74,7 @@ browsing by default.
 **Status:** in progress for apps. A blocked-app list, the cooldown on removing an app and what blocking does
 and does not stop are decided in [custom-app-blocking.md](../decisions/custom-app-blocking.md);
 nothing is built yet, and neither `apps/mobile` nor `native-modules/mac-daemon` has a per-app check today.
-User-supplied blocked *domains* are a separate, not-started part of this outcome: `net-shield`'s
+User-supplied blocked _domains_ are a separate, not-started part of this outcome: `net-shield`'s
 `DomainFilter` already models an explicit per-domain rule (the same mechanism the override above uses).
 
 **Packages:** `packages/net-shield`, `packages/domain-blocklist`, `native-modules/mac-daemon`,

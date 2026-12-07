@@ -47,7 +47,7 @@ Test first, with `FakeCommandRunner`:
 
 **`restore()` is not atomic per service.** Clearing a service takes two calls —
 `-setwebproxy <svc> "" 0` to blank the host, then `-setwebproxystate <svc> off` — and the order
-cannot be reversed, because blanking also switches the proxy *on*. A process death between the two
+cannot be reversed, because blanking also switches the proxy _on_. A process death between the two
 therefore leaves the service **enabled with an empty server**, which is worse than either endpoint
 and can break browsing outright. Observed once during development, when the supervisor was killed
 mid-restore.
@@ -72,4 +72,4 @@ here too or the user cannot join a hotel network while protected.
   and the daemon moves to `SCPreferences` directly; also documents the
   `kSCPropNetProxies*` keys that appear in snapshots.
 - [Apple — `CFNetwork` proxy support](https://developer.apple.com/documentation/cfnetwork/cfproxysupport)
-  — defines *which* clients honour these system settings, which is the coverage question below.
+  — defines _which_ clients honour these system settings, which is the coverage question below.

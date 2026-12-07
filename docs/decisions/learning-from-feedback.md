@@ -6,7 +6,7 @@ chat log. Sections are marked **Decided**, **Open**, or **Speculative**.
 
 This decision reframes parts of
 [content-classification.md](../architecture/content-classification.md): the
-deterministic text scorer described there is demoted from *decider* to, at most,
+deterministic text scorer described there is demoted from _decider_ to, at most,
 a cheap local gate. It builds on [accountability.md](accountability.md) (the
 partner) and [content-interception.md](content-interception.md) (the on-screen
 capture/ML path).
@@ -46,7 +46,7 @@ user-flagged "false positive" is ambiguous:
 
 The user is their own adversary (see [accountability.md](accountability.md)), so
 the labeler is **compromised in one specific direction**: temptation biases
-mislabels toward *allow / block-less*, essentially never toward *block-more*.
+mislabels toward _allow / block-less_, essentially never toward _block-more_.
 
 ## What the research says works
 
@@ -62,25 +62,25 @@ Temptation cannot produce "you should have blocked this" flags. So:
   the 2026-09-19 revision under Evaluation below, this project holds no
   developer-curated explicit corpus and no public NSFW benchmark, so this
   channel is currently empty rather than merely uncorruptible. The framing
-  still matters for *whatever* labeler-independent recall signal is eventually
+  still matters for _whatever_ labeler-independent recall signal is eventually
   used (see the revised Evaluation section) — none of it is user-supplied, so
   none of it is poisonable. This direction is **structurally clean by
   construction**, whatever fills it.
 - **The precision / "allow" side is treated as positive-unlabeled**: a user
-  "not a violation" flag is *unlabeled evidence that shifts a prior*, never a
+  "not a violation" flag is _unlabeled evidence that shifts a prior_, never a
   trusted "this is clean" label. This maps to the one-sided-label-noise / PU
   learning regime.
 
-This is the same asymmetry throughout the design: the direction users *can*
-corrupt is bounded and dampened; the direction they *cannot* corrupt carries the
+This is the same asymmetry throughout the design: the direction users _can_
+corrupt is bounded and dampened; the direction they _cannot_ corrupt carries the
 safety-critical guarantee.
 
 ### The honest limit (Decided)
 
 The corruptible ("allow") channel **cannot be cleaned from the biased labeler
 alone.** The theory that would let you recover a one-sidedly-corrupted signal
-(Menon et al. 2015) assumes *class-conditional* noise — independent of the
-content. Temptation noise is almost certainly *instance-dependent* (worst on the
+(Menon et al. 2015) assumes _class-conditional_ noise — independent of the
+content. Temptation noise is almost certainly _instance-dependent_ (worst on the
 most borderline/tempting content), which breaks that guarantee. So on the allow
 side we can only **bound and dampen**, and hand the residual to a human. This is
 a limit to design around, not a bug to fix.
@@ -88,8 +88,8 @@ a limit to design around, not a bug to fix.
 ### Robust aggregation is the wrong tool (Decided)
 
 Byzantine-robust federated aggregation (Krum, trimmed-mean, median) assumes a
-malicious *minority* pushing in *arbitrary* directions. Our adversary is a
-near-*universal majority* biased the *same* way — precisely the regime where
+malicious _minority_ pushing in _arbitrary_ directions. Our adversary is a
+near-_universal majority_ biased the _same_ way — precisely the regime where
 those methods provably fail (cf. the "A Little Is Enough" attack). Keep robust
 aggregation only for ordinary outliers / the occasional truly-malicious client;
 it is **not** the defense against temptation.
@@ -110,7 +110,7 @@ quality" has an empirical answer, not a guess.
 
 ### Incentive-compatible friction (Speculative, most promising unexploited lever)
 
-Make the temptation-unblock *costly or delayed* so honest reporting dominates: an
+Make the temptation-unblock _costly or delayed_ so honest reporting dominates: an
 "allow" flag only loosens blocking after partner co-sign, a cool-down, or
 independent confirmation. This is the [protection-modes.md](protection-modes.md)
 override gate and the [accountability.md](accountability.md) partner, applied to
@@ -125,7 +125,7 @@ flags are gated.
   here needs qualified counsel; this doc does not opine on law.**
 - **Federated fine-tuning of a small head on a frozen backbone** is the proven
   pattern (Gboard). But "raw content never leaves" requires **Secure Aggregation
-  *and* Differential Privacy** — SecAgg alone is breakable (recent attacks
+  _and_ Differential Privacy** — SecAgg alone is breakable (recent attacks
   recover labels/inputs from the aggregate; even "this device had explicit
   content" leaking is a harm). DP has a real accuracy cost, worse for a small
   head with sparse signal; budget a permissive-but-defensible ε and many devices
@@ -200,7 +200,7 @@ abandoned:
   **TensorFlow SavedModel** exposing `train`/`infer`/`save`/`restore` `tf.function`
   signatures, driven through the legacy `Interpreter.runSignature`. A `litert-torch`
   model cannot produce those: the converter requires a `torch.export`-compliant module
-  in `.eval()`, and its multi-signature API exposes several *inference* entry points
+  in `.eval()`, and its multi-signature API exposes several _inference_ entry points
   over an immutable graph. Getting training signatures would mean authoring the head in
   TensorFlow — a second modelling stack, plus the API LiteRT 2.x is steering away from.
 - **ExecuTorch** — the only torch-native training path, and stalled. The extension
@@ -318,9 +318,9 @@ normal operation already produces:
      (2026-08-07) — an observation from live use, not yet written up as its
      own repo doc; worth turning into one so a future regression suite has a
      citable source instead of this parenthetical
-   A candidate that blocks meaningfully more of this suite than the current
-   model is a real regression signal, obtained without holding anything
-   illegal to hold.
+     A candidate that blocks meaningfully more of this suite than the current
+     model is a real regression signal, obtained without holding anything
+     illegal to hold.
 2. **Shadow-mode comparison, dogfood-only or a small consenting opt-in beta —
    never shipped as permanent dual-inference to the general fleet.** The
    current model acts; the candidate scores the same live input in parallel;
@@ -372,7 +372,7 @@ No private corpus required; nothing explicit stored in the repo.
 
 1. **Temptation-poison simulation & discrimination accuracy (the crux).** On a
    public NSFW set + a benign corpus, train frozen-backbone + head. Simulate
-   temptation via *instance-dependent, one-sided* label flips (explicit →
+   temptation via _instance-dependent, one-sided_ label flips (explicit →
    "not a violation", never the reverse, with probability rising in model
    confidence). Metric: AUC of the selective-prediction rejector at separating
    genuine-FP from temptation flips; the risk–coverage curve.
@@ -394,11 +394,11 @@ then need a human."
 
 Established frameworks to adopt by name:
 
-- **PU / one-sided-noise:** Menon et al., *Learning from Corrupted Binary Labels
-  via Class-Probability Estimation*, ICML 2015; Scott et al., *Classification
-  with Asymmetric Label Noise*, COLT 2013.
+- **PU / one-sided-noise:** Menon et al., _Learning from Corrupted Binary Labels
+  via Class-Probability Estimation_, ICML 2015; Scott et al., _Classification
+  with Asymmetric Label Noise_, COLT 2013.
 - **Learning-to-defer / selective prediction:** Cortes, DeSalvo, Mohri,
-  *Learning with Rejection*, ALT 2016.
+  _Learning with Rejection_, ALT 2016.
 - **Private federated fine-tuning:** DP-FTRL + Secure Aggregation (Gboard;
   arXiv:2306.14793). Gradient-leakage / SecAgg limits: arXiv:2406.15731,
   arXiv:2311.05808.

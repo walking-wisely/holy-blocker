@@ -1,11 +1,11 @@
 # ADR: MVP scope and the milestone label
 
-| Field | Value |
-|---|---|
-| **Status** | Accepted, amended 2026-10-05 with the owner's answers; one open question remains |
-| **Date** | 2026-10-05 |
-| **Owner** | Ivan Dutov |
-| **Supersedes** | — |
+| Field             | Value                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Status**        | Accepted, amended 2026-10-05 with the owner's answers; one open question remains                                                                             |
+| **Date**          | 2026-10-05                                                                                                                                                   |
+| **Owner**         | Ivan Dutov                                                                                                                                                   |
+| **Supersedes**    | —                                                                                                                                                            |
 | **Superseded by** | In part, 2026-11-11: owner answers 4 and 5 as to macOS signing and updates, by [daemon-ipc-and-process-model.md](daemon-ipc-and-process-model.md) decision 8 |
 
 Tier: product decision, owner-decided. It touches the tamper model, so the red-team is tier 2
@@ -28,12 +28,12 @@ that does.
 
 1. **The MVP is four requirements, on Android and macOS only.**
 
-   | # | Requirement | Meaning |
-   |---|---|---|
-   | 1 | Block adult content | Text on screen, and domains through DNS (Android) or the HTTPS proxy (macOS). Images are not classified |
-   | 2 | Block user-chosen apps | A person names an application and it is blocked regardless of content |
-   | 3 | Not deletable | Uninstall and disable are refused while protection is armed; what cannot be prevented is recorded in the tamper log. This is refuse-and-log, with no voice gate and no partner notification |
-   | 4 | Developer escape hatch | A separate development build that can turn protection off |
+   | #   | Requirement            | Meaning                                                                                                                                                                                     |
+   | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | 1   | Block adult content    | Text on screen, and domains through DNS (Android) or the HTTPS proxy (macOS). Images are not classified                                                                                     |
+   | 2   | Block user-chosen apps | A person names an application and it is blocked regardless of content                                                                                                                       |
+   | 3   | Not deletable          | Uninstall and disable are refused while protection is armed; what cannot be prevented is recorded in the tamper log. This is refuse-and-log, with no voice gate and no partner notification |
+   | 4   | Developer escape hatch | A separate development build that can turn protection off                                                                                                                                   |
 
    Any release wording says **text and domains only**. The mission names imagery served from a clean
    CDN as the case a domain block cannot see ([mission.md](../mission.md)); the MVP does not answer
@@ -106,28 +106,28 @@ that does.
    `apps/mobile` does today; `mac-daemon.protection-schedule` brings macOS to parity. Requirement 3
    therefore reads: removal is refused or delayed, and what cannot be prevented is logged. The
    development build remains the only instant off.
-3. **Custom-app blocking has a searchable list panel on both platforms.** *Amended 2026-10-05: the
+3. **Custom-app blocking has a searchable list panel on both platforms.** _Amended 2026-10-05: the
    per-app modes (block, hide, unblocked) are dropped; an app is blocked or it is not, and hiding
-   text and images stays app-wide ([custom-app-blocking.md](custom-app-blocking.md)).* Block
+   text and images stays app-wide ([custom-app-blocking.md](custom-app-blocking.md))._ Block
    terminates the app where the platform allows it. Android cannot terminate another app under plain Device Admin (unverified), so
-   there block sends the user home and covers the app. *Amended 2026-11-11: the macOS panel is the list
+   there block sends the user home and covers the app. _Amended 2026-11-11: the macOS panel is the list
    view of the Tauri control panel, which enters the MVP ([tauri-desktop-panel.md](tauri-desktop-panel.md));
-   the agent still holds the list and enforces the cooldown.* Removing an app follows the disarm
+   the agent still holds the list and enforces the cooldown._ Removing an app follows the disarm
    cooldown. The remaining design goes through `plan-inception` in the two custom-app steps.
 4. **The MVP is working builds on the owner's own devices, not store releases.** Release builds are
    signed with a local keystore (Android) and a local identity (macOS), both different from the
-   development build's. *Amended 2026-11-11 by
+   development build's. _Amended 2026-11-11 by
    [daemon-ipc-and-process-model.md](daemon-ipc-and-process-model.md) decision 8: the macOS release
    bundle is signed with the Developer ID Application identity, notarized, installed in
    `/Applications` and registered through `SMAppService` with admin approval; a development build
-   keeps the self-signed identity and the dispatcher's legacy plists. Android is unchanged.*
+   keeps the self-signed identity and the dispatcher's legacy plists. Android is unchanged._
 5. **The domain list is bundled in each build.** Updates come from a new build. Fetching updates from
    the project's own source is permitted and is a later step that passes through `plan-inception`
-   first: it adds a capability and a trust boundary, and no host exists yet. *Amended 2026-11-11 by
+   first: it adds a capability and a trust boundary, and no host exists yet. _Amended 2026-11-11 by
    [daemon-ipc-and-process-model.md](daemon-ipc-and-process-model.md) decision 8: on macOS a new
    build arrives as a notarized bundle an admin installs; there is no updater in the panel or the
    daemon, and the daemon refuses a `CFBundleVersion` not above the installed one and records a
-   version decrease as tamper.*
+   version decrease as tamper._
 
 ## Open question
 
@@ -140,36 +140,36 @@ scoped to a standard account.
 
 `depends_on` binds within one component only, so these edges are recorded here and in step titles.
 
-| Step | Needs first |
-|---|---|
-| `mobile.blocklist-provisioning` | `net-shield.ffi-artifact-load` |
-| `mac-daemon.proxy-blocklist-wiring` | `mitm-proxy.domain-blocklist` |
-| `mobile.e2e-android-scenario`, `mac-daemon.e2e-macos-scenario` | `engineering.e2e-contract`, `engineering.e2e-runner` |
-| `mac-daemon.install` and the two macOS tamper observations | `engineering.privilege-dispatcher` |
-| `desktop.custom-app-panel` | `mac-daemon.custom-app-core`, `mac-daemon.panel-socket` |
-| `desktop.protection-view` | `mac-daemon.protection-schedule`, `mac-daemon.panel-socket` |
-| `desktop.status-view` | `mac-daemon.block-counts`, `mac-daemon.panel-socket` |
-| `mac-daemon.e2e-macos-scenario` | `desktop.custom-app-panel`, replacing `mac-daemon.custom-app-panel` |
-| `mobile.custom-app-domains` | `net-shield.keyword-rule` |
-| `mac-daemon.custom-app-domains` | `mitm-proxy.keyword-rule`, which follows `mitm-proxy.domain-blocklist` |
-| `engineering.dev-build-release-guard` | `mobile.dev-kill-switch`, `mobile.release-signing` |
-| `engineering.dev-build-release-guard-macos` | `mac-daemon.dev-kill-switch`, `mac-daemon.release-identity` |
-| `mac-daemon.adopt-daemon-ipc-ffi` | `daemon-ipc.ffi` (added 2026-11-11, [daemon-ipc-and-process-model.md](daemon-ipc-and-process-model.md)) |
-| `mac-daemon.panel-socket`, `mac-daemon.heartbeat-liveness` | `daemon-ipc.limits`, through `mac-daemon.adopt-daemon-ipc-ffi` |
-| `desktop.adopt-daemon-ipc` | `daemon-ipc.core`, `daemon-ipc.limits` |
-| `desktop.socket-hardening` | `mac-daemon.panel-socket`, `mac-daemon.peer-auth` |
-| `mac-daemon.install` | `engineering.release-signing-workflow` for the release path; `engineering.privilege-dispatcher` for the development fallback |
-| `win-daemon.ipc` | `daemon-ipc.c-abi`, which starts with it |
+| Step                                                           | Needs first                                                                                                                  |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `mobile.blocklist-provisioning`                                | `net-shield.ffi-artifact-load`                                                                                               |
+| `mac-daemon.proxy-blocklist-wiring`                            | `mitm-proxy.domain-blocklist`                                                                                                |
+| `mobile.e2e-android-scenario`, `mac-daemon.e2e-macos-scenario` | `engineering.e2e-contract`, `engineering.e2e-runner`                                                                         |
+| `mac-daemon.install` and the two macOS tamper observations     | `engineering.privilege-dispatcher`                                                                                           |
+| `desktop.custom-app-panel`                                     | `mac-daemon.custom-app-core`, `mac-daemon.panel-socket`                                                                      |
+| `desktop.protection-view`                                      | `mac-daemon.protection-schedule`, `mac-daemon.panel-socket`                                                                  |
+| `desktop.status-view`                                          | `mac-daemon.block-counts`, `mac-daemon.panel-socket`                                                                         |
+| `mac-daemon.e2e-macos-scenario`                                | `desktop.custom-app-panel`, replacing `mac-daemon.custom-app-panel`                                                          |
+| `mobile.custom-app-domains`                                    | `net-shield.keyword-rule`                                                                                                    |
+| `mac-daemon.custom-app-domains`                                | `mitm-proxy.keyword-rule`, which follows `mitm-proxy.domain-blocklist`                                                       |
+| `engineering.dev-build-release-guard`                          | `mobile.dev-kill-switch`, `mobile.release-signing`                                                                           |
+| `engineering.dev-build-release-guard-macos`                    | `mac-daemon.dev-kill-switch`, `mac-daemon.release-identity`                                                                  |
+| `mac-daemon.adopt-daemon-ipc-ffi`                              | `daemon-ipc.ffi` (added 2026-11-11, [daemon-ipc-and-process-model.md](daemon-ipc-and-process-model.md))                      |
+| `mac-daemon.panel-socket`, `mac-daemon.heartbeat-liveness`     | `daemon-ipc.limits`, through `mac-daemon.adopt-daemon-ipc-ffi`                                                               |
+| `desktop.adopt-daemon-ipc`                                     | `daemon-ipc.core`, `daemon-ipc.limits`                                                                                       |
+| `desktop.socket-hardening`                                     | `mac-daemon.panel-socket`, `mac-daemon.peer-auth`                                                                            |
+| `mac-daemon.install`                                           | `engineering.release-signing-workflow` for the release path; `engineering.privilege-dispatcher` for the development fallback |
+| `win-daemon.ipc`                                               | `daemon-ipc.c-abi`, which starts with it                                                                                     |
 
 ## Rejected alternatives
 
-| Alternative | Why not |
-|---|---|
-| A runtime developer flag in the release build | A flag in the shipped artifact is a flag the protected user can reach. Compile-time exclusion is the only form CI can prove absent |
-| One MVP checklist file kept in sync by hand | A second source of truth beside the ledger; it goes stale the way `at-pr` did |
-| Use `group` for the MVP | `group` is presentation only, per the ADR it extends; overloading it would make ordering depend on a label the validator treats as cosmetic |
-| Block, rather than note, an off-milestone PR | A security fix or a defect found mid-MVP would be refused by CI; the owner does not review code, so a hard gate has no human to override it |
-| A free-form `milestone` value | Typos silently drop a step out of the queue. A closed set fails at `validate` |
+| Alternative                                   | Why not                                                                                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| A runtime developer flag in the release build | A flag in the shipped artifact is a flag the protected user can reach. Compile-time exclusion is the only form CI can prove absent          |
+| One MVP checklist file kept in sync by hand   | A second source of truth beside the ledger; it goes stale the way `at-pr` did                                                               |
+| Use `group` for the MVP                       | `group` is presentation only, per the ADR it extends; overloading it would make ordering depend on a label the validator treats as cosmetic |
+| Block, rather than note, an off-milestone PR  | A security fix or a defect found mid-MVP would be refused by CI; the owner does not review code, so a hard gate has no human to override it |
+| A free-form `milestone` value                 | Typos silently drop a step out of the queue. A closed set fails at `validate`                                                               |
 
 ## Constraints on the custom-app steps
 
@@ -203,21 +203,21 @@ scope as requirement 3.
 Three fresh-context runs, 2026-10-05, all by reading; none executed the CI job, which does not
 exist yet. Folded findings are listed; the rest are recorded in "What this does not cover".
 
-| # | Lens | Finding | Resolved by |
-|---|---|---|---|
-| 1 | Bypass | A string scan proves one name is absent, not the capability; no CI job is named (**changed the design**) | decision 6, behavioural check and a step |
-| 2 | Bypass | A development build installed beside the release build is a silent bypass if it can act on shared state | decision 6, own-process-only rule and sibling-presence tamper event |
-| 3 | Bypass | A public repository lets anyone build the development configuration | requirement 3 scoped to casual removal; "What this does not cover" |
-| 4 | Bypass | "Never signed with the release identity" is unenforced; matching signatures allow update-over-install | decision 6, certificate difference asserted |
-| 5 | Bypass | Milestone label reorders ahead of a security fix (**changed the code**) | decision 3, bug steps sort first |
-| 6 | Bypass | A manifest that fails to parse silently drops out of the note (**changed the code**) | decision 4, unreadable manifest noted |
-| 7 | Bypass | macOS requirement 3 is empty for a local admin, and a Yes would hide it | decision 5, conditional Yes |
-| 8 | Bypass | Nothing demotes the done row | decision 5, owner demotes |
-| 9 | Intent | "Block adult content" hides that images are excluded | decision 1, wording and rationale |
-| 10 | Intent | Not-deletable ships without the deliberate pause the mission calls the feature | requirement 3, refuse-and-log stated |
-| 11 | Intent | The partner flow is absent without saying solo mode is the shipped configuration | decision 1, solo mode named |
-| 12 | Intent | App blocking is promoted over imagery with no stated reason | decision 1, rationale |
-| 13 | Intent | No liveness signal and no false-positive recourse in the MVP | decision 2, listed as out with the cost accepted |
-| 14 | Legal and privacy | App list and foreground package are an unnamed data class; blocked-app events could pollute the tamper log | "Constraints on the custom-app steps" |
-| 15 | Legal and privacy | The development build has no stated data or command boundary | decision 6, local-only bypass and no extra logging |
-| 16 | Legal and privacy | Existing capture code holds frames the inventory treats as sensitive | "Constraints on the custom-app steps" |
+| #   | Lens              | Finding                                                                                                    | Resolved by                                                         |
+| --- | ----------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 1   | Bypass            | A string scan proves one name is absent, not the capability; no CI job is named (**changed the design**)   | decision 6, behavioural check and a step                            |
+| 2   | Bypass            | A development build installed beside the release build is a silent bypass if it can act on shared state    | decision 6, own-process-only rule and sibling-presence tamper event |
+| 3   | Bypass            | A public repository lets anyone build the development configuration                                        | requirement 3 scoped to casual removal; "What this does not cover"  |
+| 4   | Bypass            | "Never signed with the release identity" is unenforced; matching signatures allow update-over-install      | decision 6, certificate difference asserted                         |
+| 5   | Bypass            | Milestone label reorders ahead of a security fix (**changed the code**)                                    | decision 3, bug steps sort first                                    |
+| 6   | Bypass            | A manifest that fails to parse silently drops out of the note (**changed the code**)                       | decision 4, unreadable manifest noted                               |
+| 7   | Bypass            | macOS requirement 3 is empty for a local admin, and a Yes would hide it                                    | decision 5, conditional Yes                                         |
+| 8   | Bypass            | Nothing demotes the done row                                                                               | decision 5, owner demotes                                           |
+| 9   | Intent            | "Block adult content" hides that images are excluded                                                       | decision 1, wording and rationale                                   |
+| 10  | Intent            | Not-deletable ships without the deliberate pause the mission calls the feature                             | requirement 3, refuse-and-log stated                                |
+| 11  | Intent            | The partner flow is absent without saying solo mode is the shipped configuration                           | decision 1, solo mode named                                         |
+| 12  | Intent            | App blocking is promoted over imagery with no stated reason                                                | decision 1, rationale                                               |
+| 13  | Intent            | No liveness signal and no false-positive recourse in the MVP                                               | decision 2, listed as out with the cost accepted                    |
+| 14  | Legal and privacy | App list and foreground package are an unnamed data class; blocked-app events could pollute the tamper log | "Constraints on the custom-app steps"                               |
+| 15  | Legal and privacy | The development build has no stated data or command boundary                                               | decision 6, local-only bypass and no extra logging                  |
+| 16  | Legal and privacy | Existing capture code holds frames the inventory treats as sensitive                                       | "Constraints on the custom-app steps"                               |

@@ -36,7 +36,7 @@ Four traps, all of which produce plausible-looking wrong output rather than an e
 1. **`CVPixelBuffer` rows are padded.** `bytesPerRow` is aligned (commonly to 64 bytes) and is
    `≥ width * 4`. Copying `bytesPerRow * height` bytes and calling it a `width * height` image
    yields a progressively sheared frame that still decodes as an image and still scores as
-   *something* on the classifier. Copy row by row using `CVPixelBufferGetBytesPerRow`, and lock with
+   _something_ on the classifier. Copy row by row using `CVPixelBufferGetBytesPerRow`, and lock with
    `CVPixelBufferLockBaseAddress(_:.readOnly)` first.
 2. **The stream is change-driven, so a static image starves it.** `SCStreamFrameInfo.status` is one
    of `.complete`, `.idle`, `.blank`, `.suspended`; only `.complete` carries new pixels, and a
@@ -46,7 +46,7 @@ Four traps, all of which produce plausible-looking wrong output rather than an e
 3. **`SCStreamConfiguration` defaults to point dimensions, not pixels.** On a Retina display that is
    half the real resolution, and the capture is a blurry downscale. Set `width`/`height` from the
    display's pixel dimensions and set `scalesToFit` deliberately. This interacts with the image
-   model: `packages/image-sandbox` resizes the *shorter side* to 255 then centre-crops 224, so a
+   model: `packages/image-sandbox` resizes the _shorter side_ to 255 then centre-crops 224, so a
    wrong aspect ratio here silently changes what the model sees — the same class of error the
    `parity.rs` fixture caught on the Rust side.
 4. **DRM-protected content captures as black.** Netflix, Apple TV+ and any HDCP-protected surface

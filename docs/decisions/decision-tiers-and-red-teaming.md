@@ -1,24 +1,24 @@
 # ADR: Decision tiers and red-teaming
 
-| Field | Value |
-|---|---|
-| **Status** | Accepted |
-| **Date** | 2026-10-01 |
-| **Owner** | Ivan Dutov |
-| **Supersedes** | — |
-| **Superseded by** | — |
+| Field             | Value      |
+| ----------------- | ---------- |
+| **Status**        | Accepted   |
+| **Date**          | 2026-10-01 |
+| **Owner**         | Ivan Dutov |
+| **Supersedes**    | —          |
+| **Superseded by** | —          |
 
 ---
 
 ## Context
 
 The owner wants to be present where only a human can decide, and absent everywhere else.
-The pipeline until now escalated *doctrinal* claims (faith, product, legal) and left every
+The pipeline until now escalated _doctrinal_ claims (faith, product, legal) and left every
 engineering claim to the agent, verified by a falsifying command. That leaves two gaps:
 
 1. **No trigger for architecture.** Choices such as the LiteRT/ONNX split, a cross-platform
    FFI contract, or an ML operating point are engineering claims an agent can verify with a
-   command and still get wrong as *decisions*. Nothing routes them to the owner.
+   command and still get wrong as _decisions_. Nothing routes them to the owner.
 2. **Nobody attacks a decision before it is recorded.** `adversarial-review` attacks code.
    `plan-inception` traces a plan's claims to citations but never asks how the decision is
    bypassed, abused, or fails silently.
@@ -27,11 +27,11 @@ engineering claim to the agent, verified by a falsifying command. That leaves tw
 
 ### 1. Three decision tiers
 
-| Tier | What it is | Who decides |
-|---|---|---|
-| **Product** | What the product does and refuses to do: protection modes, the CSAM/legal boundary, verse and accountability policy, privacy trade-offs, what a feature is *for* | The owner, always, after red-teaming |
-| **Architecture** | A cross-cutting or hard-to-reverse structural choice: a cross-platform contract (the FFI crate APIs), the ML approach and operating point, a new trust boundary, the system's decomposition | The owner when it meets any trigger below; otherwise the agent, recorded |
-| **Implementation** | Platform plumbing, data structures, test design, SAST/DST wiring, anything reversible inside one package | The agent. Never escalated for its own sake |
+| Tier               | What it is                                                                                                                                                                                  | Who decides                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **Product**        | What the product does and refuses to do: protection modes, the CSAM/legal boundary, verse and accountability policy, privacy trade-offs, what a feature is _for_                            | The owner, always, after red-teaming                                     |
+| **Architecture**   | A cross-cutting or hard-to-reverse structural choice: a cross-platform contract (the FFI crate APIs), the ML approach and operating point, a new trust boundary, the system's decomposition | The owner when it meets any trigger below; otherwise the agent, recorded |
+| **Implementation** | Platform plumbing, data structures, test design, SAST/DST wiring, anything reversible inside one package                                                                                    | The agent. Never escalated for its own sake                              |
 
 An architecture decision reaches the owner when it meets **any** of: it is an ML decision;
 it changes a contract two or more platforms consume; it adds or moves a trust boundary; it
@@ -46,11 +46,11 @@ The owner does not review code. The owner reviews decisions and feels the finish
 A decision is red-teamed **before** it is written back as an ADR. The depth scales with the
 tier and the cost of being wrong:
 
-| Red-team tier | Applies to | What runs |
-|---|---|---|
-| **0** | Implementation decisions; reversible product tweaks inside an existing ADR | Nothing |
-| **1** | Architecture decisions that meet no escalation trigger, and product decisions that extend an existing ADR | One fresh-context subagent on the single most relevant lens |
-| **2** | A new product decision; any architecture decision that meets a trigger; any one-way door; anything touching the tamper model, protection modes, the legal boundary, or an ML operating point | Three fresh-context subagents in parallel, one per lens |
+| Red-team tier | Applies to                                                                                                                                                                                   | What runs                                                   |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **0**         | Implementation decisions; reversible product tweaks inside an existing ADR                                                                                                                   | Nothing                                                     |
+| **1**         | Architecture decisions that meet no escalation trigger, and product decisions that extend an existing ADR                                                                                    | One fresh-context subagent on the single most relevant lens |
+| **2**         | A new product decision; any architecture decision that meets a trigger; any one-way door; anything touching the tamper model, protection modes, the legal boundary, or an ML operating point | Three fresh-context subagents in parallel, one per lens     |
 
 The three lenses:
 
@@ -90,7 +90,7 @@ Nothing else gains that authorisation.
 
 ## What this does not cover
 
-- Red-teaming *code*. That remains `adversarial-review`, now followed by the unconditional
+- Red-teaming _code_. That remains `adversarial-review`, now followed by the unconditional
   security and privacy gates in `docs/engineering/plan.md` step 8.
 - A mechanism that forces `plan-inception` to be entered for new work. That remains a
   convention in `AGENTS.md`.

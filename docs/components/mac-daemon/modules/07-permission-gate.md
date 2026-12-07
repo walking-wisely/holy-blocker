@@ -37,7 +37,7 @@ Responsibilities:
   `IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)`. All three were verified to compile and run
   against the current toolchain; on an ungranted machine they return `false`, `false`, and
   `kIOHIDAccessTypeUnknown` (raw value 2) respectively.
-- **Do not read `TCC.db`.** It is SIP-protected, reading it requires Full Disk Access — a *stronger*
+- **Do not read `TCC.db`.** It is SIP-protected, reading it requires Full Disk Access — a _stronger_
   permission than the ones being inspected, which is an absurd dependency — and its schema is
   private and has changed across releases. The preflight APIs are the supported surface.
 - Prompt exactly once per capability, deliberately, from the onboarding path — never as a side
@@ -69,12 +69,12 @@ every door that leads to it.
 Four extra environment signals belong in the snapshot. All four were verified readable on macOS
 26.5.2 with **no permissions granted at all** — no Screen Recording, no Accessibility:
 
-| Signal | Source | Detects |
-|---|---|---|
-| SIP state | `csrutil status` | the precondition for every deep bypass (SIP-off makes `TCC.db` directly writable) |
-| Local users | `dscl . -list /Users` | a second account created to escape the guard |
-| Admin members | `dscl . -read /Groups/admin GroupMembership` | the protected user self-granting admin |
-| Boot time | `sysctl kern.boottime` | correlating an unclean stop with a reboot |
+| Signal        | Source                                       | Detects                                                                           |
+| ------------- | -------------------------------------------- | --------------------------------------------------------------------------------- |
+| SIP state     | `csrutil status`                             | the precondition for every deep bypass (SIP-off makes `TCC.db` directly writable) |
+| Local users   | `dscl . -list /Users`                        | a second account created to escape the guard                                      |
+| Admin members | `dscl . -read /Groups/admin GroupMembership` | the protected user self-granting admin                                            |
+| Boot time     | `sysctl kern.boottime`                       | correlating an unclean stop with a reboot                                         |
 
 The last one is the Android lesson transplanted: `TamperLog.classifyConnect` anchors on session
 boundaries rather than reading a single line, and the same reasoning applies here — a daemon that
@@ -99,13 +99,13 @@ in `id -Gn`, and `GroupMembership: root dutov _mbsetupuser` — so the machine L
 on is itself the unprotected configuration. That is worth knowing before any tamper-resistance claim
 is made from local testing.
 
-The product decision is what to *do* about it, and it is genuinely open. Three options:
+The product decision is what to _do_ about it, and it is genuinely open. Three options:
 
-| Option | Consequence |
-|---|---|
-| Refuse to run | Honest, and useless for most Mac users — the majority are their own sole admin. Guarantees the product is uninstalled during onboarding. |
-| Warn, run anyway, and **report the weakened state** | Onboarding names the limitation plainly; the daemon records it and, in partnered mode, surfaces it to the partner. |
-| Proceed silently | Rejected outright. The product would be claiming protection it does not have. |
+| Option                                              | Consequence                                                                                                                              |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Refuse to run                                       | Honest, and useless for most Mac users — the majority are their own sole admin. Guarantees the product is uninstalled during onboarding. |
+| Warn, run anyway, and **report the weakened state** | Onboarding names the limitation plainly; the daemon records it and, in partnered mode, surfaces it to the partner.                       |
+| Proceed silently                                    | Rejected outright. The product would be claiming protection it does not have.                                                            |
 
 **Recommendation: the middle option.** It matches the accountability model in
 [accountability.md](../../../decisions/accountability.md), where solo mode is a complete configuration
@@ -131,7 +131,7 @@ transitions), `SystemEnvironment` (pure parsers for the four zero-permission sig
    recoverable one; guessing `denied` would send onboarding to System Settings when a prompt would
    still work. Only `IOHIDCheckAccess` reports all three states.
 2. **`csrutil status` has a third answer.** With individual protections toggled it prints
-   `unknown (Custom Configuration)`, not `disabled`. That is parsed as *not* enabled — it is
+   `unknown (Custom Configuration)`, not `disabled`. That is parsed as _not_ enabled — it is
    precisely the partially-disabled state the signal exists to catch — while genuinely
    unrecognised output returns `nil` and makes `snapshot()` throw rather than default.
 3. **`dscl . -list /Users` alone is unusable** — it returns 133 rows on the development machine,
@@ -151,7 +151,7 @@ transitions), `SystemEnvironment` (pure parsers for the four zero-permission sig
 
 **Still outstanding, and blocked on module 0:** a real grant, and a revocation observed through
 `poll()`. Both need the stable signing identity module 0 produces. Running `permissions` from a
-shell today reports the *terminal's* grants (the responsible-process rule), which the verb prints a
+shell today reports the _terminal's_ grants (the responsible-process rule), which the verb prints a
 warning about; it is useful for the four environment signals, which were confirmed live, and for
 nothing else. **The standard-user `tccutil` question in the verification section below is still
 open** and is a separate matter from this module's code.
@@ -159,7 +159,7 @@ open** and is a separate matter from this module's code.
 `assess()` implements the plan's recommended middle option — a self-admin user is reported as
 `weakened`, never as `protected` — but it does **not** settle the product decision above. It makes
 the two configurations distinguishable, which is the one outcome that must not be lost; what
-onboarding *does* with that is still to be resolved in `content-interception.md`.
+onboarding _does_ with that is still to be resolved in `content-interception.md`.
 
 ## Reference documents
 

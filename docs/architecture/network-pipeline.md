@@ -289,15 +289,15 @@ machine-learning/     (existing) Training and export pipeline
 
 ### Package Responsibilities
 
-| Package | Language | Key dependency | Role |
-|---|---|---|---|
-| `net-shield` | Rust | `tun` crate, `etherparse` | Packet parsing, SNI extraction, radix tree |
-| `mitm-proxy` | Rust | `hyper`, `rustls`, `rcgen` | TLS termination, HTTP proxy, phase dispatch |
-| `image-sandbox` | Rust | `image`, `rusqlite`, `ort` | dHash, SQLite lookup, ONNX inference |
-| `video-watchdog` | Rust | `ffmpeg-next` or `minimpeg` | Segment buffering, frame extraction, ML gate |
-| `text-policy` | Rust | `aho-corasick`, `unicode-normalization` | Text scoring (shared with screen-capture path) |
-| `win-network` | C++ / Rust | Wintun SDK | Adapter lifetime, Windows routing rules |
-| `mac-network` | Swift | NetworkExtension | `NEPacketTunnelProvider` implementation |
+| Package          | Language   | Key dependency                          | Role                                           |
+| ---------------- | ---------- | --------------------------------------- | ---------------------------------------------- |
+| `net-shield`     | Rust       | `tun` crate, `etherparse`               | Packet parsing, SNI extraction, radix tree     |
+| `mitm-proxy`     | Rust       | `hyper`, `rustls`, `rcgen`              | TLS termination, HTTP proxy, phase dispatch    |
+| `image-sandbox`  | Rust       | `image`, `rusqlite`, `ort`              | dHash, SQLite lookup, ONNX inference           |
+| `video-watchdog` | Rust       | `ffmpeg-next` or `minimpeg`             | Segment buffering, frame extraction, ML gate   |
+| `text-policy`    | Rust       | `aho-corasick`, `unicode-normalization` | Text scoring (shared with screen-capture path) |
+| `win-network`    | C++ / Rust | Wintun SDK                              | Adapter lifetime, Windows routing rules        |
+| `mac-network`    | Swift      | NetworkExtension                        | `NEPacketTunnelProvider` implementation        |
 
 ---
 
@@ -305,11 +305,11 @@ machine-learning/     (existing) Training and export pipeline
 
 The network pipeline requires two distinct privilege levels:
 
-| Component | Privilege | Reason |
-|---|---|---|
-| `win-network` / `mac-network` | System / Root | Installing and managing the virtual TUN adapter |
-| Proxy process (`mitm-proxy` + phases) | User | TLS termination, hashing, ML inference |
-| Local CA installation | One-time admin | Adding the root cert to OS and browser trust stores |
+| Component                             | Privilege      | Reason                                              |
+| ------------------------------------- | -------------- | --------------------------------------------------- |
+| `win-network` / `mac-network`         | System / Root  | Installing and managing the virtual TUN adapter     |
+| Proxy process (`mitm-proxy` + phases) | User           | TLS termination, hashing, ML inference              |
+| Local CA installation                 | One-time admin | Adding the root cert to OS and browser trust stores |
 
 The elevated network adapter runs as a minimal native module and does not execute ML inference or parse HTTP. All filtering logic runs in the unprivileged user-space proxy.
 
@@ -321,12 +321,12 @@ The local root CA private key should be stored in the OS credential manager (Win
 
 The network and screen-capture pipelines are independent and can run simultaneously:
 
-| Network pipeline | Screen-capture pipeline |
-|---|---|
-| Blocks before content reaches the browser | Catches content already visible on screen |
-| Requires TUN adapter + root CA setup | Requires accessibility / screen recording permission |
-| Works only for browser traffic | Works for any visible application window |
-| Blind to local files and cached content | Can inspect anything currently rendered |
-| High precision (inspects actual bytes) | Handles PDF viewers, media players, native apps |
+| Network pipeline                          | Screen-capture pipeline                              |
+| ----------------------------------------- | ---------------------------------------------------- |
+| Blocks before content reaches the browser | Catches content already visible on screen            |
+| Requires TUN adapter + root CA setup      | Requires accessibility / screen recording permission |
+| Works only for browser traffic            | Works for any visible application window             |
+| Blind to local files and cached content   | Can inspect anything currently rendered              |
+| High precision (inspects actual bytes)    | Handles PDF viewers, media players, native apps      |
 
 Running both together provides defense in depth: the network pipeline stops most bad content before it renders, and the screen-capture daemon handles edge cases such as cached pages, native apps, and content loaded before the proxy was active.

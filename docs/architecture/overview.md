@@ -93,4 +93,3 @@ OCR extracts text from captured screenshots. The OCR implementation should be be
 ### Text Policy Engine
 
 The text policy engine decides whether extracted text should be blocked, warned, logged, or allowed. It should combine deterministic rules with optional model-based classification later.
-

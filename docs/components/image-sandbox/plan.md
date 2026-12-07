@@ -68,7 +68,7 @@ small explicit region into a large safe background, which is the failure being f
 `preprocess` (the centre crop) is kept, because every published figure was measured under it and
 `tests/parity.rs` pins it against torchvision. `tests/tile_parity.rs` does the same for the tiled
 path against `holy_blocker_ml.inputs.tile_geometry`, using a fixture whose green channel ramps
-left-to-right so that tile *position* is visible in each tile's mean.
+left-to-right so that tile _position_ is visible in each tile's mean.
 
 ### Measured constants
 
@@ -76,7 +76,7 @@ Both were guesses on the first pass and both were wrong.
 
 - **Threshold** — has no shipped default at all: `SandboxConfig`, the FFI surface, and the
   daemon's `HOLY_BLOCKER_IMAGE_THRESHOLD` all require the caller to supply one explicitly. A
-  threshold belongs to a model *and* a geometry, because the max over tiles shifts the whole
+  threshold belongs to a model _and_ a geometry, because the max over tiles shifts the whole
   score distribution relative to a centre crop, and this project has already shipped the wrong
   pairing more than once with nothing failing to indicate it. See
   [the operating point decision](../../decisions/classifier-operating-point.md).
@@ -84,7 +84,7 @@ Both were guesses on the first pass and both were wrong.
   replaces a provisional **32px**. Degradation is smooth rather than cliff-edged, so this is a
   chosen point on a curve. A floor is also a bypass: content served just under it is unfiltered.
 
-The 8:1 aspect clamp remains, now bounding *inference count* rather than allocation — the widest
+The 8:1 aspect clamp remains, now bounding _inference count_ rather than allocation — the widest
 admissible image resizes to 1792×224 and costs 15 forward passes.
 
 ## Modules to add
@@ -341,7 +341,7 @@ Note the three failures are separate and only one is a model problem:
 2. **Taxonomy** — a binary head cannot express "suggestive". Addressed by the three-tier contract.
 3. **Medium** — a photo-trained concept does not transfer to drawn content. Needs positives to fix
    by training, which [image-corpus-custody.md](../../decisions/image-corpus-custody.md) forbids,
-   so it is addressed by *delegation* to a second pretrained expert instead.
+   so it is addressed by _delegation_ to a second pretrained expert instead.
 
 ### What the literature actually calls this
 
@@ -352,7 +352,7 @@ document analysis and not image forensics.
   into 16×16 blocks, count **distinct luma values** per block, flag a block screen-ish at
   `n_colors ≤ 4`, tie-break on per-pixel variance. Frame verdict by block count.
 - **SVT-AV1** adds an anti-aliasing-aware mode (`--scm 3`) with a three-way block taxonomy —
-  *simple* (2–4 values), *complex* (5–40, re-counted after dilation), *photo-like* (>40) — and its
+  _simple_ (2–4 values), _complex_ (5–40, re-counted after dilation), _photo-like_ (>40) — and its
   design document states the failure of the naive form outright: screen content "has too many
   colors in total, and so the detection algorithm can get easily fooled into thinking it's actually
   natural content."
@@ -365,15 +365,15 @@ Two conclusions from that survey are load-bearing:
   of these and none reports precision or recall; SVT-AV1's doc says the thresholds were "determined
   experimentally". There is no operating point to inherit — any figure this project uses has to be
   measured here.
-- Every published instance answers *"is this **frame** screen content?"*, never *"which
-  **rectangles** are pictorial?"* The spatial version of the question is not solved anywhere
+- Every published instance answers _"is this **frame** screen content?"_, never _"which
+  **rectangles** are pictorial?"_ The spatial version of the question is not solved anywhere
   public.
 
 Rejected branches, recorded so they are not re-litigated: **document page segmentation / MRC /
 Leptonica** (contract is 1bpp at 300–400ppi, and its halftone detector looks for print screening
 that does not exist on a screen); **CG-vs-photo forensics** (95–98% headline accuracy, but the
 signal is sensor noise and demosaicing residue, destroyed by the display pipeline — and its "CG"
-class is content we must *keep*); **VIPS and web page segmentation** (DOM-driven, we have pixels);
+class is content we must _keep_); **VIPS and web page segmentation** (DOM-driven, we have pixels);
 **UIED / OmniParser / DocLayout-YOLO** (wrong target class — interactable widgets, not pictorial
 regions — plus AGPL on the useful weights and, for PP-DocLayout-L, 760 ms on CPU).
 
@@ -381,7 +381,7 @@ regions — plus AGPL on the useful weights and, for PP-DocLayout-L, 760 ms on C
 
 **A palette-cardinality discard rule would drop cel-shaded and anime artwork**, and that is not a
 bug in someone's implementation — it is the design intent of the entire photo-vs-graphic
-literature. Lienhart & Hartmann's canonical taxonomy places comics and cartoons on the *graphics*
+literature. Lienhart & Hartmann's canonical taxonomy places comics and cartoons on the _graphics_
 side; Google's patent states the rationale ("a synthetic/graphical image is likely to contain a
 limited range of colors compared to a natural photograph"); cel shading by construction quantises
 light into 2–3 flat bands.
@@ -390,7 +390,7 @@ Drawn explicit content is precisely the class this path is already missing. So:
 
 > **No discard rule keyed on colour cardinality alone may ship.** Any such rule needs a per-block
 > variance/linework term, and even then the aggregation must be asymmetric — a 224 tile holds 196
-> 16×16 blocks; discard only if *essentially all* of them are simple *and* low-variance.
+> 16×16 blocks; discard only if _essentially all_ of them are simple _and_ low-variance.
 
 And specifically: **do not port SVT-AV1's dilation step.** It exists to reclassify anti-aliased
 text as screen content, and it would take flat art with it.
@@ -413,7 +413,7 @@ So a content gate buys roughly 15 ms twice a second, and pays for it with a **si
 that produces no log line**. That is the worst risk/reward shape in the system, and two
 alternatives dominate it:
 
-- **Dirty-rectangle change detection.** Per-16×16-block hash against the last frame *analysed* —
+- **Dirty-rectangle change detection.** Per-16×16-block hash against the last frame _analysed_ —
   the same rule `apps/mobile`'s `FrameGate` already learned — skips tiles because nothing changed,
   not because something was judged boring. Same single pass, no silent-miss class. A static editor
   costs nothing; a playing video costs full price.
@@ -430,7 +430,7 @@ Each stage is independently shippable, and each one's result decides whether the
 doing. **Nothing here starts by writing a gate.**
 
 **Stage 0 — the transport-shift measurement.** Build it in `machine-learning` (see that plan's
-`synth_composite.py` and `transport.py`) and run it against the pipeline *as it exists today*.
+`synth_composite.py` and `transport.py`) and run it against the pipeline _as it exists today_.
 This is the baseline every later claim is measured against, it needs only benign imagery, and it
 splits the observed misses into "geometry, fixable and measurable" versus "concept, needs a
 different expert". Right now that split is unknown.
@@ -445,18 +445,18 @@ land regardless of what Stages 0 and 1 say.
 **Stage 3 — a content gate, only if Stages 1 and 2 are insufficient.** Build libaom's, not a
 region-level colour-concentration statistic: luma only; **every pixel** of every 16×16 block (see
 the striding trap below); a 256-entry stack histogram; the three-way block taxonomy; aggregate per
-224 tile; discard only when essentially every block is *simple* and low-variance. No dilation. Zero
+224 tile; discard only when essentially every block is _simple_ and low-variance. No dilation. Zero
 new dependencies, pure Rust, single pass, and the thresholds are `SandboxConfig` fields with no
 built-in defaults, exactly as the existing constants are.
 
 **Stage 4 — a second expert for drawn content**, routed non-exclusively (below confidence, run
 both and take the max — fail toward more inference, never fewer). This is the only stage that
-addresses failure (3), and its recall cannot be measured here; see *What stays unmeasurable*.
+addresses failure (3), and its recall cannot be measured here; see _What stays unmeasurable_.
 
 ### Traps to carry into implementation
 
 - **Do not subsample by striding.** Two mechanisms, both mechanical: striding can lock phase
-  against ordered dithering or a subpixel-AA glyph grid and return an artificially *low* colour
+  against ordered dithering or a subpixel-AA glyph grid and return an artificially _low_ colour
   count; and a 96×96 thumbnail — exactly the existing size floor — contributes ~144 samples to a
   region histogram of tens of thousands and is statistically invisible. libaom reads every pixel;
   its speed comes from one linear pass with a stack histogram, not from sampling.
@@ -465,11 +465,11 @@ addresses failure (3), and its recall cannot be measured here; see *What stays u
 - **Block granularity, not region granularity.** Anything additive that covers part of a region —
   a caption bar, letterbox bars, a solid product-shot background — moves a region-wide statistic
   that is supposed to describe the rest of it. Per-block classification plus "any sufficiently
-  large connected cluster" handles all three cases with one rule, and the block map *is* the region
+  large connected cluster" handles all three cases with one rule, and the block map _is_ the region
   proposal, so no separate growing step is needed.
 - **A text overlay is not a reason to discard anything.** Explicit imagery routinely carries
-  captions, subtitles, watermarks and meme text. The predicate must be *absence of pictorial
-  evidence*, never *presence of text*. Text coverage is legitimately a **geometry selector** —
+  captions, subtitles, watermarks and meme text. The predicate must be _absence of pictorial
+  evidence_, never _presence of text_. Text coverage is legitimately a **geometry selector** —
   heavy coverage argues for sub-tiling within the region so the unoccluded part gets a
   full-resolution look — but never a reject predicate.
 - **Instrument every discard.** Log the gate's decision and its margin exactly as the classifier's
@@ -492,7 +492,7 @@ available here, and must not be given a number:
   which is observable; the miss side is inherited.
 
 What substitutes for an end-to-end miss rate is an **argument, labelled as one**: the checkpoint's
-published image-level miss rate, times a *measured* near-zero transport shift, implies a comparable
+published image-level miss rate, times a _measured_ near-zero transport shift, implies a comparable
 screen miss rate. Its validity rests entirely on that shift being measured to be near zero and on
 the transformation being content-blind — crop, scale, composite and overlay do the same thing to a
 photo of a dog as to anything else. Everything else in the measurement table is a real number.
@@ -505,36 +505,36 @@ photo of a dog as to anything else. Everything else in the measurement table is 
    a side effect, the coarse heatmap the screen-capture path will need for localisation.
 <!-- step: image-sandbox.fcn-tile-max -->
 
-   **This is the answer to a distinct, related cost problem worth naming explicitly (noted
+**This is the answer to a distinct, related cost problem worth naming explicitly (noted
    2026-09-19): a screen frame with many small thumbnails (a chat/gallery grid) costs one
    inference call per detected photo region under the naive crop-and-classify approach, i.e.
    linear in thumbnail count.** Batching those crops into one inference call (a stacked `[N, C,
    H, W]` tensor, one forward call instead of N) is a **constant-factor** win, not an
-   asymptotic one — it removes fixed per-call overhead (kernel launch, memory transfer, FFI
-   marshaling) but FLOPs still scale ~linearly with N, since each region still needs its own
-   backbone pass. The fully-convolutional conversion above is the actual answer to the
-   asymptotic question: cost then scales with the fixed canonical input resolution, not with how
-   many thumbnails are packed into it. Concretely, this would compose with a cheap region-detection
-   gate to find candidate photo regions first — no such gate exists in this repo yet; the nearest
-   related piece is the mac-daemon's `ScanVerdict.regions: [ImageDetection]` field, which is
-   explicitly unpopulated pending "a real detector model, not yet started" (see
-   `docs/architecture/content-classification.md`'s "Image Localization" section and the mac-daemon
-   row in this repo's status table). Once such a gate exists, pack the regions it finds into one
-   composite "contact sheet" canvas, run the FCN-converted model once over the canvas, and read
-   each region's score off the corresponding sub-area of the output heatmap — mechanically an
-   extension of `preprocess_tiles`'s existing sliding-window-plus-max-reduce, not new technique.
-   Until then, this whole item is design-only: nothing to build against here yet.
-   Fine-tuning the FCN head on multi-thumbnail screen layouts (as opposed to single centered
-   photos) can use synthetic composites of already-safe images — recombining legal SFW imagery
-   into synthetic grids raises no custody question — but tuning the model's explicit-detection
-   behavior itself is capped by the same no-corpus constraint recorded in
-   `docs/decisions/learning-from-feedback.md`.
+asymptotic one — it removes fixed per-call overhead (kernel launch, memory transfer, FFI
+marshaling) but FLOPs still scale ~linearly with N, since each region still needs its own
+backbone pass. The fully-convolutional conversion above is the actual answer to the
+asymptotic question: cost then scales with the fixed canonical input resolution, not with how
+many thumbnails are packed into it. Concretely, this would compose with a cheap region-detection
+gate to find candidate photo regions first — no such gate exists in this repo yet; the nearest
+related piece is the mac-daemon's `ScanVerdict.regions: [ImageDetection]` field, which is
+explicitly unpopulated pending "a real detector model, not yet started" (see
+`docs/architecture/content-classification.md`'s "Image Localization" section and the mac-daemon
+row in this repo's status table). Once such a gate exists, pack the regions it finds into one
+composite "contact sheet" canvas, run the FCN-converted model once over the canvas, and read
+each region's score off the corresponding sub-area of the output heatmap — mechanically an
+extension of `preprocess_tiles`'s existing sliding-window-plus-max-reduce, not new technique.
+Until then, this whole item is design-only: nothing to build against here yet.
+Fine-tuning the FCN head on multi-thumbnail screen layouts (as opposed to single centered
+photos) can use synthetic composites of already-safe images — recombining legal SFW imagery
+into synthetic grids raises no custody question — but tuning the model's explicit-detection
+behavior itself is capped by the same no-corpus constraint recorded in
+`docs/decisions/learning-from-feedback.md`.
 
 ## What this does not cover
 
 - Video frame handling — that is `packages/video-watchdog` (Phase 5 of the network pipeline).
-- Screen-capture *scheduling and response* — the cadence, dedup and overlay decisions live in the
-  daemon's `ScanLoop`/`ImageScanner`. The *pixels-to-score* half is this crate's `check_raw`, and
+- Screen-capture _scheduling and response_ — the cadence, dedup and overlay decisions live in the
+  daemon's `ScanLoop`/`ImageScanner`. The _pixels-to-score_ half is this crate's `check_raw`, and
   the plan for it is [The screen path](#the-screen-path) above.
 - Training or updating the ONNX model — that is `machine-learning/models/web-image-v1/` (see [architecture.md](../../architecture/overview.md)).
 - Hash database population — data curation and hash ingestion are out-of-repo operations; this package only reads an already-populated `hashes.sqlite`.

@@ -37,14 +37,14 @@ Responsibilities:
 `RawEntry` carries a `scope_hint` alongside the domain so the parser can express what the source
 meant, which module 2 then resolves against the PSL:
 
-| Input | Behavior |
-|---|---|
-| Comment line, blank line | Skipped, counted |
-| `0.0.0.0 example.com` / `127.0.0.1 example.com` (hosts format) | Domain extracted, sink address discarded |
-| **Wildcard `*.example.com`** | **Base domain extracted** (`example.com`), `scope_hint = Apex`. A wildcard is meaningful, not malformed — under this design's subdomain-covering semantics it is equivalent to listing the base domain. Discarding it, as an earlier draft of this plan implied, would silently drop real coverage |
-| **Bare IP-literal entry** (a hosts line whose "domain" field is an IP) | **Dropped, counted.** IP-based blocking is out of scope for a domain-keyed artifact — that is `net-shield`'s separate `IpFilter`, fed by its own rule source. Stating the boundary is the point; leaving it ambiguous invites someone to stuff IPs into an FST keyed on reversed labels |
-| Empty label, leading/trailing dot beyond the single trailing dot, invalid characters | Dropped, counted |
-| Fails IDN/punycode conversion, or exceeds DNS length limits after A-label expansion | Dropped, counted |
+| Input                                                                                | Behavior                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Comment line, blank line                                                             | Skipped, counted                                                                                                                                                                                                                                                                                   |
+| `0.0.0.0 example.com` / `127.0.0.1 example.com` (hosts format)                       | Domain extracted, sink address discarded                                                                                                                                                                                                                                                           |
+| **Wildcard `*.example.com`**                                                         | **Base domain extracted** (`example.com`), `scope_hint = Apex`. A wildcard is meaningful, not malformed — under this design's subdomain-covering semantics it is equivalent to listing the base domain. Discarding it, as an earlier draft of this plan implied, would silently drop real coverage |
+| **Bare IP-literal entry** (a hosts line whose "domain" field is an IP)               | **Dropped, counted.** IP-based blocking is out of scope for a domain-keyed artifact — that is `net-shield`'s separate `IpFilter`, fed by its own rule source. Stating the boundary is the point; leaving it ambiguous invites someone to stuff IPs into an FST keyed on reversed labels            |
+| Empty label, leading/trailing dot beyond the single trailing dot, invalid characters | Dropped, counted                                                                                                                                                                                                                                                                                   |
+| Fails IDN/punycode conversion, or exceeds DNS length limits after A-label expansion  | Dropped, counted                                                                                                                                                                                                                                                                                   |
 
 - **UT1's path-level `urls` files are out of scope.** UT1 ships both `domains` and `urls` per
   category; only `domains` is consumed. A URL path cannot be expressed in a domain-keyed FST, and

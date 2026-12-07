@@ -17,7 +17,7 @@ not published since 2024 while its inference sibling ships monthly. A head that 
 is a hundred lines of arithmetic instead, and it is the only shape that leaves room for the
 per-device updates the product design calls for. The decision doc carries the evidence.
 
-**Measured here, so nobody re-derives it:** `image-sandbox` *does* build for
+**Measured here, so nobody re-derives it:** `image-sandbox` _does_ build for
 `aarch64-linux-android` with `--features onnx` (ONNX Runtime 1.24.2, statically linked, plus a
 `libc++_shared.so` to package), but `ort` ships **no prebuilt runtime for
 `x86_64-linux-android` or `armv7-linux-androideabi`** — the build fails outright. Taking that
@@ -33,7 +33,7 @@ Three pieces, in dependency order:
    verified 5.90 MB flatbuffer, and its export contract terminates at the embedding on purpose
    — **after the Hardswish**, i.e. `classifier[1]`, so the graph emits the **1024-d**
    penultimate activation and the head is the single remaining `Linear(1024 → 2)`. But that
-   contract is *decided and not yet implemented*: the export today converts the whole model
+   contract is _decided and not yet implemented_: the export today converts the whole model
    including its head and emits logits, so an embedding-only export is outstanding work on the
    `machine-learning` side — see
    [classifier-head/plan.md](../../classifier-head/plan.md) module 6. The Android side is then the

@@ -12,7 +12,7 @@ that System Settings has come forward, records it, and optionally shows the inte
 **It costs no permissions.** Verified on macOS 26.5.2 with both grants off:
 `NSWorkspace.shared.frontmostApplication` returns bundle identifier, name and PID, so watching for
 `com.apple.systempreferences` via `NSWorkspace.didActivateApplicationNotification` needs no TCC at
-all. Detecting the *pane* is what costs a grant — of 21 on-screen windows,
+all. Detecting the _pane_ is what costs a grant — of 21 on-screen windows,
 `CGWindowListCopyWindowInfo` gave owner names and bounds for all and a non-empty `kCGWindowName` for
 **none**, because titles are redacted without Screen Recording.
 
@@ -32,7 +32,7 @@ Response options, in order of preference:
 **Do not model this on the Android version's importance.** There, the accessibility screen is the
 only door a normal user has, which is what makes `GLOBAL_ACTION_BACK` load-bearing. On macOS the
 user has a terminal, so `tccutil`, `launchctl`, `kill` and Recovery all remain open — and
-`PermissionGate`'s revocation polling detects the *outcome* of all of them, including this one. This
+`PermissionGate`'s revocation polling detects the _outcome_ of all of them, including this one. This
 module is defence in depth on top of that, never a substitute for it.
 
 ---

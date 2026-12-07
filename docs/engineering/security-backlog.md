@@ -320,7 +320,7 @@ be finished.
 
 Findings from `holy-blocker-security` audit passes, newest package first. Unlike the sections
 above — which are program-level controls — each entry here is a specific defect with a concrete
-attack and a file reference. The gate for a PR is that it introduces no *new* finding; an entry
+attack and a file reference. The gate for a PR is that it introduces no _new_ finding; an entry
 marked `accepted-baseline` is known debt scheduled against the owning package's plan, not a pass.
 
 This section is public deliberately. A finding that would give a stranger a working attack against a

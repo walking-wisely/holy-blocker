@@ -1,12 +1,12 @@
 # ADR: Agent privilege boundary on the development machine
 
-| Field | Value |
-|---|---|
-| **Status** | Accepted — design only; nothing is installed |
-| **Date** | 2026-10-01 |
-| **Owner** | Ivan Dutov |
-| **Supersedes** | — |
-| **Superseded by** | — |
+| Field             | Value                                        |
+| ----------------- | -------------------------------------------- |
+| **Status**        | Accepted — design only; nothing is installed |
+| **Date**          | 2026-10-01                                   |
+| **Owner**         | Ivan Dutov                                   |
+| **Supersedes**    | —                                            |
+| **Superseded by** | —                                            |
 
 ---
 

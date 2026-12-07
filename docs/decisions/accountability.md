@@ -19,7 +19,7 @@ counsellor, or anyone they choose). In addition to everything solo mode provides
 2. **Weekly summary** — a periodic digest of block/warn event counts (no URLs, no
    content) is sent to the partner so they have ambient awareness of activity.
 
-The design goal is to make partnered mode the *easier path* — lower friction to set up,
+The design goal is to make partnered mode the _easier path_ — lower friction to set up,
 more rewarding to maintain — without making solo mode feel like a failure state.
 Someone who does not have a trusted person to ask, who lives somewhere a conversation
 about this topic would be dangerous or impossible, or who simply is not ready to

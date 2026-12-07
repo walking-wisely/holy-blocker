@@ -42,6 +42,10 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "infra(deps)"
+    ignore:
+      # 3.0.0 is an intentionally uncompilable release.
+      - dependency-name: "bincode"
+        update-types: ["version-update:semver-major"]
     groups:
       cargo-minor-patch:
         update-types:

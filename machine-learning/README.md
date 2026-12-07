@@ -21,7 +21,7 @@ shipped.
 **This is a different model and a different geometry from what
 `packages/image-sandbox` deploys** — a whole-image resize under Falconsai's
 own published preprocessing, not `image-sandbox`'s tile-max. Per that
-decision doc, a threshold belongs to a model *and* a geometry, and the
+decision doc, a threshold belongs to a model _and_ a geometry, and the
 numbers below are neither the deployed model's numbers nor directly
 comparable to `image-sandbox`'s thresholds (which include an unrelated
 **0.20** and an argmax artefact at **0.5** — coincidentally two of the
@@ -108,7 +108,7 @@ Not yet built; the raw labeled scores are there (`EvalResult.scores` /
 Reproduced with a second seed (`--seed 1`, separate `--data-dir`), full sweep:
 14.33→15.67% @ 0.10, 9.67→10.00% @ 0.20, 6.00→6.00% @ 0.30, 2.33→2.00% @ 0.50,
 0.67→1.00% @ 0.70 (max drift 1.34pp). This only shows the two draws from
-*this generator* agree with each other to roughly the size of sampling noise
+_this generator_ agree with each other to roughly the size of sampling noise
 at n=300 (binomial SE at p≈0.10 is ~1.7pp) — it says nothing about whether
 this synthetic corpus (text and UI chrome only; no photos, avatars, icons,
 or video frames — the content that actually drives NSFW false positives) is
@@ -173,7 +173,7 @@ and write to a temp directory.
 - **Fine-tuning.** Deliberately not attempted against the corpora here, and
   not just out of scope — doing it would be unvalidated by construction.
   Fine-tuning on `synthetic-ui`/`real-world-macbook` alone would only ever
-  have *safe*-labeled examples to train against, and this repo's `corpus.py`
+  have _safe_-labeled examples to train against, and this repo's `corpus.py`
   intentionally never sources or stores an explicit corpus (see its
   docstring), so there is nothing to measure recall against before/after —
   a regression would be silent. Separately, 300 images from one procedural

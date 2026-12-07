@@ -24,13 +24,13 @@ paper over: capture does not survive a reboot, there is nothing for `BootReceive
 something read back from the system.
 
 **The start order is strict on modern Android and easy to get wrong.** The foreground service
-must be running before `getMediaProjection()`, but *after* the user has consented — it is not
+must be running before `getMediaProjection()`, but _after_ the user has consented — it is not
 started first:
 
 1. `MediaProjectionManager.createScreenCaptureIntent()` → launch it.
 2. Handle the activity result; keep `resultCode` + `data`. **The VPN's habit of ignoring the
    result does not transfer** — `VpnService.prepare` can be re-asked and is the authority on its
-   own grant, but here the result `Intent` *is* the grant.
+   own grant, but here the result `Intent` _is_ the grant.
 3. **Only now** start the `mediaProjection`-typed foreground service and call `startForeground()`.
 4. From inside that service, `getMediaProjection(resultCode, data)`.
 
@@ -48,7 +48,7 @@ against the last frame actually analysed rather than the previous frame**, so a 
 cannot walk past it a few bits at a time. Measured on the emulator: a session left on a static
 screen for ~45 seconds analysed **4 frames**.
 
-The hash is a *gradient* comparison (`dHash`), not an absolute one, so auto-brightness and a
+The hash is a _gradient_ comparison (`dHash`), not an absolute one, so auto-brightness and a
 dark-theme animation do not read as a new screen. The reduction also throws away everything but
 72 luma samples, which is the right property for the one value that outlives the frame.
 
@@ -64,7 +64,7 @@ nobody re-tries them:
   projection; the op is checked when the grant is issued. Measured, not assumed.
 - `am stopservice` is refused for a non-exported service, so there is no third way in either.
 
-The revoke path *is* verified, through the system's own stop-sharing chip — see
+The revoke path _is_ verified, through the system's own stop-sharing chip — see
 `scripts/smoke-test-capture.sh`, which drives it.
 
 ## Reference documents

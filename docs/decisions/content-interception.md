@@ -1,13 +1,13 @@
 # ADR: Content Interception Strategy
 
-| Field | Value |
-|---|---|
-| **Status** | Accepted |
-| **Date** | 2026-06-10 |
-| **Owner** | Ivan Dutov |
-| **Stakeholders** | Platform engineering, UX |
-| **Supersedes** | — |
-| **Superseded by** | — |
+| Field             | Value                    |
+| ----------------- | ------------------------ |
+| **Status**        | Accepted                 |
+| **Date**          | 2026-06-10               |
+| **Owner**         | Ivan Dutov               |
+| **Stakeholders**  | Platform engineering, UX |
+| **Supersedes**    | —                        |
+| **Superseded by** | —                        |
 
 ---
 
@@ -23,16 +23,16 @@
 
 Read only the part you need; the per-platform sections are long.
 
-| Question | Section |
-|---|---|
+| Question                              | Section                                                                                                         |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Why two layers, and what was rejected | [Mechanism comparison](#mechanism-comparison), [Decision](#decision-two-layer-interception-with-shared-engines) |
-| What is deliberately not covered | [What is out of scope](#what-is-out-of-scope) |
-| Windows | [Windows — current state](#windows--current-state) |
-| Linux | [Linux](#linux--what-carries-over-and-what-changes) |
-| macOS, including the tamper model | [macOS](#macos--what-carries-over-and-what-changes) |
-| Android | [Android](#android--the-layer-order-inverts) |
-| iOS | [iOS](#ios--the-projects-core-cannot-run-only-the-sanctioned-path-remains) |
-| What is still undecided | [Open questions](#open-questions) |
+| What is deliberately not covered      | [What is out of scope](#what-is-out-of-scope)                                                                   |
+| Windows                               | [Windows — current state](#windows--current-state)                                                              |
+| Linux                                 | [Linux](#linux--what-carries-over-and-what-changes)                                                             |
+| macOS, including the tamper model     | [macOS](#macos--what-carries-over-and-what-changes)                                                             |
+| Android                               | [Android](#android--the-layer-order-inverts)                                                                    |
+| iOS                                   | [iOS](#ios--the-projects-core-cannot-run-only-the-sanctioned-path-remains)                                      |
+| What is still undecided               | [Open questions](#open-questions)                                                                               |
 
 ---
 
@@ -146,11 +146,11 @@ the surfaces the capture path must cover anyway.
 
 **Cost:** requires elevated privilege, is platform-specific, and is fragile against apps
 that break subclassing or use non-standard message loops. It also needs a per-platform
-known-hardened-process list to decide when *not* to attempt injection.
+known-hardened-process list to decide when _not_ to attempt injection.
 
 **Verdict — not part of the core model; deferred, and Windows-only if ever built.** Its one
 real advantage over screen capture is per-frame paint performance on unprotected Win32 apps.
-But the capture path (below) already covers those same surfaces *and* the hardened/VM/mobile
+But the capture path (below) already covers those same surfaces _and_ the hardened/VM/mobile
 surfaces injection cannot reach, using the same shared classification models. Injection is
 therefore a **later, optional performance optimization on Windows**, not a layer the
 ecosystem is built around — it has no portable equivalent (see Linux/macOS below), so
@@ -179,7 +179,7 @@ fallback wherever the deeper paths cannot reach.
 
 #### Response is mode-driven; geometry decides the mechanism
 
-The models decide *whether* content is flagged. The protection mode decides *what happens*
+The models decide _whether_ content is flagged. The protection mode decides _what happens_
 when it is (see [protection-modes.md](protection-modes.md)); the geometry of the offending
 content (windowed vs fullscreen) only decides the mechanism used to carry that out.
 
@@ -291,8 +291,8 @@ The **component boundary** follows directly from this layering:
   extension, ProtectionMode propagation.
 - **Platform-specific:** certificate store installation, screen-capture mechanism, overlay
   construction, fullscreen detection and exit-fullscreen mechanism, OS event hooks (window
-  lifecycle, scroll, resize). *(Plus, deferred and Windows-only: the injection + paint
-  mechanism, if that optimization is ever pursued.)*
+  lifecycle, scroll, resize). _(Plus, deferred and Windows-only: the injection + paint
+  mechanism, if that optimization is ever pursued.)_
 
 The platform-specific parts are thin adapters. They feed into and consume from shared
 pipelines. This boundary should be enforced structurally — platform-specific modules
@@ -306,14 +306,14 @@ run and are what the product's value actually depends on. They deserve dispropor
 design effort, the most testing, and the most stable internal APIs:
 
 1. **The Layer 2 classification models — text-policy, OCR, and image ML.** The most
-   universal component in the system. They run on Windows, Linux, macOS, *and* Android —
+   universal component in the system. They run on Windows, Linux, macOS, _and_ Android —
    every platform with a render path — and they are what survives when the network layer
    collapses to DNS/SNI (Android). Only iOS cannot run them. If any one thing must be
    excellent and platform-clean, it is these.
 
 2. **The Layer 1 MITM proxy.** Desktop-only (Windows/Linux/macOS, since Android and iOS
    cannot terminate TLS), but where it runs it is the highest-value, fully-shared network
-   component and the *only* path to true content inspection — full URL and response body —
+   component and the _only_ path to true content inspection — full URL and response body —
    anywhere in the ecosystem. Everywhere else, network filtering degrades to hostname/SNI.
 
 This is also the build-order argument for dropping injection from the core model: the
@@ -331,11 +331,11 @@ logic.
 changes take effect on the next request/capture cycle with no restart. Both layers read the
 same mode.
 
-| Mode | Layer 1 — Network (proxy) | Layer 2 — Render (capture + models) |
-|---|---|---|
-| Full | Block, sever connection | Block outright — opaque cover / app block, no reveal |
+| Mode     | Layer 1 — Network (proxy)               | Layer 2 — Render (capture + models)                        |
+| -------- | --------------------------------------- | ---------------------------------------------------------- |
+| Full     | Block, sever connection                 | Block outright — opaque cover / app block, no reveal       |
 | WarnOnly | Allow + inject overlay script into HTML | Cover with click-to-reveal interstitial, content reachable |
-| Off | Allow, no script injection | No response, capture loop paused |
+| Off      | Allow, no script injection              | No response, capture loop paused                           |
 
 (Fullscreen imagery is forced to windowed first in either active mode, then the row above
 applies.)
@@ -380,7 +380,7 @@ exercises the reusable classification core that every other platform depends on.
   UIA `IUIAutomationTextRange` for text. This is the only place in the ecosystem injection
   applies, and it buys only paint-performance on unprotected Win32 apps that Layer 2 already
   covers. Not built until the capture path is solid; may never be worth it.
-- **Elevation model:** elevation no longer gates *coverage* (Layer 2 capture runs at user
+- **Elevation model:** elevation no longer gates _coverage_ (Layer 2 capture runs at user
   IL). It gates **tamper resistance**: a SYSTEM service the standard user cannot stop is the
   Windows analogue of the macOS admin lock and the Android device-PIN gate. The optional
   injection optimization, if built, would also require the elevated service.
@@ -453,12 +453,12 @@ Wayland desktop, and it is accepted for this target.
 
 These are real but secondary; none should be started before X11 and GNOME-on-Wayland ship:
 
-- **wlroots compositors (Sway, Hyprland, …) and KDE Plasma on Wayland.** These *do*
+- **wlroots compositors (Sway, Hyprland, …) and KDE Plasma on Wayland.** These _do_
   implement `wlr-layer-shell`, which allows a much cleaner mechanism than the GNOME
   extension: a single full-screen, input-transparent surface on the **overlay layer**
   (specified to render above fullscreen surfaces), onto which the daemon composites blur
   regions using coordinates from the portal capture stream — no foreign-window access
-  required. Worth doing because it is *less* work than the GNOME path once the capture and
+  required. Worth doing because it is _less_ work than the GNOME path once the capture and
   overlay-compositing code exists, but it serves fewer users, so it waits.
 - **Weston and other non-layer-shell, non-GNOME compositors.** No general client mechanism;
   would each need bespoke compositor integration. Low priority.
@@ -468,7 +468,7 @@ These are real but secondary; none should be started before X11 and GNOME-on-Way
 ### macOS — what carries over and what changes
 
 macOS is not yet built. Every render-path capability is gated behind permissions the OS
-deliberately keeps under user control. Unlike Linux, those permissions can be *locked*
+deliberately keeps under user control. Unlike Linux, those permissions can be _locked_
 against the protected user through the account model, which is what makes a tamper-resistant
 configuration possible.
 
@@ -494,7 +494,7 @@ user must grant explicitly:
 - **Capture:** `ScreenCaptureKit` (`SCStream`). The older `CGWindowListCreateImage` is
   obsoleted in macOS 15, and the modern API requires the **Screen Recording** permission.
 - **Overlay:** a borderless, transparent, high-level `NSWindow` with `ignoresMouseEvents`,
-  which *can* float over other apps. Covering a native-fullscreen Space needs
+  which _can_ float over other apps. Covering a native-fullscreen Space needs
   `collectionBehavior` (`.canJoinAllSpaces` / `.fullScreenAuxiliary`).
 - **Fullscreen:** macOS fullscreen is a Space; force-exit is possible via the AX
   `AXFullScreen` attribute (Accessibility permission), but as on Wayland a compositor-level
@@ -507,7 +507,7 @@ user must grant explicitly:
 This is the part that distinguishes macOS from Linux: the permissions can be locked against
 the protected user. Since Big Sur, Screen Recording is a **system-wide service only an
 administrator may modify** —
-a standard user hitting the padlock must enter admin credentials to enable *or* disable it.
+a standard user hitting the padlock must enter admin credentials to enable _or_ disable it.
 The model is therefore:
 
 > The protected person runs as a **standard user**; the accountability partner (or parent)
@@ -515,24 +515,24 @@ The model is therefore:
 > made once with the admin credential, after which the standard user cannot revoke them.
 
 This is the literal parental-controls pattern and it needs **no MDM**. MDM is only a partial
-help here, with an asymmetry that matters: a PPPC profile *can* pre-grant and fully lock
+help here, with an asymmetry that matters: a PPPC profile _can_ pre-grant and fully lock
 **Accessibility** (it moves to the `MDMOverrides` store, invisible to the user), but **no MDM
 can force-grant Screen Recording** — Apple reserves that for user consent and always permits
 revocation. Since the capture pipeline depends on Screen Recording, the account model — not
 MDM — is what actually locks the critical permission. MDM, if used, only hardens Accessibility
 on top.
 
-| Permission | Lock mechanism |
-|---|---|
-| Screen Recording (capture) | Standard-user account; admin password held by partner. MDM cannot force this. |
-| Accessibility (text / events / fullscreen) | Same admin-auth lock, or MDM PPPC (stronger — fully hidden from the user). |
+| Permission                                 | Lock mechanism                                                                |
+| ------------------------------------------ | ----------------------------------------------------------------------------- |
+| Screen Recording (capture)                 | Standard-user account; admin password held by partner. MDM cannot force this. |
+| Accessibility (text / events / fullscreen) | Same admin-auth lock, or MDM PPPC (stronger — fully hidden from the user).    |
 
 Caveats, stated plainly:
 
 1. The protected user must **give up local admin** to a partner — most Mac users are their
    own sole admin, so this is a deliberate setup with the same friction as any Screen Time /
    parental-controls arrangement.
-2. It resists the *standard user*, not an admin — anyone with the admin password can undo it,
+2. It resists the _standard user_, not an admin — anyone with the admin password can undo it,
    exactly as an admin can stop the Windows service.
 3. Physical-access resets (Recovery mode, password reset) remain an escape hatch unless
    FileVault plus a recovery lock are also configured — the same class of out-of-scope risk
@@ -544,10 +544,10 @@ The Android build blocks the screens that would remove its guard, so the obvious
 macOS does not simply do the same. The comparison is worth spelling out, because it hides two
 different mechanisms that are usually merged:
 
-- **`SettingsGuard` pressing BACK** *is* the app racing the UI. Even on Android it is fragile — it
+- **`SettingsGuard` pressing BACK** _is_ the app racing the UI. Even on Android it is fragile — it
   needed `isAccessibilityTool` to be handed rows at all, needed focus-gating for split screen, and
   Recents remains deferred pending real OEM hardware.
-- **Uninstall refusal while device admin is active** is *not* the app. `DeviceAdminReceiver.
+- **Uninstall refusal while device admin is active** is _not_ the app. `DeviceAdminReceiver.
   onDisableRequested` is the OS asking the app's permission, and the OS enforces the refusal. The
   app only supplies a string.
 
@@ -573,13 +573,13 @@ is guarding one door in a room with many.
 Detecting that System Settings is frontmost needs **no permission at all**.
 `NSWorkspace.shared.frontmostApplication` returns bundle identifier, name and PID with both Screen
 Recording and Accessibility ungranted (measured on macOS 26.5.2). Using screen capture and OCR to
-reach the same conclusion would cost ~500 ms and a full ML pipeline to be *less* reliable than
+reach the same conclusion would cost ~500 ms and a full ML pipeline to be _less_ reliable than
 reading a string.
 
 The rule that follows: **capture is for classifying what is inside a window, not for identifying
 which window.** Window identity is metadata, and metadata is cheap.
 
-The *pane* is not free, though. Measured on the same machine: of 21 on-screen windows,
+The _pane_ is not free, though. Measured on the same machine: of 21 on-screen windows,
 `CGWindowListCopyWindowInfo` exposed owner names and bounds for all of them and a non-empty
 `kCGWindowName` for **none** — titles are redacted without Screen Recording. So "Settings is open"
 is free; "Settings is open at Privacy & Security" costs a grant, or an AX tree walk.
@@ -617,8 +617,8 @@ It also supplies the self-defence primitives DeviceAdmin provides on Android —
 `AUTH_GET_TASK` (deny debugger attach).
 
 **The performance constraint is literal, not a matter of taste.** From `ESMessage.h`: the `deadline`
-field is the Mach absolute time before which an auth event must be answered, and *"if a client fails
-to respond to auth events prior to the `deadline`, the client will be killed"* — with deadlines
+field is the Mach absolute time before which an auth event must be answered, and _"if a client fails
+to respond to auth events prior to the `deadline`, the client will be killed"_ — with deadlines
 varying per message. Hence `es_respond_auth_result`'s cache flag and `es_clear_cache`: Santa-style
 decision caching keyed on the binary hash is mandatory, not an optimisation.
 
@@ -635,7 +635,7 @@ cheaper than the one closed. It is developer-machine-only.
 **A kernel extension is worse in every dimension**, and the difficulty is not the code:
 
 1. The KPI is gone — `KAuth` was deprecated and removed, MACF was never public. Endpoint Security
-   exists *because* Apple removed them, so there is no supported hook to build against.
+   exists _because_ Apple removed them, so there is no supported hook to build against.
 2. A kext signing certificate is harder to obtain than the ES entitlement, and Apple's standing
    guidance is to use System Extensions instead.
 3. Apple Silicon deployment needs Reduced Security set from Recovery, per machine, plus per-kext
@@ -654,13 +654,13 @@ The standard-user model appears to demand a physically present partner. It does 
 Sharing gives the partner a real GUI session**, so admin passwords can be typed into TCC padlock and
 authorization prompts from anywhere. SSH cannot answer GUI dialogs; Screen Sharing can.
 
-| Task | Remote mechanism |
-|---|---|
-| Create standard account, manage admin group | SSH + `sysadminctl` / `dseditgroup` |
-| Run root commands | SSH + `sudo` |
-| Approve a TCC / padlock prompt | **Screen Sharing** (a GUI session) |
-| Pre-grant Accessibility, lock policy | MDM PPPC profile |
-| Grant Screen Recording | Screen Sharing only — MDM cannot, ever |
+| Task                                        | Remote mechanism                       |
+| ------------------------------------------- | -------------------------------------- |
+| Create standard account, manage admin group | SSH + `sysadminctl` / `dseditgroup`    |
+| Run root commands                           | SSH + `sudo`                           |
+| Approve a TCC / padlock prompt              | **Screen Sharing** (a GUI session)     |
+| Pre-grant Accessibility, lock policy        | MDM PPPC profile                       |
+| Grant Screen Recording                      | Screen Sharing only — MDM cannot, ever |
 
 Three walls:
 
@@ -687,15 +687,15 @@ Two hard limits:
 
 - **No engine can grant a TCC permission.** `TCC.db` is SIP-protected and root is not sufficient.
   The only routes are the GUI prompt, an MDM PPPC profile (which cannot cover ScreenCapture), or
-  SIP-off. This is not a problem for the design, whose goal is to *preserve* a grant rather than
+  SIP-off. This is not a problem for the design, whose goal is to _preserve_ a grant rather than
   reissue one.
 - **A root helper executing user-described intent is a confused deputy.** If it can be argued into
   running arbitrary commands, the standard-user boundary is void — the user requests `bash`, or
   `chmod +s`, or admin-group membership. An LLM intent evaluator is prompt-injectable, so
   general-purpose intent evaluation hands root to whoever writes the most persuasive request. The
   sound construction is that **the engine selects among a fixed, enumerated set of operations and
-  never generates a shell command**; intent evaluation chooses *which* pre-approved operation runs,
-  never *what code* runs. This is a soundness boundary, not a tuning parameter.
+  never generates a shell command**; intent evaluation chooses _which_ pre-approved operation runs,
+  never _what code_ runs. This is a soundness boundary, not a tuning parameter.
 
 **The standard-user model is structurally hard for a developer.** `sudoers` supports per-command
 allowlists, but `sudo vim`, `sudo find`, `sudo git` and `sudo brew` each carry a shell escape to full
@@ -719,16 +719,16 @@ impulse a different toolkit works and is measurable. So the design goal is not p
 
 That is falsifiable: enumerate the routes and check coverage.
 
-| Route (admin user) | Prevented | Detected | Signal |
-|---|---|---|---|
-| Revoke Screen Recording in Settings | no | yes | `PermissionGate` polling |
-| `tccutil reset` | no | yes | **the same signal** — watch the outcome, not the route |
-| `launchctl bootout` / `kill` | no | yes | unclean-stop at next start (the Android `TamperLog` pattern) |
-| Delete the app | no | yes | absent at next login → partner notified |
-| Disable SIP via Recovery | no | yes | `csrutil status` |
-| Create a second account | no | yes | `dscl . -list /Users` |
-| Self-grant admin | no | yes | `dscl . -read /Groups/admin GroupMembership` |
-| Quit through the app | gated | yes | voice gate + cooldown + partner notification |
+| Route (admin user)                  | Prevented | Detected | Signal                                                       |
+| ----------------------------------- | --------- | -------- | ------------------------------------------------------------ |
+| Revoke Screen Recording in Settings | no        | yes      | `PermissionGate` polling                                     |
+| `tccutil reset`                     | no        | yes      | **the same signal** — watch the outcome, not the route       |
+| `launchctl bootout` / `kill`        | no        | yes      | unclean-stop at next start (the Android `TamperLog` pattern) |
+| Delete the app                      | no        | yes      | absent at next login → partner notified                      |
+| Disable SIP via Recovery            | no        | yes      | `csrutil status`                                             |
+| Create a second account             | no        | yes      | `dscl . -list /Users`                                        |
+| Self-grant admin                    | no        | yes      | `dscl . -read /Groups/admin GroupMembership`                 |
+| Quit through the app                | gated     | yes      | voice gate + cooldown + partner notification                 |
 
 **Every detection signal in that table was verified readable with no permissions at all** on macOS
 26.5.2, along with `kern.boottime`, which lets an unclean stop be correlated with a reboot exactly as
@@ -834,7 +834,7 @@ What remains is the network path and Apple's own sanctioned content-control surf
   **DNS / SNI / IP** filtering (net-shield Phase 1). No MITM, no `scan_body`.
 - **Network, FamilyControls-gated content filter:** with `FamilyControls` authorization, the
   app may bundle an `NEFilterDataProvider` **content filter** that installs automatically and
-  **cannot be removed** — on a *consumer* device, no supervision required. This makes per-flow
+  **cannot be removed** — on a _consumer_ device, no supervision required. This makes per-flow
   allow/deny decisions (hostname/SNI visible; payload still encrypted), so net-shield-style
   domain and SNI logic can live here, but there is still no decrypted body to classify.
   (Outside FamilyControls, `NEFilterDataProvider` is **supervised/MDM-only** — not a consumer

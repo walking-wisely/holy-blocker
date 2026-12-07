@@ -8,7 +8,7 @@ Thank you for your interest in contributing. This document covers everything you
 
 Before writing any code, read these two documents:
 
-1. [docs/mission.md](docs/mission.md) — *why* this project exists and the values that shape its design decisions
+1. [docs/mission.md](docs/mission.md) — _why_ this project exists and the values that shape its design decisions
 2. [docs/architecture/overview.md](docs/architecture/overview.md) — the two-path blocking model and the overall component layout
 
 The theological rationale in `mission.md` is not incidental. It directly determines the scope of what gets blocked, how the accountability model works, and why certain trade-offs (like local-only decisions) are non-negotiable. Design suggestions that conflict with those principles will not be accepted regardless of their technical merit.
@@ -19,16 +19,16 @@ The theological rationale in `mission.md` is not incidental. It directly determi
 
 Each component has a README that says what to read first, and a step-by-step implementation plan; [docs/components/README.md](docs/components/README.md) lists them all:
 
-| Plan | Package |
-|---|---|
-| [docs/components/text-policy/plan.md](docs/components/text-policy/plan.md) | Rust text classification engine |
-| [docs/components/mitm-proxy/plan.md](docs/components/mitm-proxy/plan.md) | Rust MITM proxy |
-| [docs/components/win-daemon/plan.md](docs/components/win-daemon/plan.md) | C++ Windows daemon |
-| [docs/components/machine-learning/plan.md](docs/components/machine-learning/plan.md) | Python ML pipeline |
-| [docs/components/desktop/plan.md](docs/components/desktop/plan.md) | Tauri control panel |
-| [docs/components/net-shield/plan.md](docs/components/net-shield/plan.md) | Rust TUN packet filter |
-| [docs/components/image-sandbox/plan.md](docs/components/image-sandbox/plan.md) | Rust image classifier |
-| [docs/components/video-watchdog/plan.md](docs/components/video-watchdog/plan.md) | Rust video segment sampler |
+| Plan                                                                                 | Package                         |
+| ------------------------------------------------------------------------------------ | ------------------------------- |
+| [docs/components/text-policy/plan.md](docs/components/text-policy/plan.md)           | Rust text classification engine |
+| [docs/components/mitm-proxy/plan.md](docs/components/mitm-proxy/plan.md)             | Rust MITM proxy                 |
+| [docs/components/win-daemon/plan.md](docs/components/win-daemon/plan.md)             | C++ Windows daemon              |
+| [docs/components/machine-learning/plan.md](docs/components/machine-learning/plan.md) | Python ML pipeline              |
+| [docs/components/desktop/plan.md](docs/components/desktop/plan.md)                   | Tauri control panel             |
+| [docs/components/net-shield/plan.md](docs/components/net-shield/plan.md)             | Rust TUN packet filter          |
+| [docs/components/image-sandbox/plan.md](docs/components/image-sandbox/plan.md)       | Rust image classifier           |
+| [docs/components/video-watchdog/plan.md](docs/components/video-watchdog/plan.md)     | Rust video segment sampler      |
 
 Each plan lists the next modules to add, their types and responsibilities, and the correct implementation order. Start with the plan, not the code.
 
@@ -40,12 +40,12 @@ When you complete a step, mark it done in the plan file (strike through the item
 
 Branch names follow the pattern `<prefix>/<short-slug>`:
 
-| Prefix | When to use |
-|---|---|
-| `feat` | new feature or capability |
-| `fix` | bug fix |
+| Prefix     | When to use                            |
+| ---------- | -------------------------------------- |
+| `feat`     | new feature or capability              |
+| `fix`      | bug fix                                |
 | `refactor` | restructuring without behaviour change |
-| `infra` | build system, CI, tooling, scaffolding |
+| `infra`    | build system, CI, tooling, scaffolding |
 
 Examples: `feat/net-shield-basic-impl`, `fix/mitm-proxy-tls-cert-chain`, `infra/cargo-workspace`
 
@@ -60,10 +60,11 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/) form
 ```
 
 - Subject line: under 72 characters, imperative mood ("add", "fix", "remove" — not "added" or "fixes")
-- Body: explain *why* the change was made, not *what* it does (the diff shows that)
+- Body: explain _why_ the change was made, not _what_ it does (the diff shows that)
 - Scope: the package or module affected (e.g. `text-policy`, `mitm-proxy`, `win-daemon`, `desktop`)
 
 Examples:
+
 ```
 feat(net-shield): add radix-tree domain filter with CIDR support
 fix(mitm-proxy): handle CONNECT tunnels that send data before 200 OK
@@ -97,7 +98,7 @@ When a test framework is missing, add the smallest appropriate test setup for th
 - **Rust**: keep policy logic in testable modules instead of burying it in `main`.
 - **Python**: keep training/export orchestration thin and move reusable behavior into importable functions.
 - **C++**: keep Win32 callback glue small and move decision logic into testable helpers.
-- **Comments**: write no comments by default. Only add one when the *why* is non-obvious — a hidden constraint, a subtle invariant, a workaround for a specific external bug.
+- **Comments**: write no comments by default. Only add one when the _why_ is non-obvious — a hidden constraint, a subtle invariant, a workaround for a specific external bug.
 - **Sensitive data**: do not commit blocklists, private evaluation corpora, explicit test fixtures, or generated adult-content screenshots to this repository.
 
 ---
@@ -106,13 +107,13 @@ When a test framework is missing, add the smallest appropriate test setup for th
 
 Run the narrowest relevant checks for your change:
 
-| Change type | Command |
-|---|---|
-| Desktop TypeScript | `pnpm --filter @holy-blocker/desktop typecheck` |
-| Desktop build | `pnpm --filter @holy-blocker/desktop build` |
-| Rust packages | `cargo test` from the relevant package directory |
-| Python ML | `pytest` from `machine-learning/` |
-| Windows daemon | `cmake -B build && cmake --build build` from `native-modules/win-daemon` |
+| Change type        | Command                                                                  |
+| ------------------ | ------------------------------------------------------------------------ |
+| Desktop TypeScript | `pnpm --filter @holy-blocker/desktop typecheck`                          |
+| Desktop build      | `pnpm --filter @holy-blocker/desktop build`                              |
+| Rust packages      | `cargo test` from the relevant package directory                         |
+| Python ML          | `pytest` from `machine-learning/`                                        |
+| Windows daemon     | `cmake -B build && cmake --build build` from `native-modules/win-daemon` |
 
 If a relevant check cannot be run in your environment, say so clearly in the PR description — do not skip it silently.
 

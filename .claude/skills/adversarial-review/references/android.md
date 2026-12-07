@@ -6,7 +6,7 @@ Applies to `apps/mobile`.
 
 - **Assert both directions.** A missing `INTERNET` permission produced a filter that refused
   blocked names and silently failed permitted ones — indistinguishable from working. Every guard
-  test asserts a block *and* a pass, on positive output (a success line), never on the absence of
+  test asserts a block _and_ a pass, on positive output (a success line), never on the absence of
   an error string.
 - Unit tests could not catch any of the three defects found on the first emulator run. Manifest
   permissions, service lifecycle, and platform restore behaviour need a device.
@@ -43,7 +43,7 @@ Applies to `apps/mobile`.
   single-line read turns every clean stop into an apparent kill once anything else writes between
   sessions.
 - Screens whose identifiers cannot be dumped from a real device are not guarded — identifiers are
-  dumped, never inferred. Where a screen is unguardable, the revocation is *recorded*, and the
+  dumped, never inferred. Where a screen is unguardable, the revocation is _recorded_, and the
   review should say whether recording is the intended answer or the available one.
 
 ## VPN and DNS path
@@ -61,5 +61,5 @@ Applies to `apps/mobile`.
 
 - netd answers from cache without asking the resolver, and `ndc resolver flushnetdns` fails silently
   for a non-root shell — reboot for a cold cache.
-- `FrameGate` compares against the last frame *analysed*, not the previous frame, so a slow dissolve
+- `FrameGate` compares against the last frame _analysed_, not the previous frame, so a slow dissolve
   cannot walk past the change threshold.

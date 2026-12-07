@@ -2,14 +2,14 @@
 
 Go service for the partner-accountability flow: invites and notifications only. No scanning data, URLs or content ever reach it.
 
-| | |
-|---|---|
-| Code | Not yet created. Planned layout is in plan §2 (`backend/`). |
-| Status | No `docs/status/` file; see the plan's own "Current state" |
-| Next step | `python -m tools.plan.ledger next docs/components/backend` |
-| Flows | [partner-setup](../../product/flows/partner-setup.md) |
-| Decision | [accountability](../../decisions/accountability.md) |
-| Sync design | [desktop/sync-plan.md](../desktop/sync-plan.md) |
+|             |                                                             |
+| ----------- | ----------------------------------------------------------- |
+| Code        | Not yet created. Planned layout is in plan §2 (`backend/`). |
+| Status      | No `docs/status/` file; see the plan's own "Current state"  |
+| Next step   | `python -m tools.plan.ledger next docs/components/backend`  |
+| Flows       | [partner-setup](../../product/flows/partner-setup.md)       |
+| Decision    | [accountability](../../decisions/accountability.md)         |
+| Sync design | [desktop/sync-plan.md](../desktop/sync-plan.md)             |
 
 ## Files here
 

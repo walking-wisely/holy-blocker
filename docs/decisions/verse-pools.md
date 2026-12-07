@@ -20,8 +20,8 @@ documentation (Markdown files, READMEs, design docs) is fine under Biblica's sta
 quotation policy — up to 500 verses, with attribution, no written permission needed.
 This document and `mission.md` are covered by that policy.
 
-The distinction that matters for the codebase: *embedding verse text in a distributed
-application binary or bundle* is a separate use case and likely requires a commercial
+The distinction that matters for the codebase: _embedding verse text in a distributed
+application binary or bundle_ is a separate use case and likely requires a commercial
 license from Biblica. Compiling the JSON pools into the Rust binary via `include_str!`
 or bundling them into the Tauri/Vite build is that use case. Before shipping, verify
 the current terms at biblica.com or contact them directly.

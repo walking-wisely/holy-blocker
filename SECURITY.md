@@ -12,10 +12,10 @@ The project is pre-release and under active development. Security fixes are
 applied to the latest `master` and will be applied to released versions once a
 release process exists.
 
-| Version | Supported |
-| ------- | --------- |
-| `master` (latest) | ✅ |
-| Tagged releases | None yet |
+| Version           | Supported |
+| ----------------- | --------- |
+| `master` (latest) | ✅        |
+| Tagged releases   | None yet  |
 
 This table will be updated when versioned releases begin.
 
