@@ -38,7 +38,8 @@ Every brief ends with:
 > Write `<flow>/assumptions.md`: what the invariants in `<product README>` depend on that we do
 > not control. Use all three searches in `questions.md` "Finding assumptions", and show the
 > backward chain for each invariant. Check what you can with read-only commands and name the
-> environment you checked on, using `docs/flows/environment.md`.
+> environment you checked on, using `docs/flows/environment.md`. Follow `format.md`, including where
+> the chains go.
 
 ## Breaker
 

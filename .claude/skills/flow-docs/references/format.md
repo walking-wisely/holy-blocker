@@ -19,7 +19,8 @@ docs/flows/
 ```
 
 `flowdoc check` reads headings and `- Key: value` lines, so keep the names below exact. Steps and
-hops are referred to by name, never by number. Finding names are unique within an OS folder.
+hops are referred to by name, never by number. Step, hop and finding names are each unique within an
+OS folder. Nothing deeper than `###` is read, and a folder holds no other `.md` files.
 
 ## Product flow README
 
@@ -57,7 +58,7 @@ covers:
 - Verdict: undecided
 ```
 
-`##` is only for steps in a phase file. `###` is only for findings. A handled finding needs no
+A phase file has at least one step. `##` is only for steps in a phase file. `###` is only for findings. A handled finding needs no
 Verdict. `accept` needs a `- Reason:`.
 
 ## states.md
@@ -74,6 +75,9 @@ guarantee that nobody gives is a finding.
 | Contract | Who relies on it | Who guarantees it | Test |
 | -------- | ---------------- | ----------------- | ---- |
 
+A finding about a hop is a `###` block under that hop, with `Handling`, `Evidence`, `Detection`
+and `Verdict`.
+
 Contracts are between our own parts and are held by tests. What we rely on from anything we do not
 control is an assumption, and goes in `assumptions.md`.
 
@@ -89,6 +93,9 @@ control is an assumption, and goes in `assumptions.md`.
 - Environment: ids from environment.md (not needed while unverified)
 - Breaks: the invariant that fails if this is false
 ```
+
+A `does not hold` assumption needs a `- Verdict:` as a finding does. Backward chains are a plain
+list under `## Chains`, with no `###`.
 
 ## security.md
 
@@ -124,7 +131,7 @@ that sends data to another party.
 
 ## shared/<name>
 
-The same pages as an OS folder, as far as they apply, and the README ends with `## Guarantees`
+A `README.md`, plus any pages of an OS folder that apply, and the README ends with `## Guarantees`
 and `## Requires from callers`. A calling flow checks the second list and does not repeat the
 internals. Privilege, configuration, what happens on error and how bad it is belong to the caller.
 
@@ -132,3 +139,10 @@ internals. Privilege, configuration, what happens on error and how bad it is bel
 
 One TOML table per step or hop. A cell is `"n/a: <reason>"`, a finding name, or a list of finding
 names. The reason says why it cannot happen here, not that it was not looked at.
+
+A cell may only name a finding of its own row: the step or hop it sits under, or its `Step:`. Every
+phase finding is named in a failure cell and every security finding in a security cell. An
+embargoed route is written as `"embargoed: <advisory>"` and nowhere else.
+
+`scaffold` writes nothing if a filled cell would be lost. After renaming a step, hop or phase file,
+move its cells by hand first.

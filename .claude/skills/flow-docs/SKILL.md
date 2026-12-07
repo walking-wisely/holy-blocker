@@ -76,7 +76,8 @@ pass any agent your own suspicions.
 
 ## Phase 4: merge and verify
 
-Merge duplicates. Add each breaker route to `security.md`, naming the invariant it breaks. Then a
+Merge duplicates. Add each breaker route to `security.md` under `## Findings`, naming the invariant
+it breaks, and put its name in the security cell of its step. Then a
 fresh verifier gets the serious findings and a sample of `n/a` cells and tries to refute them.
 Rank by what breaks for the person using the device.
 
