@@ -92,6 +92,9 @@ jobs:
       - name: Lint docs navigation (links, anchors, component indexes)
         run: python -m tools.plan.doclint
 
+      - name: Check flow documents
+        run: python -m tools.plan.flowdoc check
+
   loop-contract:
     name: Loop contract
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'

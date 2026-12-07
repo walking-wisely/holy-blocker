@@ -1,0 +1,7 @@
+id = "engineering.flow-docs"
+title = "flow-docs skill, flow layout and the grid checker"
+status = "at-pr"
+evidence = "tools/plan/flowdoc.py and .claude/skills/flow-docs on branch infra/flow-docs-skill"
+acceptance = "product"
+depends_on = []
+verify = "python -m unittest discover -s tools/plan/tests -t . && python -m tools.plan.flowdoc check && python -m tools.plan.doclint"
