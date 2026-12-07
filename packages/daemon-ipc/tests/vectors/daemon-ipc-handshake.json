@@ -16,10 +16,7 @@
           "frame": "{\"type\":\"list_apps\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "msg:list_apps"
-      ]
+      "expect": ["hello:1", "msg:list_apps"]
     },
     {
       "name": "pre_hello_message_closes",
@@ -30,9 +27,7 @@
           "frame": "{\"type\":\"list_apps\"}"
         }
       ],
-      "expect": [
-        "close:pre_hello"
-      ]
+      "expect": ["close:pre_hello"]
     },
     {
       "name": "proto_below_range",
@@ -43,9 +38,7 @@
           "frame": "{\"type\":\"hello\",\"proto\":0}"
         }
       ],
-      "expect": [
-        "close:proto_mismatch:0"
-      ]
+      "expect": ["close:proto_mismatch:0"]
     },
     {
       "name": "proto_above_range",
@@ -56,9 +49,7 @@
           "frame": "{\"type\":\"hello\",\"proto\":2}"
         }
       ],
-      "expect": [
-        "close:proto_mismatch:2"
-      ]
+      "expect": ["close:proto_mismatch:2"]
     },
     {
       "name": "proto_u32_max",
@@ -69,9 +60,7 @@
           "frame": "{\"type\":\"hello\",\"proto\":4294967295}"
         }
       ],
-      "expect": [
-        "close:proto_mismatch:4294967295"
-      ]
+      "expect": ["close:proto_mismatch:4294967295"]
     },
     {
       "name": "hello_without_proto_is_malformed",
@@ -82,9 +71,7 @@
           "frame": "{\"type\":\"hello\"}"
         }
       ],
-      "expect": [
-        "close:malformed"
-      ]
+      "expect": ["close:malformed"]
     },
     {
       "name": "first_frame_not_json",
@@ -95,9 +82,7 @@
           "frame": "not json"
         }
       ],
-      "expect": [
-        "close:malformed"
-      ]
+      "expect": ["close:malformed"]
     },
     {
       "name": "unknown_type_keeps_the_connection",
@@ -114,11 +99,7 @@
           "frame": "{\"type\":\"list_apps\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "unsupported",
-        "msg:list_apps"
-      ]
+      "expect": ["hello:1", "unsupported", "msg:list_apps"]
     },
     {
       "name": "extra_fields_are_ignored",
@@ -132,10 +113,7 @@
           "frame": "{\"type\":\"list_apps\",\"later\":[1,2]}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "msg:list_apps"
-      ]
+      "expect": ["hello:1", "msg:list_apps"]
     },
     {
       "name": "malformed_json_closes_and_drops_the_rest",
@@ -152,10 +130,7 @@
           "frame": "{\"type\":\"list_apps\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:malformed"
-      ]
+      "expect": ["hello:1", "close:malformed"]
     },
     {
       "name": "known_type_missing_field_closes",
@@ -169,10 +144,7 @@
           "frame": "{\"type\":\"request_add_app\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:malformed"
-      ]
+      "expect": ["hello:1", "close:malformed"]
     },
     {
       "name": "invalid_identity_closes",
@@ -186,10 +158,7 @@
           "frame": "{\"type\":\"request_add_app\",\"identity\":\"bad id!\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:malformed"
-      ]
+      "expect": ["hello:1", "close:malformed"]
     },
     {
       "name": "empty_identity_closes",
@@ -203,10 +172,7 @@
           "frame": "{\"type\":\"request_add_app\",\"identity\":\"\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:malformed"
-      ]
+      "expect": ["hello:1", "close:malformed"]
     },
     {
       "name": "empty_body_closes",
@@ -220,10 +186,7 @@
           "frame": ""
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:malformed"
-      ]
+      "expect": ["hello:1", "close:malformed"]
     },
     {
       "name": "non_utf8_body_closes",
@@ -237,10 +200,7 @@
           "hex": "00000002c328"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:malformed"
-      ]
+      "expect": ["hello:1", "close:malformed"]
     },
     {
       "name": "oversized_declared_length_closes",
@@ -254,10 +214,7 @@
           "hex": "00000041"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:oversized"
-      ]
+      "expect": ["hello:1", "close:oversized"]
     },
     {
       "name": "body_at_the_cap_is_accepted",
@@ -271,10 +228,7 @@
           "frame": "{\"type\":\"request_add_app\",\"identity\":\"a.b\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "msg:request_add_app"
-      ]
+      "expect": ["hello:1", "msg:request_add_app"]
     },
     {
       "name": "second_hello_closes",
@@ -288,10 +242,7 @@
           "frame": "{\"type\":\"hello\",\"proto\":1}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:duplicate_hello"
-      ]
+      "expect": ["hello:1", "close:duplicate_hello"]
     },
     {
       "name": "panel_cannot_send_agent_messages",
@@ -305,10 +256,7 @@
           "frame": "{\"type\":\"heartbeat\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:wrong_role"
-      ]
+      "expect": ["hello:1", "close:wrong_role"]
     },
     {
       "name": "agent_cannot_send_panel_messages",
@@ -322,10 +270,7 @@
           "frame": "{\"type\":\"request_disarm\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:wrong_role"
-      ]
+      "expect": ["hello:1", "close:wrong_role"]
     },
     {
       "name": "agent_heartbeat_and_scan",
@@ -342,11 +287,7 @@
           "frame": "{\"type\":\"scan_event\",\"verdict\":\"blocked\",\"at_ms\":5}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "msg:heartbeat",
-        "msg:scan_event"
-      ]
+      "expect": ["hello:1", "msg:heartbeat", "msg:scan_event"]
     },
     {
       "name": "every_panel_request",
@@ -412,11 +353,7 @@
           "frame": "{\"type\":\"counts\",\"days\":[{\"day\":20000,\"text\":3,\"domain\":9}]}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "msg:status",
-        "msg:counts"
-      ]
+      "expect": ["hello:1", "msg:status", "msg:counts"]
     },
     {
       "name": "panel_end_unknown_type",
@@ -430,10 +367,7 @@
           "frame": "{\"type\":\"newer_status\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "unsupported"
-      ]
+      "expect": ["hello:1", "unsupported"]
     },
     {
       "name": "panel_end_status_missing_field_closes",
@@ -447,10 +381,7 @@
           "frame": "{\"type\":\"status\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:malformed"
-      ]
+      "expect": ["hello:1", "close:malformed"]
     },
     {
       "name": "agent_end_ignores_unknown_traffic",
@@ -464,10 +395,7 @@
           "frame": "{\"type\":\"anything\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "unsupported"
-      ]
+      "expect": ["hello:1", "unsupported"]
     },
     {
       "name": "one_byte_over_the_cap_closes",
@@ -481,10 +409,7 @@
           "frame": "{\"type\":\"request_add_app\",\"identity\":\"a.b\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:oversized"
-      ]
+      "expect": ["hello:1", "close:oversized"]
     },
     {
       "name": "panel_end_reads_apps_scan_refused",
@@ -504,12 +429,7 @@
           "frame": "{\"type\":\"refused\",\"reason\":\"protected\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "msg:apps",
-        "msg:scan",
-        "msg:refused"
-      ]
+      "expect": ["hello:1", "msg:apps", "msg:scan", "msg:refused"]
     },
     {
       "name": "pre_hello_message_closes_panel_end",
@@ -520,9 +440,7 @@
           "frame": "{\"type\":\"status\"}"
         }
       ],
-      "expect": [
-        "close:pre_hello"
-      ]
+      "expect": ["close:pre_hello"]
     },
     {
       "name": "pre_hello_message_closes_agent_end",
@@ -533,9 +451,7 @@
           "frame": "{\"type\":\"anything\"}"
         }
       ],
-      "expect": [
-        "close:pre_hello"
-      ]
+      "expect": ["close:pre_hello"]
     },
     {
       "name": "dot_dot_identity_closes",
@@ -549,10 +465,7 @@
           "frame": "{\"type\":\"request_add_app\",\"identity\":\"..\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:malformed"
-      ]
+      "expect": ["hello:1", "close:malformed"]
     },
     {
       "name": "option_like_identity_closes",
@@ -566,10 +479,7 @@
           "frame": "{\"type\":\"request_add_app\",\"identity\":\"-rf\"}"
         }
       ],
-      "expect": [
-        "hello:1",
-        "close:malformed"
-      ]
+      "expect": ["hello:1", "close:malformed"]
     }
   ]
 }
