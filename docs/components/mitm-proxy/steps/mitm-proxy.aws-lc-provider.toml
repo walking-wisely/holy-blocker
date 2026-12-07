@@ -1,0 +1,6 @@
+id = "mitm-proxy.aws-lc-provider"
+title = "use aws-lc-rs for TLS and certificate signing"
+status = "done"
+acceptance = "observation"
+verify = "cargo test --manifest-path packages/mitm-proxy/Cargo.toml"
+evidence = "implementation order 12 **Done.**; branch infra/mitm-aws-lc-rs"

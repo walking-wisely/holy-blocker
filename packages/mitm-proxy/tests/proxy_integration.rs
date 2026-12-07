@@ -94,7 +94,7 @@ async fn spawn_https_origin(origin_ca: &TestCa, body: &'static [u8]) -> u16 {
     let key_der: PrivateKeyDer<'static> =
         PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(leaf_key.serialize_der()));
 
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let server_cfg = Arc::new(
         ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
@@ -217,7 +217,7 @@ async fn https_proxy_intercepts_and_forwards() {
     // it must trust `origin_ca` since the origin cert is not system-trusted.
     let mut origin_root_store = RootCertStore::empty();
     origin_root_store.add(origin_ca.der.clone()).unwrap();
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let proxy_outbound_cfg = Arc::new(
         ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
@@ -430,7 +430,7 @@ async fn tls_handshake_through_connect(
 
     let mut roots = RootCertStore::empty();
     roots.add(proxy_ca_der.clone()).unwrap();
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let config = ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()

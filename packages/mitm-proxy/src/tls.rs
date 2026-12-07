@@ -140,7 +140,7 @@ impl TlsState {
         let key_der: PrivateKeyDer<'static> =
             PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(self.leaf_key.serialize_der()));
 
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let cfg = ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .context("choosing protocol versions")?
@@ -184,7 +184,7 @@ impl TlsState {
         for cert in extra {
             root_store.add(cert.clone()).context("adding extra root cert")?;
         }
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let cfg = ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .context("choosing protocol versions")?
@@ -204,7 +204,7 @@ impl TlsState {
             root_store.add(cert).context("adding native root cert")?;
         }
 
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let cfg = ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .context("choosing protocol versions")?
@@ -319,5 +319,46 @@ mod tests {
             Arc::ptr_eq(&first, &second),
             "second call must return the same Arc (cache hit)"
         );
+    }
+
+    /// Both TLS legs must negotiate the hybrid post-quantum group when the peer offers it.
+    #[test]
+    fn both_legs_negotiate_post_quantum_key_exchange() {
+        let ca_key = KeyPair::generate().unwrap();
+        let mut ca_params = CertificateParams::new(vec![]).unwrap();
+        ca_params.is_ca = IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+        let ca_der = ca_params.self_signed(&ca_key).unwrap().der().clone();
+        let state = TlsState::from_issuer(Issuer::new(ca_params, ca_key));
+
+        let client_cfg = TlsState::build_client_config_with_extra_roots(&[ca_der]).unwrap();
+        let mut client =
+            rustls::ClientConnection::new(client_cfg, "example.com".try_into().unwrap()).unwrap();
+        let mut server =
+            rustls::ServerConnection::new(state.server_config("example.com").unwrap()).unwrap();
+
+        while client.is_handshaking() || server.is_handshaking() {
+            let mut wire = Vec::new();
+            while client.wants_write() {
+                client.write_tls(&mut wire).unwrap();
+            }
+            let mut pending = wire.as_slice();
+            while !pending.is_empty() {
+                server.read_tls(&mut pending).unwrap();
+                server.process_new_packets().unwrap();
+            }
+
+            let mut wire = Vec::new();
+            while server.wants_write() {
+                server.write_tls(&mut wire).unwrap();
+            }
+            let mut pending = wire.as_slice();
+            while !pending.is_empty() {
+                client.read_tls(&mut pending).unwrap();
+                client.process_new_packets().unwrap();
+            }
+        }
+
+        let group = client.negotiated_key_exchange_group().unwrap().name();
+        assert_eq!(group, rustls::NamedGroup::X25519MLKEM768);
     }
 }
