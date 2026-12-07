@@ -30,8 +30,11 @@ cell says how that OS does it, or `not built`.
 
 ```markdown
 ---
+
 covers:
-  - native-modules/<path>
+
+- native-modules/<path>
+
 ---
 
 # <Phase>
@@ -69,7 +72,7 @@ One `##` per crossing of a process, privilege, package or network boundary, with
 guarantee that nobody gives is a finding.
 
 | Contract | Who relies on it | Who guarantees it | Test |
-|---|---|---|---|
+| -------- | ---------------- | ----------------- | ---- |
 
 Contracts are between our own parts and are held by tests. What we rely on from anything we do not
 control is an assumption, and goes in `assumptions.md`.
@@ -110,7 +113,7 @@ A route that would work against a released build is embargoed: follow `holy-bloc
 ## data.md
 
 | Data | Created at step | Stored where | Kept how long | Who can read it | Leaves the device |
-|---|---|---|---|---|---|
+| ---- | --------------- | ------------ | ------------- | --------------- | ----------------- |
 
 A problem with the data goes under `## Findings` as a `###` block with `Step`, `Handling`,
 `Evidence`, `Detection` and `Verdict`.

@@ -60,7 +60,7 @@ Per-package current state, one file per package, named `<area>-<package>.md`. Th
 | A module's specification                     | `components/<component>/modules/`                                               |
 | What exists today and what is verified       | [`status/`](status/), then [`engineering/coverage.md`](engineering/coverage.md) |
 | Why a design choice was made                 | [`decisions/README.md`](decisions/README.md)                                    |
-| How a runtime behaviour plays out            | [`flows/`](flows/), then the older [`product/flows/`](product/flows/)        |
+| How a runtime behaviour plays out            | [`flows/`](flows/), then the older [`product/flows/`](product/flows/)           |
 | Cross-component design                       | [`architecture/overview.md`](architecture/overview.md)                          |
 
 Old review records and superseded snapshots live in a component's `archive/` folder and are not current state. The root [`PLAN.md`](../PLAN.md) is the original vision roadmap; it predates the component plans and is not a build order.
