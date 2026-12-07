@@ -63,7 +63,7 @@ Why now:
 
 Focus areas:
 
-- Electron IPC and preload exposure
+- Tauri command and capability exposure
 - Unsafe filesystem handling
 - Rust parsing and proxy input handling
 - C++ memory and handle lifetime issues
@@ -81,7 +81,7 @@ release workflow.
 
 Why now:
 
-- Electron, Rust TLS crates, Python ML tooling, and test dependencies will age quickly.
+- Tauri, Rust TLS crates, Python ML tooling, and test dependencies will age quickly.
 - GitHub Actions are part of the supply chain and should be pinned and updated deliberately.
 
 Definition of done:
@@ -136,8 +136,8 @@ Why now:
 
 Minimum threat-model scope:
 
-- renderer -> preload -> Electron main
-- Electron main -> named pipe -> Windows daemon
+- renderer -> Tauri command -> Rust core
+- Rust core -> Unix socket -> macOS agent (Windows named-pipe transport returns as a later step)
 - daemon -> local storage
 - browser/client -> MITM proxy -> origin
 - proxy -> CA key material
@@ -465,4 +465,15 @@ and depends on the third to contain it.
   proxy signs with depends on where it was started from — and a process that can control the
   working directory can substitute its own CA.
 - **Evidence:** `packages/mitm-proxy/src/cli.rs:37`
+- **Status:** open
+
+### Unattended step driver: pull and merge trust
+
+- **What:** `tools/plan/driver.py` runs `git pull --ff-only origin master` before every step and then
+  launches a session that treats `CLAUDE.md` and the skills on master as instructions. It trusts
+  master as it stands rather than a reviewed commit. It also cannot tell whether an `observation`
+  step's scenario really observed its claim before the session merged it.
+- **Impact:** a bad change that lands on master steers the next unattended session, and an
+  `observation` merge rests on the session's own report.
+- **Evidence:** `tools/plan/driver.py` `preflight`, `verify_pr`
 - **Status:** open

@@ -452,13 +452,14 @@ Test layers: the manifest parser, exit-code mapping, tree-hash and note logic ar
 temporary git repository. Nothing here needs an emulator. Only the Android scenario step is observed
 on a device.
 
-#### Step 10a — the scenario contract
+#### Step 10a — the scenario contract **Done.**
 
 <!-- step: engineering.e2e-contract -->
 
 `tools/plan/e2e/manifest.py`: load and validate `demos/*/scenario.toml` (fields per decision 1),
-and a `doclint` check that `covers` is closed under `cargo metadata` path dependencies and names the
-scenario's own script and seed paths. No runner yet.
+and a `doclint` check that `covers` is closed under Cargo path dependencies (read from each crate's
+`Cargo.toml`, so docs CI needs no toolchain) and names the scenario's own directory and the files its
+commands invoke. No runner yet.
 
 Acceptance: `code`. Verify: `python -m unittest discover -s tools/plan/tests -t .`.
 
@@ -518,11 +519,13 @@ Open items from the dispatcher review that do not block installing it: `ca-remov
 
 Acceptance: `code`. Verify: `tools/dev-dispatch/test.sh`.
 
-### Bug — placeholder section content
+### Bug — placeholder section content **Done.**
 
 <!-- step: engineering.loop-check-placeholder-content -->
 
 `loop check` passes a body whose sections hold only `-`, `.`, a zero-width space or a bare `N/A`, and an unterminated `<!--` or code fence is not stripped. Reproduce with `check()` on a synthetic body; the fix defines a minimum for real content and closes the unterminated cases.
+
+Resolution: a section needs at least three letters or digits once zero-width and other format characters and every `N/A` token are removed, so `-`, `.`, a zero-width space and a bare `N/A` fail while `N/A — <reason>` passes. An unterminated `<!--` or code fence now runs to the end of the body and is stripped, as GitHub renders it.
 
 Acceptance: `code`. Verify: `python -m unittest discover -s tools/plan/tests -t .`.
 
@@ -548,10 +551,10 @@ Acceptance: `code`. Verify: `python -m unittest discover -s tools/plan/tests -t 
 
 <!-- step: engineering.context-budget-gate -->
 
-Sessions that run a step past roughly 100k tokens degrade, and the remembered rule to hand off
+Sessions that run a step past roughly 100k tokens degrade at the margin; the gate fires at 300k (see Context threshold), and the remembered rule to hand off
 is what drops first. `python -m tools.plan.context` adapts `~/.claude/hooks/context-nudge.sh`: it
 sums `input_tokens + cache_creation_input_tokens + cache_read_input_tokens` of the last
-main-thread assistant line in a transcript (sidechain and synthetic lines are skipped, and a zero total is no data) and compares it to an absolute 100,000-token threshold, not a
+main-thread assistant line in a transcript (sidechain and synthetic lines are skipped, and a zero total is no data) and compares it to an absolute 300,000-token threshold, not a
 percentage of the window. With no path it finds `$CLAUDE_CODE_SESSION_ID.jsonl` in any directory under
 `~/.claude/projects/`; a set id with no matching file is exit 2, and only an unset id falls back
 to the newest `.jsonl` for the current directory or the main checkout. Exit 0 is under, 1
@@ -730,3 +733,188 @@ Reference documents: `git-worktree(1)` (`remove`, `list --porcelain`), `git-push
 (`--force-with-lease=<ref>:<expect>`, `--delete`), `gh pr list --json` fields.
 
 Acceptance: `code`. Verify: `python3 -m unittest discover -s tools/plan/tests -t .`.
+
+## Steps 15–16 — unattended step driver and session logs
+
+The step loop runs one step per session, and the owner starts every session by hand, carries
+context between them, and answers gates that earlier decisions already settle. These two steps
+remove the owner as the scheduler and make the remaining friction measurable.
+
+The orchestrator is deterministic Python, not a model: it spends no tokens. Tokens are spent only
+inside a step, and each step is a fresh headless `claude -p` session, so the context-budget gate
+never forces a handoff.
+
+### Session log index **Done.**
+
+<!-- step: engineering.session-log-index -->
+
+Every session already leaves a `.jsonl` transcript under `~/.claude/projects/`, but nothing
+answers "where did the time go" without reading raw transcripts.
+
+- `python -m tools.plan.sessionlog index` summarizes every transcript for this checkout and its
+  worktrees into `~/.holy-blocker/sessions/index.jsonl`, incrementally by transcript mtime. A
+  summary is metrics only: duration, time spent waiting on a human prompt, cost, tool counts,
+  per-tool seconds, tool errors, permission blocks, skills, subagents, edited-file count, branch
+  name. Command, skill and tool names are kept only when they are plain identifiers. No prompt or
+  response text, session title or working directory is copied; files are owner-only and old rows
+  expire.
+- `report [--since 7d] [--kind driver|interactive]` prints a table and a friction section (longest
+  waits, most errors, slowest tools) and joins driver runs to their sessions.
+- `.claude/skills/session-logs/SKILL.md` tells an agent how to run it and how to read the
+  transcripts behind a row.
+
+Reference documents: Claude Code transcript format is not specified upstream; the fields used
+(`timestamp`, `type`, `message.content[].type`, `cost-state`, `entrypoint`) were observed on this
+machine and the parser skips any line it cannot read.
+
+Acceptance: `code`. Verify: `python3 -m unittest discover -s tools/plan/tests -t .`.
+
+### Unattended step driver **Done.**
+
+<!-- step: engineering.step-driver -->
+
+`python -m tools.plan.driver run` picks the next ready step across all packages (bugs, then
+milestone steps, then the rest), starts one headless `claude -p` session per step from the clean
+main checkout, and records the outcome.
+
+- The session runs the `step-loop` skill and must end with one `DRIVER-OUTCOME:` line: `merged`,
+  `pr-open` or `parked` with a one-line reason. A missing line is a failed attempt. A `merged` or
+  `pr-open` claim is checked against the PR's real state through `gh`, which overrides the
+  claim; merging a `product` step is recorded as a violation and counts as a failure.
+- A step named by any open PR, and a step whose `pr-open` PR is still open, is not started again.
+  A PR closed unmerged releases its step. A step in flight in another worktree with no PR yet is
+  not detected.
+- A parked step is skipped until `driver release <step>`; a step that fails twice is skipped too.
+  Two consecutive failures stop the run, so a broken environment cannot burn the budget.
+- Each step has a wall-clock timeout (the whole process group is killed), a per-step dollar cap and
+  a total cap for the run. Runs append to
+  `~/.holy-blocker/driver/runs.jsonl` with the session id, so `sessionlog report` can join them.
+- While a session runs, the driver prints its session id and narrates the session's own
+  transcript: each tool call as it happens (the tool, plus the first token of a Bash command, a skill
+  or agent name, or a file's base name, each only when it is a plain identifier, otherwise
+  `other`; never other arguments or any output), each failed call, and a heartbeat with seconds idle after 30 quiet
+  seconds. A growing idle time is the signal for a hung session; the timeout is the stop. A
+  one-line digest (tool calls, subagents, errors, permission blocks, slowest tools) follows each
+  step, and `driver tail [SESSION]` follows a session from another terminal.
+- `driver status` is the digest: runs in progress or interrupted, recent runs, what is parked and
+  why, what failed twice, total cost.
+- The permission mode is a flag. Steps that need privilege park instead of asking, per
+  `docs/decisions/agent-privilege-boundary.md`.
+
+Reference documents: `claude --help` (`--print`, `--output-format json`, `--session-id`,
+`--permission-mode`, `--max-budget-usd`).
+
+Acceptance: `code`. Verify: `python3 -m unittest discover -s tools/plan/tests -t .`.
+
+### Driver visibility **Done.**
+
+<!-- step: engineering.driver-visibility -->
+
+The first unattended run printed nothing between its start and its end, so a healthy session and a
+hung one looked the same. The driver now narrates the session's own transcript while it runs: each
+tool call, each failure and a quiet-period heartbeat with seconds idle, then a one-line digest per
+step, and `driver tail [SESSION]` follows a session from another terminal. `driver status` also
+lists runs in progress or interrupted. Labels are limited as above. A file's base name and a
+command's first token are printed to the owner's terminal, so a sensitive file name or a secret used
+as a command word would appear there; unattended output should not be piped to shared logs.
+
+Acceptance: `code`. Verify: `python3 -m unittest discover -s tools/plan/tests -t .`.
+
+## Step 17 — CI wait policy
+
+### Wait for the gate, not for everything
+
+<!-- step: engineering.ci-wait-policy -->
+
+The first unattended step spent most of its ten minutes waiting on CI: two refused `sleep` calls,
+then `Monitor` and sleep loops, and each wait covered every check on the PR, including CodeQL,
+which runs for about six minutes while `CI gate` takes under a minute. CodeQL is not part of `CI
+gate`, `master` has no branch protection, and `test_manifests.py` pins CodeQL's pull-request paths on
+purpose, so the trigger stays and the wait changes instead.
+
+- `python -m tools.plan.ci_wait <pr>` polls `gh pr checks` until every check of the workflow that
+  owns `CI gate` has finished, and prints the checks of other workflows that are pending or failing
+  as advisory. The gate is the whole workflow because editing a PR body starts a second CI run in
+  which the heavy jobs are skipped; its `CI gate` can pass while the original run's `rust` job
+  failed, and `gh pr checks` shows only the newer gate. The `workflow` field of each check keeps the
+  original run's jobs in the verdict. Exit 0 passed, 1 failed, 2 timed out, 3 the gate never
+  appeared, the PR head is not the pushed commit (a stale pass from an older head is ignored), or
+  `gh` failed with its message, 4 cancelled. A rerun that has not started counts as newer than any
+  finished result.
+- The step-loop gate 6 and the driver's prompt name this tool, say that foreground `sleep` is
+  refused in unattended sessions, and say that only `CI gate` gates a merge. A later advisory failure
+  becomes a `kind = "bug"` step.
+
+Not covered: a CodeQL finding that arrives after the merge is not blocked, only reported.
+
+Reference documents: `gh pr checks --help` (`--json name,bucket,startedAt`; bucket is one of
+`pass`, `fail`, `pending`, `skipping`, `cancel`).
+
+Acceptance: `code`. Verify: `python3 -m unittest discover -s tools/plan/tests -t .`.
+
+### Local dev ports
+
+**Done.**
+
+<!-- step: engineering.dev-ports -->
+
+Parallel worktrees collide on any hardcoded dev port. Portless fixed that but needed a root-level
+proxy daemon and a CA in the system trust store, which the unattended driver cannot install, so
+`pnpm dev` failed in a fresh session. The same problem is solved smaller:
+
+- `tools/plan/ports.py` keeps `~/.holy-blocker/ports.json` under `fcntl.flock`. A port is handed
+  out only if nothing is bound to it and no live reservation holds it; an entry is live while its
+  process is alive, so a crash needs no cleanup.
+- `python3 -m tools.plan.devrun NAME [--base N] -- CMD` reserves a port, sets `PORT` and
+  `DEV_URL=http://127.0.0.1:PORT`, runs `CMD` in its own process group, forwards INT and TERM to the
+  group, and releases on exit. `devrun list` prints the holders.
+- `apps/desktop` drops `portless`; `vite.config.ts` sets `strictPort`. `CLAUDE.md` "Local Ports and
+  Services" is rewritten around `devrun`.
+
+Not covered: Windows (`fcntl`, `killpg`), Docker Compose, and WKWebView over HTTPS, which is no longer
+exercised in dev.
+
+Acceptance: `code`. Verify: `python3 -m unittest discover -s tools/plan/tests -t .`.
+
+### Context threshold
+
+**Done.**
+
+<!-- step: engineering.context-threshold-300k -->
+
+The context-budget gate fired at 100,000 tokens, which stopped real steps (a Tauri shell, a socket
+client) before they could be implemented in one session. The owner set the limit at 300,000, which
+suits real-world tasks better. `THRESHOLD` in `tools/plan/context.py`, its tests and the step-loop
+gate 2a text move together; `difficulty = "hard"` still skips the gate.
+
+Acceptance: `code`. Verify: `python3 -m unittest discover -s tools/plan/tests -t .`.
+
+### Release signing workflow
+
+<!-- step: engineering.release-signing-workflow -->
+
+[daemon-ipc-and-process-model.md](../decisions/daemon-ipc-and-process-model.md) decision 8 moves the macOS release
+build to Developer ID: signed with the Developer ID Application identity, notarized with the hardened runtime, stapled,
+and installed in `/Applications` so `SMAppService` can register the agent and the root daemon. The repository has no
+release workflow and no CI secrets today.
+
+- A workflow, run on a release tag or by hand, builds the bundle, signs it with the hardened runtime, submits it with
+  `xcrun notarytool submit --wait`, staples the ticket, and uploads the stapled bundle as a workflow artifact.
+- The certificate, its password and the notarization credentials are GitHub Actions secrets the owner creates. No agent
+  reads, prints or provisions them; the workflow passes them only to `security` and `notarytool`, and a log line never
+  carries one. Where they live follows [secrets-for-agents.md](secrets-for-agents.md).
+- The development build is never signed or notarized here, which keeps the certificate difference that
+  `engineering.dev-build-release-guard-macos` asserts.
+- Apple receives the binary for notarization and keeps a hash of it. That is an owner-visible fact, not a flow of the
+  protected person's content.
+
+Unverified: the notarytool credentials (the Developer ID identity itself is probed present in the build host's
+keychain), and whether a hosted macOS runner can import the identity without an interactive prompt. Both are settled by
+the first run, which the owner triggers once the secrets exist.
+
+Reference documents:
+[Notarizing macOS software before distribution](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution),
+[Customizing the notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow).
+
+Acceptance: `observation`. Verify: a workflow run produces a stapled bundle that `spctl -a -vv` reports as a notarized
+Developer ID source and `xcrun stapler validate` accepts.

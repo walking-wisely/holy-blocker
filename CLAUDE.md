@@ -38,7 +38,7 @@ change feels small.
 
 | Tier | What | Merge |
 |---|---|---|
-| Full loop (`step-loop`) | any manifest step; any file a `coverage.md` row cites; anything touching preload/IPC, TLS/CA, TUN, named pipes, capture/OCR or OS permissions; every full-loop step gets the security and privacy reviews unconditionally | auto only if the step's `acceptance = "code"`; an `observation` step merges only if a scenario observed it, else it stops at the PR; `product` steps stop at the PR |
+| Full loop (`step-loop`) | any manifest step; any file a `coverage.md` row cites; anything touching preload/IPC, TLS/CA, TUN, named pipes, capture/OCR or OS permissions; the security and privacy reviews are mandatory for diffs touching those surfaces, and a triage selects the review topics for the rest | auto only if the step's `acceptance = "code"`; an `observation` step merges only if a scenario observed it, else it stops at the PR; `product` steps stop at the PR |
 | Loop-lite | docs-only, dependency bumps, mechanical refactor, frontend rendering | normal PR; run the package's own check and update `coverage.md` if a row moves |
 | Exempt | typo fixes; throwaway spikes that never leave the worktree | none |
 
@@ -61,8 +61,9 @@ Full per-package status lives in `docs/status/<package>.md` — read the one for
 
 | Package | Language | Status |
 |---|---|---|
-| `apps/desktop` | TypeScript / Electron + React | Skeleton — BrowserWindow, one IPC stub, status UI — [details](docs/status/apps-desktop.md) |
+| `apps/desktop` | TypeScript + Rust / Tauri 2 + React | Skeleton — Tauri window, one status command, status UI — [details](docs/status/apps-desktop.md) |
 | `packages/text-policy` | Rust | Policy core done; consumed over UniFFI by Android and the mac daemon — [details](docs/status/packages-text-policy.md) |
+| `packages/daemon-ipc` | Rust | Core done: frame decoder, message enums, handshake, minimal session; limits next — [details](docs/status/packages-daemon-ipc.md) |
 | `packages/text-policy-ffi` | Rust | UniFFI wrapper (Kotlin + Swift); its API is a cross-platform contract — [details](docs/status/packages-text-policy-ffi.md) |
 | `apps/mobile` | Kotlin / Android | Android text, VPN/DNS and MediaProjection paths verified on emulator; LiteRT image path is next — [details](docs/status/apps-mobile.md) |
 | `packages/mitm-proxy` | Rust | HTTPS interception with text and image scan hooks and ProtectionMode; two known gaps — [details](docs/status/packages-mitm-proxy.md) |
@@ -78,6 +79,7 @@ Full per-package status lives in `docs/status/<package>.md` — read the one for
 The packages below are **planned but not yet created** — do not assume they exist:
 
 - `packages/classifier-head` (+ `packages/classifier-head-ffi`) — the classifier head (embedding → score → verdict) in Rust behind UniFFI, plus a later gradient path. Fully specified in `docs/components/classifier-head/plan.md` (cut point, weights format, parity-fixture rules). It exists because the runtime split is per-platform: LiteRT runs the frozen backbone on Android, ONNX Runtime on Windows, and only the head is shared — see `docs/decisions/learning-from-feedback.md`. Do not wire `apps/mobile` to `packages/image-sandbox`, which is the ONNX half. No threshold ships in the crate; a threshold belongs to a (checkpoint, geometry) pair
+- `packages/daemon-ipc-ffi` — the UniFFI wrapper over `packages/daemon-ipc` (the sans-IO Rust core of the daemon-to-panel channel) for Swift; the panel links the core directly. Specified in `docs/components/daemon-ipc/plan.md` under [the decision](docs/decisions/daemon-ipc-and-process-model.md). Transport, peer authentication and policy stay with each platform
 - `native-modules/win-network` — Windows Service: Wintun driver install, routing rules, named-pipe IPC for net-shield
 - `packages/video-watchdog` — async HLS/DASH segment sampler
 - `machine-learning` — MobileNetV3 fine-tuning, evaluation, and ONNX/TFLite export pipeline for the frozen backbone `packages/image-sandbox` and `packages/classifier-head` consume. Planned in `docs/components/machine-learning/plan.md`. A prior implementation existed and was removed; nothing under `machine-learning/` should be assumed to exist
@@ -99,53 +101,39 @@ Use `pnpm` for the JavaScript workspace.
 - Build the desktop package only: `pnpm --filter @holy-blocker/desktop build`
 - Typecheck the desktop package only: `pnpm --filter @holy-blocker/desktop typecheck`
 
-### Local Ports and Services (Portless is the default)
+### Local Ports and Services (`devrun` is the default)
 
 This repo runs many parallel git worktrees (see "Working Rhythm" below), and a hardcoded port
-number is a collision waiting to happen the moment two worktrees run the same dev server or
-proxy at once. **[Portless](https://github.com/vercel-labs/portless)** (`portless run -- <cmd>`)
-is the default way to run anything that binds a local TCP port:
+number is a collision waiting to happen the moment two worktrees run the same dev server or proxy
+at once. `python3 -m tools.plan.devrun NAME -- <cmd>` is the default way to run anything that binds
+a local TCP port:
 
-- It assigns a free ephemeral port via the `PORT` env var and exposes the resulting address as
-  `PORTLESS_URL`, so nothing in a script or config should hardcode a port number.
-- It detects git worktrees automatically and namespaces the URL by branch, so `pnpm dev:desktop`
-  in two different worktrees never collides.
-- One-time per machine, not per worktree: the Portless proxy daemon must be started once before
-  first use, and `portless run` cannot start it itself non-interactively (it wants `sudo` for a
-  privileged port and there's no TTY to prompt). Run `portless proxy start --port 1355 --https`
-  once — this also installs Portless's CA into the system trust store, which is what lets
-  Electron/Chromium and `curl` trust `*.localhost` HTTPS without extra config.
-- `apps/desktop`'s `pnpm dev` script and `vite.config.ts` already use this pattern
-  (`process.env.PORT`, `$PORTLESS_URL`) — follow the same shape for any new package that binds a
-  TCP port for local development or manual testing (e.g. `packages/mitm-proxy`'s `--listen`
-  flag: run it as `portless run --name mitm-proxy -- sh -c 'cargo run -- --listen
-  127.0.0.1:$PORT'` rather than the hardcoded `127.0.0.1:8080` default).
-- Portless auto-injects `--port` for frameworks that ignore `PORT` (Vite, Astro, etc.), but this
-  only works when the framework binary is the literal top-level command — not when it's a quoted
-  sub-command inside `concurrently` or another shell wrapper. In that case (as with
-  `apps/desktop`), have the underlying tool read `process.env.PORT` itself instead of relying on
-  auto-injection.
-- **Quoting trap, hit live while wiring `apps/desktop`:** a `$PORTLESS_URL` reference inside a
-  *double*-quoted sub-command string (e.g. one of `concurrently`'s quoted args) gets expanded
-  immediately by the outer shell that runs the whole `pnpm` script — before `portless run` has
-  even started and set the variable — so it silently resolves to an empty string. Single-quote
-  any segment that needs `$PORTLESS_URL`/`$PORT` so expansion is deferred to the child shell
-  `concurrently` (or whatever wraps it) spawns later, once Portless has actually set the env var.
-- **Verified live 2026-09-19:** `pnpm dev:desktop` under this scheme renders the real Electron
-  window (title "Holy Blocker", the Monitor/Local Data UI) loaded from
-  `https://<worktree>.desktop.localhost:1355` with no certificate warning — Electron trusts
-  Portless's CA via the system trust store the same way `curl` does; no `NODE_EXTRA_CA_CERTS`
-  wiring was needed on the Electron side. The `--no-tls` fallback is not needed.
-- Portless is macOS/Linux only. `native-modules/win-daemon`/`win-network` will need a different
-  mechanism (e.g. binding port 0 and passing the OS-assigned port through env/config) once they
-  grow a local TCP listener.
-- **Docker Compose is not covered by `portless run`** — it only wraps a single launched process
-  and cannot inject a port into a static `ports:` mapping in a compose file. If a package
-  introduces Compose: never hardcode `container_name:` (let it default from the worktree's
-  directory name, which is already unique), bind host ports as `ports: ["127.0.0.1::5432"]` (no
-  host port — Docker assigns a free one), discover it with `docker compose port <service>
-  <container_port>`, and register it with `portless alias <name> <port>` so callers still get a
-  stable hostname instead of needing to know the number.
+- It reserves a free port from 5200 up (`--base N` to start elsewhere), passes it as `PORT`, and
+  exposes `DEV_URL` (`http://127.0.0.1:$PORT`). Nothing in a script or config hardcodes a port.
+- Reservations live in `~/.holy-blocker/ports.json` under a file lock, outside every checkout, so
+  two worktrees starting at the same moment cannot pick the same port. An entry lives while the
+  `devrun` process lives, and a port is also skipped while anything is bound to it on loopback, `0.0.0.0` or `::1`. Running the same `NAME` twice in one worktree is
+  refused. `python3 -m tools.plan.devrun list` shows who holds what.
+- `devrun` runs the command in its own process group and forwards Ctrl-C, SIGTERM and SIGHUP to the group,
+  so Vite and the app stop with it. Killing `devrun` with SIGKILL cannot be caught and leaves the child running. It needs no root, no proxy daemon and no certificate.
+- `apps/desktop`'s `pnpm dev` and `vite.config.ts` use this pattern (`process.env.PORT`,
+  `$DEV_URL`, `strictPort`). A new package that binds a TCP port for local development or manual
+  testing follows the same shape, e.g. `packages/mitm-proxy`:
+  `PYTHONPATH=<repo root> python3 -m tools.plan.devrun mitm-proxy -- sh -c 'cargo run -- --listen
+  127.0.0.1:$PORT'` instead of the hardcoded `127.0.0.1:8080` default.
+- **Quoting trap:** a `$PORT` or `$DEV_URL` inside a *double*-quoted string is expanded by the
+  outer shell before `devrun` has set it, and silently becomes empty. Single-quote the `sh -c`
+  string so the child shell expands it.
+- The dev URL is plain http on loopback. WKWebView loads it with no certificate, and the committed
+  `tauri.conf.json` carries no `devUrl`: `pnpm dev:desktop` passes it through `--config`, and Vite is
+  started by `beforeDevCommand`. Observed 2026-11-11.
+- `devrun` is macOS/Linux (it uses `fcntl` and `os.killpg`). `native-modules/win-daemon` and
+  `win-network` will need another mechanism (bind port 0 and pass the OS-assigned port through
+  env or config) once they grow a local TCP listener.
+- **Docker Compose is not covered by `devrun`**, which wraps one launched process. If a package
+  introduces Compose: never hardcode `container_name:`, bind host ports as
+  `ports: ["127.0.0.1::5432"]` (Docker assigns a free one) and discover it with
+  `docker compose port <service> <container_port>`.
 
 For Rust policy code:
 
@@ -171,7 +159,7 @@ For any new business-logic function, write focused unit tests first, then implem
 - text matching, normalization, scoring, or allow/block decisions;
 - ML pipeline configuration and artifact-selection logic;
 - daemon event filtering, debouncing, IPC message shaping, and state transitions;
-- Electron main/preload logic that affects daemon status, local data, or policy decisions.
+- Tauri Rust-core commands that affect daemon status, local data, or policy decisions.
 
 Frontend-only rendering changes do not need test-first treatment by default, but extracted non-UI logic should still get unit tests.
 
@@ -182,7 +170,7 @@ When a test framework is missing, add the smallest appropriate test setup for th
 - Preserve the existing language boundaries. Do not move daemon, ML, policy, or UI responsibilities into another layer without a clear reason.
 - Keep code local-first. Avoid network access in runtime paths unless explicitly requested.
 - Prefer pure functions for policy and classification decisions. Put side effects at the edges.
-- Keep Electron security settings strict: preserve context isolation and avoid enabling Node integration in the renderer.
+- Keep the Tauri capability model strict: one Rust command per action, listed by name in `capabilities/`; no shell, fs, http, updater or opener plugin; CSP limited to bundled assets; no `devUrl` or devtools in a release build.
 - In the renderer, follow the existing React + TypeScript style and use `lucide-react` icons where icons are needed.
 - In Rust, keep policy logic in testable modules instead of burying it in `main`.
 - In Python, keep training/export orchestration thin and move reusable behavior into importable functions.
@@ -312,6 +300,17 @@ merged PR's head equals the remote tip, so commits pushed after the merge are ne
 python3 -m tools.plan.branches inventory
 python3 -m tools.plan.branches reap --only NAME... --yes   # merged and ancestor branches only
 ```
+
+### Unattended driver and session logs
+
+`python -m tools.plan.driver run` launches one headless `claude -p` step-loop session per ready
+step (bugs, then milestone steps, then the rest), records each outcome, and parks anything that
+needs an owner decision. While it runs it prints each tool call and failure as it happens and a
+per-step digest at the end; `driver tail` follows a session from another terminal, `driver status`
+is the digest, and `driver release STEP` resumes a parked step. `python -m tools.plan.sessionlog report` indexes every session transcript into metrics (time
+waiting on a human, cost, tool errors, permission blocks) for finding process friction; the
+`session-logs` skill covers reading it. Both keep their state under `~/.holy-blocker/`, never in
+the repo.
 
 ### Pending-step discovery
 

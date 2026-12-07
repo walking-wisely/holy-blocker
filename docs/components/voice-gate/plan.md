@@ -24,7 +24,7 @@ without restricting soft speech.
 packages/voice-gate/
 ```
 
-A TypeScript package shared by `apps/desktop` (Electron) and the planned React Native mobile
+A TypeScript package shared by `apps/desktop` (Tauri) and the planned React Native mobile
 app. It owns all platform-independent logic. Each host app supplies a `VoiceAdapter`
 implementation that handles mic access and speech recognition for its platform.
 
@@ -59,7 +59,7 @@ type RecordingResult = {
 ```
 
 Platform implementations live outside this package:
-- **Electron**: `apps/desktop/src/main/voice-adapter-electron.ts` — uses Node.js `node-record-lpcm16` or the renderer's `MediaRecorder` API bridged via IPC; speech recognition via the renderer's Web Speech API.
+- **Desktop (Tauri)**: an adapter in `apps/desktop` — microphone capture with on-device recognition only; the audio buffer stays in memory and is never written or logged. The Web Speech API is rejected ([tauri-desktop-panel.md](../../decisions/tauri-desktop-panel.md)); the recognizer and its word-timestamp source are chosen in `voice-gate.desktop-adapter`.
 - **React Native (future)**: `apps/mobile/src/voice-adapter-rn.ts` — uses `@react-native-voice/voice` and `react-native-audio-record`.
 
 ## Modules to add
@@ -116,7 +116,7 @@ Responsibilities:
 - Load an ONNX anti-spoofing model (RawNet2 or equivalent) from a path supplied at
   construction time.
 - Accept a 16 kHz mono PCM `ArrayBuffer`.
-- Run inference via `onnxruntime-node` (Electron) or `onnxruntime-react-native` (mobile) —
+- Run inference via `onnxruntime-node` (desktop; re-planned by `voice-gate.desktop-adapter`) or `onnxruntime-react-native` (mobile) —
   the binding is injected so this module stays platform-neutral.
 - Return `{ liveness: number }` where `1.0` = definitely human, `0.0` = synthetic/silent.
 - Default pass threshold: 0.6 (configurable).
@@ -187,9 +187,9 @@ The ONNX model is not loaded in unit tests — the runtime is always injected as
 <!-- step: voice-gate.liveness-classifier -->
 5. `voice-gate.ts` — orchestrator; integration test with mock adapter and mock classifier.
 <!-- step: voice-gate.voice-gate -->
-6. `voice-adapter-electron.ts` in `apps/desktop` — wire `MediaRecorder` + Web Speech API;
-   manual smoke test in the running app.
-<!-- step: voice-gate.electron-adapter -->
+6. Desktop adapter in `apps/desktop` (Tauri) — microphone capture, on-device recognition only,
+   in-memory audio buffer; manual smoke test in the running app.
+<!-- step: voice-gate.desktop-adapter -->
 
 ## What this does not cover
 

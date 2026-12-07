@@ -18,13 +18,14 @@ Exists today means code is in the repo. Detailed state lives in [`../status/`](.
 | [image-sandbox](image-sandbox/README.md) | Rust | `packages/image-sandbox*` | Image classification path |
 | [domain-blocklist](domain-blocklist/README.md) | Rust | `packages/domain-blocklist`, `domain-normalize` | Offline blocklist build pipeline |
 | [classifier-head](classifier-head/README.md) | Rust | planned | Shared head over per-platform backbones |
+| [daemon-ipc](daemon-ipc/README.md) | Rust | planned | Shared IPC core between the root daemon, the agent and the panel |
 | [video-watchdog](video-watchdog/README.md) | Rust | planned | HLS/DASH segment sampler |
 | [machine-learning](machine-learning/README.md) | Python | `machine-learning/` | Evaluation and export for the backbone |
 | [mac-daemon](mac-daemon/README.md) | Swift | `native-modules/mac-daemon` | macOS network and render paths |
 | [win-daemon](win-daemon/README.md) | C++20 | `native-modules/win-daemon` | Windows event hooks and scan loop |
 | [win-network](win-network/README.md) | C++20 | planned (`native-modules/win-network`, not yet created) | Wintun Windows Service |
 | [mobile](mobile/README.md) | Kotlin | `apps/mobile` | Android guard, VPN and capture |
-| [desktop](desktop/README.md) | TypeScript | `apps/desktop` | Electron control panel |
+| [desktop](desktop/README.md) | TypeScript | `apps/desktop` | Tauri control panel |
 | [voice-gate](voice-gate/README.md) | TypeScript | planned | Read-aloud override gate |
 | [backend](backend/README.md) | Go | planned | Partner invites and notifications |
 | [frontend](frontend/README.md) | TypeScript | planned | Public web app |

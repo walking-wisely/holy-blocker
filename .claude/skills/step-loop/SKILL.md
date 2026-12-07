@@ -59,7 +59,7 @@ it is the loop's handle for every gate after this.
 python -m tools.plan.context
 ```
 
-Exit 0 means under 100,000 tokens: continue. Exit 1 means over: **stop, do not implement**,
+Exit 0 means under 300,000 tokens: continue. Exit 1 means over: **stop, do not implement**,
 and write a handoff brief instead, then tell the owner to continue in a fresh session:
 
 - step id
@@ -83,17 +83,27 @@ the manifest in the same PR.
 
 ## 4. Review — fresh context, not the author
 
-Three reviews run over the branch's full commit range, each **from a subagent with a
-fresh context**. The implementer reviewing its own diff is confirmation bias with a
-checklist; a review's value depends on it not sharing the author's model of the bug.
+Reviews run over the branch's full commit range, each **from a subagent with a fresh
+context**. The implementer reviewing its own diff is confirmation bias with a checklist; a
+review's value depends on it not sharing the author's model of the bug.
 
-1. `adversarial-review`.
-2. `holy-blocker-security` in Authoring mode.
-3. `privacy-review` in Authoring mode.
+First a triage subagent reads the step, the manifest and the diff and writes the review topics
+that apply, one line each: the claim to attack and the file or decision it rests on. Examples: a
+constant never checked against the real API, a contradiction with a `docs/decisions` record, a
+schema that accepts input the consumer cannot run. One fresh-context reviewer runs per topic, on
+that topic only. A diff with no topic worth attacking gets no reviewer, and the triage says so.
 
-Reviews 2 and 3 run **unconditionally, every time this gate runs** — not only when the diff
-matches a trigger phrase in a skill's `references/review-triggers.md`. Trigger matching is how
-each skill picks which boundary sections to load, never whether it runs.
+The triage cannot drop these. They always run, whatever it writes:
+
+1. `holy-blocker-security` in Authoring mode, when the diff touches preload/IPC, TLS/CA, TUN,
+   named pipes, capture/OCR, OS permissions, network parsing, privileged daemons or model loading.
+2. `privacy-review` in Authoring mode, when the diff touches capture, OCR or AX text, URLs or page
+   titles, scores or verdicts, blocklist hits, the tamper log or persistence.
+3. `adversarial-review`, when the diff changes code that ships in a product package.
+
+Outside those, the triage selects, and a skill's `references/review-triggers.md` still picks which
+boundary sections that skill loads. Record in the PR's `## Adversarial review` section which
+topics ran and which were skipped, with the reason.
 
 Apply the two rules: reproduce or label, and cite or omit. Then triage every finding by
 `docs/engineering/review-triage.md` §3:
@@ -140,10 +150,29 @@ ready**, never as a regression, and the step is treated as unverifiable on this 
 CI does not imply the e2e layer passed; the PR record is the evidence. If `tools/plan/e2e`
 does not exist yet, say so in the PR body.
 
-Commit, push, and open the PR in one pass, then merge by acceptance kind:
+Commit, push, and open the PR in one pass. Then wait for CI with the tool, not a sleep loop:
+
+```
+python -m tools.plan.ci_wait <pr-number>     # Bash timeout 600000
+```
+
+Run it from the checkout you pushed from, which is the step's worktree: it ignores any check that
+does not belong to your pushed commit. From another checkout, pass `--sha <pushed commit>`.
+
+It returns when every check of the workflow that owns `CI gate` has finished, and prints the
+checks of other workflows (CodeQL) that are pending or failing as **advisory**. Foreground `sleep`
+is refused in unattended sessions, and CodeQL runs for minutes after the gate has passed, so never
+wait for it. Exit codes: 0 passed; 1 failed, which is a failed step, not something to retry by
+pushing again without a cause; 2 timed out, so look at the run before deciding; 3 the gate never
+appeared, the PR head is not the commit you pushed, or `gh` failed, so confirm the push and `gh
+auth status` and try once more; 4 cancelled, so re-run the workflow once with `gh run rerun`.
+Describe the advisory checks in the PR body only after the gate has passed, since a body edit starts
+another CI run. If an advisory check later fails, file a `kind = "bug"` step for it.
+
+Then merge by acceptance kind:
 
 - **`acceptance = "code"`** — done-ness is a claim about the diff. On a clean
-  fresh-context review, green CI and a passing e2e gate, squash-merge.
+  fresh-context review, a green `CI gate` and a passing e2e gate, squash-merge.
 - **`acceptance = "observation"`** — done-ness is a claim about the world. If a scenario
   can observe that truth, run it, record it, and merge on a pass. If no scenario can, or the
   host cannot run it, stop at the PR for a human to confirm against `coverage.md` and
@@ -173,7 +202,7 @@ A merged PR's remote branch is removed by GitHub (`deleteBranchOnMerge`); check 
 
 - Merge an `observation` step whose truth no scenario observed.
 - Attempt a third fix for a Blocking finding.
-- Skip the security or privacy review because the diff "obviously" misses their triggers.
+- Skip a mandatory review because the diff "obviously" misses its triggers; the surfaces listed in gate 4 decide, not impressions.
 - Write a status file. Derive it.
 - Remove a worktree the owner has not seen the inventory of, or pass `--discard` without an
   explicit instruction. A worktree with uncommitted files or non-disposable ignored state is
