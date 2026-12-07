@@ -194,24 +194,7 @@ impl TlsState {
     }
 
     fn build_client_config() -> Result<Arc<ClientConfig>> {
-        let mut root_store = rustls::RootCertStore::empty();
-
-        let native = load_native_certs();
-        if !native.errors.is_empty() {
-            tracing::warn!("some native certs failed to load: {:?}", native.errors);
-        }
-        for cert in native.certs {
-            root_store.add(cert).context("adding native root cert")?;
-        }
-
-        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-        let cfg = ClientConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()
-            .context("choosing protocol versions")?
-            .with_root_certificates(root_store)
-            .with_no_client_auth();
-
-        Ok(Arc::new(cfg))
+        Self::build_client_config_with_extra_roots(&[])
     }
 }
 
