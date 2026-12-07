@@ -88,7 +88,7 @@ fn main() {
         let cert_der = rustls::pki_types::CertificateDer::from(cert_der.to_vec());
         let key_der: PrivateKeyDer<'static> =
             PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(leaf_key.serialize_der()));
-        let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+        let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let t = Instant::now();
         let cfg = ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
@@ -124,7 +124,7 @@ fn main() {
             let cert_der = rustls::pki_types::CertificateDer::from(cert.der().to_vec());
             let key_der: PrivateKeyDer<'static> =
                 PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(leaf_key.serialize_der()));
-            let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+            let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
             let _ = ServerConfig::builder_with_provider(provider)
                 .with_safe_default_protocol_versions()
                 .unwrap()

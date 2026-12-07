@@ -25,8 +25,8 @@ http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server", "client"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 pem = "4"
-rcgen = { version = "0.14", features = ["x509-parser"] }
-rustls = { version = "0.23", features = ["ring"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem", "x509-parser"] }
+rustls = "0.23"
 rustls-native-certs = "0.8"
 # Already in the tree via rcgen, whose CertificateParams exposes time::OffsetDateTime directly.
 time = "0.3"

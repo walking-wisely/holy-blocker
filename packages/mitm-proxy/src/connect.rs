@@ -152,7 +152,7 @@ pub async fn handle_connect(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustls::crypto::ring::default_provider;
+    use rustls::crypto::aws_lc_rs::default_provider;
     use rustls::pki_types::ServerName;
     use rustls::{ClientConfig, ClientConnection, RootCertStore};
     use std::sync::Arc;
