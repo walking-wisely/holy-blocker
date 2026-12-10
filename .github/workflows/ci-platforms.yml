@@ -14,7 +14,9 @@ jobs:
       windows-rust: ${{ steps.filter.outputs.windows-rust }}
       windows-native: ${{ steps.filter.outputs.windows-native }}
       macos: ${{ steps.filter.outputs.macos }}
+      macos-shared: ${{ steps.filter.outputs.macos-shared }}
       macos-desktop: ${{ steps.filter.outputs.macos-desktop }}
+      macos-desktop-shared: ${{ steps.filter.outputs.macos-desktop-shared }}
       android: ${{ steps.filter.outputs.android }}
     steps:
       - name: Checkout
@@ -37,18 +39,21 @@ jobs:
               - ".github/workflows/ci-platforms.yml"
               - "native-modules/win-network/**"
               - "native-modules/win-daemon/**"
+            # The *-shared paths start a macOS job only after merge, not on a pull request.
             macos:
               - ".github/workflows/ci-platforms.yml"
-              - "rust-toolchain.toml"
               - "native-modules/mac-daemon/**"
+            macos-shared:
+              - "rust-toolchain.toml"
               - "packages/text-policy/**"
               - "packages/text-policy-ffi/**"
               - "packages/image-sandbox/**"
               - "packages/image-sandbox-ffi/**"
             macos-desktop:
               - ".github/workflows/ci-platforms.yml"
-              - "rust-toolchain.toml"
               - "apps/desktop/**"
+            macos-desktop-shared:
+              - "rust-toolchain.toml"
               - "packages/daemon-ipc/**"
               - "pnpm-lock.yaml"
             android:
@@ -129,7 +134,9 @@ jobs:
   macos:
     name: macos / mac-daemon
     needs: changes
-    if: needs.changes.outputs.macos == 'true'
+    if: >-
+      needs.changes.outputs.macos == 'true'
+      || (github.event_name != 'pull_request' && needs.changes.outputs.macos-shared == 'true')
     runs-on: macos-latest
     timeout-minutes: 45
     permissions:
@@ -168,7 +175,9 @@ jobs:
   macos-desktop:
     name: macos / desktop
     needs: changes
-    if: needs.changes.outputs.macos-desktop == 'true'
+    if: >-
+      needs.changes.outputs.macos-desktop == 'true'
+      || (github.event_name != 'pull_request' && needs.changes.outputs.macos-desktop-shared == 'true')
     runs-on: macos-latest
     timeout-minutes: 30
     permissions:
