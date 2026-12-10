@@ -193,6 +193,12 @@ class RequiredCheckTest(unittest.TestCase):
         self.assertEqual(code, 3)
         self.assertIn("Loop contract never appeared", lines[-1])
 
+    def test_an_advisory_check_does_not_delay_a_missing_required_check(self):
+        scanning = snap([gate("pass"), check("Analyze", "pending", workflow="CodeQL")])
+        code, lines = WaitTest.wait(self, [scanning], required=("Loop contract",), grace=30, timeout=600)
+        self.assertEqual(code, 3)
+        self.assertIn("Loop contract never appeared", lines[-1])
+
     def test_the_command_requires_the_loop_contract(self):
         seen = {}
         original = ci_wait.wait
