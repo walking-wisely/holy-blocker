@@ -94,6 +94,7 @@ jobs:
 
       - name: Check flow documents
         run: python -m tools.plan.flowdoc check
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest
