@@ -128,6 +128,12 @@ class WaitTest(unittest.TestCase):
         self.assertEqual(code, 3)
         self.assertIn("never appeared", lines[-1])
 
+    def test_a_gate_not_yet_created_is_awaited_while_other_checks_run(self):
+        """GitHub creates the gate's check only once the jobs it needs have finished."""
+        building = snap([check("macos", "pending")])
+        code, _ = self.wait([building] * 10 + [snap([gate("pass")])], grace=30, timeout=600)
+        self.assertEqual(code, 0)
+
     def test_gh_errors_are_reported_instead_of_never_appeared(self):
         code, lines = self.wait([snap([], error="HTTP 401: Bad credentials")], grace=30, timeout=600)
         self.assertEqual(code, 3)

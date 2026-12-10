@@ -115,7 +115,8 @@ def wait(
             return EXIT[state]
         names = {c.get("name") for c in checks}
         missing = [name for name in (gate, *required) if name not in names]
-        if missing and elapsed >= grace:
+        running = any(c.get("bucket") == "pending" for c in checks)
+        if missing and not running and elapsed >= grace:
             if stale and not snapshot.head:
                 reason = f"could not read the PR head ({snapshot.error or 'no output'})"
             elif stale:
