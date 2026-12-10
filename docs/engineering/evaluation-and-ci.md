@@ -115,15 +115,19 @@ The public Tier 1 workflow is intentionally narrow for the current state of the 
 
 ```text
 GitHub Actions workflows: ci.yml (entry point), ci-js.yml, ci-rust.yml, ci-plan.yml,
-ci-platforms.yml, ci-advisories.yml, codeql.yml
+ci-platforms.yml, ci-advisories.yml, loop-contract.yml, codeql.yml
 
 - ci.yml runs on every pull request and push to master. It calls ci-js, ci-rust,
   ci-plan and ci-platforms as reusable workflows and ends in a single `CI gate` job that fails if any of
-  them failed or was cancelled and accepts skipped. Require `CI gate` in branch
-  protection; the individual jobs are path-filtered and may legitimately not run.
-  The step loop waits for the `CI` workflow only (`python -m tools.plan.ci_wait <pr>`). CodeQL stays on
-  pull requests as an advisory check that is reported, never waited on, because it runs for
-  minutes after the gate has passed and is not part of the gate.
+  them failed or was cancelled and accepts skipped. The individual jobs are path-filtered and may
+  legitimately not run. It does not run on a body edit, which would skip the builds and still pass.
+- loop-contract.yml checks the PR body, and re-runs when it is edited. Require both `CI gate` and
+  `Loop contract` in branch protection; the step loop waits for both
+  (`python -m tools.plan.ci_wait <pr>`).
+- codeql.yml is advisory: reported, never waited on. Rust takes about 14 minutes, so it runs on
+  pushes to master, weekly and on demand, not on pull requests.
+- Caches (Cargo and the pnpm store) are saved only from master, to stay under GitHub's 10 GB
+  repository limit; other refs restore them.
 
 - ci-js (apps/desktop and the pnpm workspace):
   - pnpm lint, pnpm typecheck, pnpm build
@@ -150,7 +154,10 @@ ci-platforms.yml, ci-advisories.yml, codeql.yml
     `--no-tests=error` because ctest otherwise exits 0 on "No tests were found"); a
     win-daemon build
   - macos-latest: `native-modules/mac-daemon/scripts/test.sh`, which builds both FFI
-    dylibs first (Xcode 26.6, Swift 6.3.3 on the runner; 347 tests)
+    dylibs first (Xcode 26.6, Swift 6.3.3 on the runner; 347 tests), and the desktop crate's
+    clippy and tests. On a pull request each starts only for its own directory
+    (`native-modules/mac-daemon`, `apps/desktop`) or ci-platforms.yml; shared crates, the
+    toolchain pin and the lockfile start them after merge
   - ubuntu-latest: Gradle wrapper validation, Kotlin binding generation through
     `apps/mobile/scripts/build-ffi.sh`, then `testDebugUnitTest assembleDebug`
 
@@ -182,8 +189,8 @@ crate to `FMT_CLEAN` in the same change that formats it.
 Branch protection for `master` (repository owner to apply; not enabled by a workflow):
 
 - Require a pull request before merging, with at least one approval.
-- Require status checks to pass, with only `CI gate` selected, and require branches to
-  be up to date.
+- Require status checks to pass, with `CI gate` and `Loop contract` selected, and require
+  branches to be up to date.
 - Optionally require review from code owners (`.github/CODEOWNERS`). Every entry is
   `@walking-wisely`, the repository owner and the only collaborator; GitHub does not
   count an author's approval of their own PR, so this blocks every PR until a second
