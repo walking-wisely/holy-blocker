@@ -92,6 +92,8 @@ jobs:
       - name: Lint docs navigation (links, anchors, component indexes)
         run: python -m tools.plan.doclint
 
+      - name: Check flow documents
+        run: python -m tools.plan.flowdoc check
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest

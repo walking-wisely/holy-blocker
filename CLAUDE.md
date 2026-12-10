@@ -195,6 +195,8 @@ When in doubt about a field value or offset, consult the linked document rather 
 
 Navigate docs top-down, not by search: [`docs/README.md`](docs/README.md) → [`docs/components/README.md`](docs/components/README.md) → the component's own `README.md`, which says what to read for which kind of task. Large plans keep their step markers in `plan.md` and their module specifications under `modules/`; a component with no `README.md` fails `doclint` in CI.
 
+Runtime behaviour is analysed flow by flow under [`docs/flows/`](docs/flows/README.md): use the `flow-docs` skill to write or extend it, and check `python -m tools.plan.flowdoc check`. A change to a file a flow `covers` updates that flow in the same PR.
+
 Docs are plain Markdown under `docs/`. Keep them generator-neutral and use relative links between pages. Do not add sensitive blocklists, private datasets, explicit evaluation samples, generated adult-content screenshots, or other private moderation artifacts to documentation.
 
 Update docs when changing architecture, daemon responsibilities, classification flow, evaluation strategy, or public development workflows.
