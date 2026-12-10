@@ -44,6 +44,13 @@ target_triple="aarch64-apple-darwin"
 
 mkdir -p "$lib_out"
 
+uniffi_version() {
+    awk '$0 == "name = \"uniffi\"" { getline; print; exit }' "$1/Cargo.lock"
+}
+
+bindgen=""
+bindgen_version=""
+
 for entry in "${crates[@]}"; do
     IFS=':' read -r crate_name lib_name swift_target features <<<"$entry"
     crate_dir="$packages_dir/$crate_name"
@@ -82,10 +89,17 @@ for entry in "${crates[@]}"; do
     mkdir -p "$generated" "$swift_out" "$c_out"
 
     echo "==> generating Swift bindings for $crate_name"
-    # --features bindgen: the CLI is off by default so `cargo test` builds on the toolchain CI
-    # pins. Run from the crate dir — uniffi-bindgen shells out to `cargo metadata`, which resolves
-    # from the working directory rather than --manifest-path.
-    (cd "$crate_dir" && cargo run --quiet --features bindgen --bin uniffi-bindgen -- \
+    # One CLI serves every crate locked to the same uniffi version; building it per crate costs a
+    # second dependency tree. --features bindgen: the CLI is off by default so `cargo test` builds
+    # on the toolchain CI pins.
+    if [[ "$(uniffi_version "$crate_dir")" != "$bindgen_version" ]]; then
+        cargo build --manifest-path "$crate_dir/Cargo.toml" --features bindgen --bin uniffi-bindgen
+        bindgen="$crate_dir/target/debug/uniffi-bindgen"
+        bindgen_version="$(uniffi_version "$crate_dir")"
+    fi
+    # Run from the crate dir: uniffi-bindgen shells out to `cargo metadata`, which resolves from
+    # the working directory.
+    (cd "$crate_dir" && "$bindgen" \
         generate --library "$lib_out/$dylib" --language swift --no-format --out-dir "$generated")
 
     cp "$generated/$lib_name.swift" "$swift_out/"
