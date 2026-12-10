@@ -166,7 +166,7 @@ wait for it. Exit codes: 0 passed; 1 failed, which is a failed step, not somethi
 pushing again without a cause; 2 timed out, so look at the run before deciding; 3 the gate never
 appeared, the PR head is not the commit you pushed, or `gh` failed, so confirm the push and `gh
 auth status` and try once more; 4 cancelled, so re-run the workflow once with `gh run rerun`.
-A body edit re-runs only `Loop contract`. If an advisory check later fails, file a `kind = "bug"` step for it.
+A body edit re-runs only `Loop contract`, so run `ci_wait` again after one, before merging. If an advisory check later fails, file a `kind = "bug"` step for it.
 
 Then merge by acceptance kind:
 

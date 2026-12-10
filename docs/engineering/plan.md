@@ -841,7 +841,7 @@ purpose, so the trigger stays and the wait changes instead.
   `gh` failed with its message, 4 cancelled. A rerun that has not started counts as newer than any
   finished result.
 - The step-loop gate 6 and the driver's prompt name this tool, say that foreground `sleep` is
-  refused in unattended sessions, and say that only `CI gate` gates a merge. A later advisory failure
+  refused in unattended sessions, and say that only `CI gate` and `Loop contract` gate a merge. A later advisory failure
   becomes a `kind = "bug"` step.
 
 Not covered: a CodeQL finding that arrives after the merge is not blocked, only reported.
@@ -931,9 +931,9 @@ Developer ID source and `xcrun stapler validate` accepts.
 - `Loop contract` has its own workflow and `CI` no longer runs on a body edit, so every `CI gate` belongs to a run that
   built the commit. `ci_wait` blocks on both.
 
-Not covered: a break caused by a shared crate or the lockfile reaches `master` before a macOS job sees it, and a newer
-push cancels the `master` run in progress, whose diff the next run does not repeat. A CodeQL Rust finding is reported
-only after merge.
+Not covered: a break caused by a shared crate or the lockfile reaches `master` before a macOS job sees it, and the
+next `master` push skips that job again, so the head can look green. A CodeQL Rust finding is reported only after
+merge.
 
 Acceptance: `observation`. Verify: `python3 -m unittest discover -s tools/plan/tests -t .`, then on real runs: a body
 edit adds no `CI gate`, a pull request has no Rust analysis, and a pull request run saves no cache.

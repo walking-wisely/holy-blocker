@@ -233,7 +233,7 @@ Open CI work, each with the event that makes it actionable. Delete a row when it
 | `onnx` feature graph under clippy and cargo-deny | `image-sandbox` and `image-sandbox-ffi` are checked on default features only                                                                     | The same time as the ONNX tests                                                            |
 | rustfmt on the five unformatted crates           | `text-policy`, `domain-blocklist`, `net-shield`, `image-sandbox`, `mitm-proxy` would need a repo-wide reformat that conflicts with open branches | The open-branch queue is merged; then format one crate at a time and add it to `FMT_CLEAN` |
 | SBOM and build provenance                        | No release workflow exists                                                                                                                       | The first release artifact is cut                                                          |
-| Branch protection requiring `CI gate`            | Settings live outside the repo's files                                                                                                           | Applied by the owner via the API, recorded here once done                                  |
+| Branch protection requiring both gates           | Settings live outside the repo's files                                                                                                           | Applied by the owner via the API, recorded here once done                                  |
 
 ## Private Eval Packs
 
