@@ -6,8 +6,9 @@ on:
     branches:
       - master
 
+# Master runs are never cancelled: the next push's path filters would not cover the cancelled diff.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:

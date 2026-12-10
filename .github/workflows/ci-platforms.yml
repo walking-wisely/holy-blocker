@@ -43,6 +43,7 @@ jobs:
             macos:
               - ".github/workflows/ci-platforms.yml"
               - "native-modules/mac-daemon/**"
+              - "tools/plan/macho_align.py"
             macos-shared:
               - "rust-toolchain.toml"
               - "packages/text-policy/**"
