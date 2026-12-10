@@ -14,7 +14,9 @@ jobs:
       windows-rust: ${{ steps.filter.outputs.windows-rust }}
       windows-native: ${{ steps.filter.outputs.windows-native }}
       macos: ${{ steps.filter.outputs.macos }}
+      macos-shared: ${{ steps.filter.outputs.macos-shared }}
       macos-desktop: ${{ steps.filter.outputs.macos-desktop }}
+      macos-desktop-shared: ${{ steps.filter.outputs.macos-desktop-shared }}
       android: ${{ steps.filter.outputs.android }}
     steps:
       - name: Checkout
@@ -37,18 +39,22 @@ jobs:
               - ".github/workflows/ci-platforms.yml"
               - "native-modules/win-network/**"
               - "native-modules/win-daemon/**"
+            # The *-shared paths start a macOS job only after merge, not on a pull request.
             macos:
               - ".github/workflows/ci-platforms.yml"
-              - "rust-toolchain.toml"
               - "native-modules/mac-daemon/**"
+              - "tools/plan/macho_align.py"
+            macos-shared:
+              - "rust-toolchain.toml"
               - "packages/text-policy/**"
               - "packages/text-policy-ffi/**"
               - "packages/image-sandbox/**"
               - "packages/image-sandbox-ffi/**"
             macos-desktop:
               - ".github/workflows/ci-platforms.yml"
-              - "rust-toolchain.toml"
               - "apps/desktop/**"
+            macos-desktop-shared:
+              - "rust-toolchain.toml"
               - "packages/daemon-ipc/**"
               - "pnpm-lock.yaml"
             android:
@@ -86,6 +92,7 @@ jobs:
         uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
         with:
           workspaces: packages/net-shield
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Clippy
         working-directory: packages/net-shield
@@ -129,7 +136,9 @@ jobs:
   macos:
     name: macos / mac-daemon
     needs: changes
-    if: needs.changes.outputs.macos == 'true'
+    if: >-
+      needs.changes.outputs.macos == 'true'
+      || (github.event_name != 'pull_request' && needs.changes.outputs.macos-shared == 'true')
     runs-on: macos-latest
     timeout-minutes: 45
     permissions:
@@ -151,6 +160,7 @@ jobs:
           workspaces: |
             packages/text-policy-ffi
             packages/image-sandbox-ffi
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Toolchain versions
         run: |
@@ -168,7 +178,9 @@ jobs:
   macos-desktop:
     name: macos / desktop
     needs: changes
-    if: needs.changes.outputs.macos-desktop == 'true'
+    if: >-
+      needs.changes.outputs.macos-desktop == 'true'
+      || (github.event_name != 'pull_request' && needs.changes.outputs.macos-desktop-shared == 'true')
     runs-on: macos-latest
     timeout-minutes: 30
     permissions:
@@ -188,10 +200,28 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: pnpm
+
+      - name: Locate the pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      # setup-node's built-in cache cannot restore without also saving.
+      - name: Restore pnpm store
+        id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Save pnpm store
+        if: github.ref == 'refs/heads/master' && steps.pnpm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
 
       - name: Build renderer
         run: pnpm --filter @holy-blocker/desktop build
@@ -206,6 +236,7 @@ jobs:
         uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
         with:
           workspaces: apps/desktop/src-tauri
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Clippy
         working-directory: apps/desktop/src-tauri
@@ -249,6 +280,7 @@ jobs:
           workspaces: |
             packages/text-policy-ffi
             packages/net-shield-ffi
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Generate Kotlin bindings
         run: apps/mobile/scripts/build-ffi.sh

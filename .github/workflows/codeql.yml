@@ -39,11 +39,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language:
-          - javascript-typescript
-          - python
-          - rust
-          - c-cpp
+        # Rust takes several times longer than the others, so pull requests skip it.
+        language: >-
+          ${{ fromJSON(github.event_name == 'pull_request'
+          && '["javascript-typescript","python","c-cpp"]'
+          || '["javascript-typescript","python","rust","c-cpp"]') }}
 
     steps:
       - name: Checkout

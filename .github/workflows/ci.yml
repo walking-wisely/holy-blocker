@@ -2,26 +2,24 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
   push:
     branches:
       - master
 
+# Master runs are never cancelled: the next push's path filters would not cover the cancelled diff.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event.action == 'edited' && 'edited' || 'code' }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
   js:
     name: js
-    if: github.event.action != 'edited'
     permissions:
       contents: read
     uses: ./.github/workflows/ci-js.yml
 
   rust:
     name: rust
-    if: github.event.action != 'edited'
     permissions:
       contents: read
     uses: ./.github/workflows/ci-rust.yml
@@ -34,7 +32,6 @@ jobs:
 
   platforms:
     name: platforms
-    if: github.event.action != 'edited'
     permissions:
       contents: read
     uses: ./.github/workflows/ci-platforms.yml
