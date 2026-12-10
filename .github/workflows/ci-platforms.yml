@@ -91,6 +91,7 @@ jobs:
         uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
         with:
           workspaces: packages/net-shield
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Clippy
         working-directory: packages/net-shield
@@ -158,6 +159,7 @@ jobs:
           workspaces: |
             packages/text-policy-ffi
             packages/image-sandbox-ffi
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Toolchain versions
         run: |
@@ -197,10 +199,28 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: pnpm
+
+      - name: Locate the pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      # setup-node's built-in cache cannot restore without also saving.
+      - name: Restore pnpm store
+        id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Save pnpm store
+        if: github.ref == 'refs/heads/master' && steps.pnpm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
 
       - name: Build renderer
         run: pnpm --filter @holy-blocker/desktop build
@@ -215,6 +235,7 @@ jobs:
         uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
         with:
           workspaces: apps/desktop/src-tauri
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Clippy
         working-directory: apps/desktop/src-tauri
@@ -258,6 +279,7 @@ jobs:
           workspaces: |
             packages/text-policy-ffi
             packages/net-shield-ffi
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Generate Kotlin bindings
         run: apps/mobile/scripts/build-ffi.sh
