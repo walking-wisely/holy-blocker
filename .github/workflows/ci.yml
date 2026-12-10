@@ -2,26 +2,23 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
   push:
     branches:
       - master
 
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event.action == 'edited' && 'edited' || 'code' }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   js:
     name: js
-    if: github.event.action != 'edited'
     permissions:
       contents: read
     uses: ./.github/workflows/ci-js.yml
 
   rust:
     name: rust
-    if: github.event.action != 'edited'
     permissions:
       contents: read
     uses: ./.github/workflows/ci-rust.yml
@@ -34,7 +31,6 @@ jobs:
 
   platforms:
     name: platforms
-    if: github.event.action != 'edited'
     permissions:
       contents: read
     uses: ./.github/workflows/ci-platforms.yml
