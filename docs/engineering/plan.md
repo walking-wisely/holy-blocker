@@ -919,3 +919,14 @@ Reference documents:
 
 Acceptance: `observation`. Verify: a workflow run produces a stapled bundle that `spctl -a -vv` reports as a notarized
 Developer ID source and `xcrun stapler validate` accepts.
+
+### Flow documentation skill
+
+<!-- step: engineering.flow-docs -->
+
+Under [flow-documentation.md](../decisions/flow-documentation.md): the `flow-docs` skill, the `docs/flows/` layout with
+its environment page, and `tools/plan/flowdoc.py`, which generates the step grids and fails on an empty cell, an unknown
+step or a malformed finding. The `developer-flow` skill holds the tenets and agent constraints for flows like this one,
+with their justification pages in [`flows/`](flows/README.md). No runtime flow is written by this step.
+
+Acceptance: `product`. The owner judges the method from the first flow run with it.

@@ -32,6 +32,7 @@ How the codebase is built, tested, and maintained. Audience: contributors.
 - [`security-backlog.md`](engineering/security-backlog.md) — secure SDLC, trust-boundary hardening, release-integrity work
 - [`aspect-skills-plan.md`](engineering/aspect-skills-plan.md) — plan for privacy/compliance, testing, and security agent skills
 - [`coverage.md`](engineering/coverage.md) — the coverage ledger: what actually gets blocked, on which platform, by which layer, and what does not
+- [`flows/`](engineering/flows/README.md) — why each developer flow is built as it is, and what has been tried
 - [`secrets-for-agents.md`](engineering/secrets-for-agents.md) — proposal: how agent-run end-to-end work gets credentials without `.env` files
 
 ### [`decisions/`](decisions/)
@@ -41,6 +42,10 @@ Architecture Decision Records — one file per significant discrete choice. Reco
 ### [`components/`](components/)
 
 One folder per component, indexed in [`components/README.md`](components/README.md). Each has its own `README.md` (code location, status, decisions, what to read for which task), a `plan.md` (build order and step markers), a `steps/` ledger (one file per step), and, for large components, a `modules/` folder with one specification per module. Start from the index, not from a plan.
+
+### [`flows/`](flows/)
+
+Runtime behaviour traced step by step, per OS, with failure modes, threats, data handling and assumptions. Written with the `flow-docs` skill.
 
 ### [`status/`](status/)
 
@@ -56,7 +61,7 @@ Per-package current state, one file per package, named `<area>-<package>.md`. Th
 | A module's specification                     | `components/<component>/modules/`                                               |
 | What exists today and what is verified       | [`status/`](status/), then [`engineering/coverage.md`](engineering/coverage.md) |
 | Why a design choice was made                 | [`decisions/README.md`](decisions/README.md)                                    |
-| How a runtime behaviour plays out            | [`product/flows/`](product/flows/)                                              |
+| How a runtime behaviour plays out            | [`flows/`](flows/), then the older [`product/flows/`](product/flows/)           |
 | Cross-component design                       | [`architecture/overview.md`](architecture/overview.md)                          |
 
 Old review records and superseded snapshots live in a component's `archive/` folder and are not current state. The root [`PLAN.md`](../PLAN.md) is the original vision roadmap; it predates the component plans and is not a build order.
