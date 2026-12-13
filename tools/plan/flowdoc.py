@@ -227,7 +227,7 @@ def _pending(flow: Path) -> list[str]:
     if not readme.exists():
         return []
     listed, inside = [], False
-    for line in readme.read_text(encoding="utf-8").splitlines():
+    for _, line in _lines_outside_fences(readme.read_text(encoding="utf-8")):
         if line.startswith("## "):
             inside = line[3:].strip() == PENDING
         elif inside and line.startswith("- "):
@@ -269,9 +269,12 @@ def _check_grid(
                 yield f"{path}: [{row}] {column}: column missing"
                 continue
             value = table[row][column]
-            names = value if isinstance(value, list) else [value]
-            if not names or not all(isinstance(n, str) and n for n in names):
+            if value == "" or value == []:
                 yield f"{path}: [{row}] {column}: empty"
+                continue
+            names = value if isinstance(value, list) else [value]
+            if not all(isinstance(n, str) and n for n in names):
+                yield f"{path}: [{row}] {column}: not a finding name or a list of them"
                 continue
             for name in names:
                 if name.startswith(("n/a", "embargoed")):
@@ -310,11 +313,18 @@ def _check_test(root: Path, block: Block):
     if test in ("none", "unchecked"):
         return
     path, separator, name = test.strip("`").partition("::")
-    target = root / path
-    if not separator or not name or not target.is_file():
-        yield f"{where}: Test `{test}` is not `path::name` in an existing file"
-    elif not re.search(rf"\b{re.escape(name)}\b", target.read_text(encoding="utf-8")):
-        yield f"{where}: Test `{name}` is not in {path}"
+    target = (root / path).resolve()
+    if (
+        not separator
+        or not name
+        or not target.is_relative_to(Path(root).resolve())
+        or not target.is_file()
+    ):
+        yield f"{where}: Test `{test}` is not `path::name` in a file of this repository"
+        return
+    definition = rf"\b(def|fn|fun|func)\s+`?{re.escape(name)}(?!\w)"
+    if not re.search(definition, target.read_text(encoding="utf-8", errors="replace")):
+        yield f"{where}: Test `{name}` is not defined in {path}"
 
 
 def _findings(flow: Path) -> list[tuple[Block, tuple[str, ...]]]:
@@ -413,7 +423,7 @@ def _check_flow(root: Path, flow: Path):
     pending = _pending(flow)
     unfinished = set()
     for name, rows, columns in owed:
-        page = f"{name.split('.')[0]}.md"
+        page = f"{name.rsplit('.', 2)[0]}.md"
         for problem in _check_grid(flow / "grid" / name, rows, columns, findings, named):
             if page in pending and problem.endswith(": empty"):
                 unfinished.add(page)

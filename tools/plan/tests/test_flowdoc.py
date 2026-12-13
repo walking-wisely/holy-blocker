@@ -497,7 +497,18 @@ class TestReferenceTest(FlowCase):
 
     def test_name_must_be_in_the_file(self):
         (self.root / "src/thing.py").write_text("def test_other(): pass\n")
-        self.assertIn("is not in", self.handled("src/thing.py::test_snapshot")[0])
+        self.assertIn("is not defined", self.handled("src/thing.py::test_snapshot")[0])
+
+    def test_a_mention_is_not_a_test(self):
+        (self.root / "src/thing.py").write_text("# test_snapshot\n")
+        self.assertIn("is not defined", self.handled("src/thing.py::test_snapshot")[0])
+
+    def test_file_must_be_in_the_repository(self):
+        self.assertIn("this repository", self.handled("/etc/hosts::localhost")[0])
+
+    def test_binary_file_is_reported_not_raised(self):
+        (self.root / "src/thing.py").write_bytes(b"\x89PNG\xff")
+        self.assertIn("is not defined", self.handled("src/thing.py::x")[0])
 
     def test_existing_test_passes(self):
         (self.root / "src/thing.py").write_text("def test_snapshot(): pass\n")
