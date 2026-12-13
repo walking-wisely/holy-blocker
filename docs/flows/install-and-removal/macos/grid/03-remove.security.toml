@@ -1,0 +1,55 @@
+["Stop the daemon"]
+spoofing = "Another program can take the proxy port if removal leaves the services pointing at it"
+tampering = "n/a: the job file and the system launchd domain are writable only by root, so no unprivileged party can redirect the unload"
+repudiation = "Nothing says that network filtering has stopped"
+information-disclosure = "n/a: unloading reads no data and only removes a job file that holds fixed paths"
+denial-of-service = "A stop during a proxy restart can outlast launchd's patience and leave the settings unrestored"
+elevation-of-privilege = "On a development machine any program of the developer's account can unload the daemon without a password"
+
+["Put the network settings back"]
+spoofing = "n/a: there is no peer; the code runs networksetup by absolute path and reads a file in a root-owned folder"
+tampering = "A restart after an unclean stop records our own proxy as the person's settings"
+repudiation = "Turning the system proxy off by hand ends filtering and the daemon does not put it back"
+information-disclosure = "Other accounts can read the earlier proxy settings in the snapshot"
+denial-of-service = ["One service that cannot be restored stops the restore for all the services after it", "Restoring after a change of network location leaves the earlier location routed"]
+elevation-of-privilege = "Restoring by hand runs a possibly replaced binary as root"
+
+["Stop the agent"]
+spoofing = "n/a: nothing connects to the agent or asks who it is, so there is no end to impersonate while it is unloaded"
+tampering = ["The protected person can unload the agent and nothing notices", "Resetting a permission turns off screen protection and only writes a log line"]
+repudiation = "The protected person can unload the agent and nothing notices"
+information-disclosure = "n/a: unloading reads no data and the job file holds paths and two thresholds, no secret"
+denial-of-service = "n/a: the agent holds no network setting or shared resource, so a stop that hangs can only end with the agent killed"
+elevation-of-privilege = "n/a: the unload and the file removal run as the same user as the agent, and nothing more privileged acts"
+
+["Remove the Firefox policy"]
+spoofing = "n/a: there is no peer to impersonate; the command writes a system preference domain through the OS preference service"
+tampering = "n/a: the domain under /Library/Preferences is writable only with administrator rights, so no unprivileged party can change it during the removal"
+repudiation = "n/a: the policy only changes which roots Firefox trusts, never whether it uses the proxy, so removing it cannot weaken filtering"
+information-disclosure = "n/a: the keys read and removed are two on-off switches and any other browser policy, none of which is passed on"
+denial-of-service = "n/a: only root can run it, it takes no unprivileged input and it holds no resource that can be exhausted"
+elevation-of-privilege = "Removing the Firefox policy by hand runs a possibly replaced binary as root"
+
+["Stop trusting the certificate authority"]
+spoofing = "ca-uninstall does not cope with several certificates of one name"
+tampering = ["The admin trust setting may survive the dispatcher's removal", "Deleting the certificate by hand first leaves its trust setting, which ca-uninstall then skips"]
+repudiation = "The dispatcher's certificate removal reports success whatever stopped it"
+information-disclosure = "n/a: only the public certificate and its trust setting are read or removed; the key files are not opened"
+denial-of-service = "Removing the certificate while traffic is still routed breaks HTTPS everywhere"
+elevation-of-privilege = ["Removing the trust by hand runs a possibly replaced binary as root", "Removing the certificate while traffic is still routed breaks HTTPS everywhere"]
+
+["Withdraw the development dispatcher"]
+spoofing = "n/a: sudo admits only the one named user, and the root-owned script can only remove that user's privilege"
+tampering = "n/a: the rule, the dispatcher, the pin and the staged copies are all root-owned, so what stays behind cannot be altered without administrator rights"
+repudiation = "n/a: the dispatcher writes the call and its exit status to a root-owned log"
+information-disclosure = "n/a: revoke reads nothing and the log that stays is readable by root only"
+denial-of-service = "n/a: running it early removes only the password-free route; the daemon and its settings are untouched"
+elevation-of-privilege = "A dispatcher left in place after removal still gives a signing program root with no password"
+
+["Clear what is left behind"]
+spoofing = "A later program can take up the permission grants left behind"
+tampering = "Creating the development signing identity changes access to other signing keys for good"
+repudiation = "Deleting the app is one action that may end protection at the next restart"
+information-disclosure = ["The authority's private key and other files stay unless the person knows to delete them", "The daemon log keeps hosts the person visited after protection is removed", "The agent log keeps a record of blocked content after protection is removed"]
+denial-of-service = "Deleting the app is one action that may end protection at the next restart"
+elevation-of-privilege = ["A later program can take up the permission grants left behind", "A job left behind runs whatever is later put at its program path as root"]

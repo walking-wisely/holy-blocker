@@ -1,0 +1,90 @@
+["Stop the daemon"]
+fails = "The dispatcher reports success when the unload fails and still deletes the job file"
+slow-or-hangs = "A stop during a proxy restart can outlast launchd's patience and leave the settings unrestored"
+runs-twice = "n/a: a second unload changes nothing; the dispatcher ignores the launchctl error and `rm -f` accepts a missing file"
+out-of-order = "n/a: nothing has to precede it, and a stop signal that arrives during start-up is held in a flag until routing finishes, then restores"
+crashes-midway = ["A job file left behind loads the daemon again at the next boot and routes the device again", "A proxy process may outlive a daemon that is killed"]
+dependency-down = "n/a: needs only launchctl and rm, which are part of macOS; the manual route works without the dispatcher"
+bad-input = "n/a: the dispatcher takes no argument and uses a fixed label and path"
+gap-between-steps = "n/a: first removal step, with no earlier step to stall after"
+fails-open-silently = "Nothing says that network filtering has stopped"
+os-revokes-or-kills = "A stop during a proxy restart can outlast launchd's patience and leave the settings unrestored"
+user-bypasses = ["A switch in System Settings may turn the daemon off with one action", "On a development machine any program of the developer's account can unload the daemon without a password"]
+
+["Put the network settings back"]
+fails = "One service that cannot be restored stops the restore for all the services after it"
+slow-or-hangs = "A networksetup call that never returns holds the restore for ever"
+runs-twice = "A snapshot that was not deleted is replayed again later"
+out-of-order = "Restoring while the daemon is still running ends network filtering with no sign"
+crashes-midway = "A restart after an unclean stop records our own proxy as the person's settings"
+dependency-down = ["Restore reports success when it found no snapshot", "One service that cannot be restored stops the restore for all the services after it"]
+bad-input = ["A saved proxy that was switched off or could not be parsed comes back blank", "Proxy authentication is not part of the snapshot", "Restore overwrites settings changed since routing"]
+gap-between-steps = "A daemon that dies without restoring leaves the network pointed at nothing and nothing says to restore"
+fails-open-silently = ["Restoring while the daemon is still running ends network filtering with no sign", "Turning the system proxy off by hand ends filtering and the daemon does not put it back"]
+os-revokes-or-kills = ["A daemon that dies without restoring leaves the network pointed at nothing and nothing says to restore", "A restart after an unclean stop records our own proxy as the person's settings"]
+user-bypasses = "Turning the system proxy off by hand ends filtering and the daemon does not put it back"
+
+["Stop the agent"]
+fails = "The printed unload command targets whoever asks for it rather than the protected user"
+slow-or-hangs = "n/a: the agent keeps no state a forced kill could damage, and no other removal step waits for it"
+runs-twice = "n/a: a second unload only returns a launchctl error and the file is already gone"
+out-of-order = "n/a: it shares no file or setting with the other removal steps"
+crashes-midway = "An agent file left behind starts the agent again at the next login"
+dependency-down = "n/a: unloading and deleting need only launchctl and the file system, even with the app gone"
+bad-input = "The printed unload command targets whoever asks for it rather than the protected user"
+gap-between-steps = "Removing the daemon leaves the agent running and reading the screen"
+fails-open-silently = "The protected person can unload the agent and nothing notices"
+os-revokes-or-kills = "An agent file left behind starts the agent again at the next login"
+user-bypasses = "The protected person can unload the agent and nothing notices"
+
+["Remove the Firefox policy"]
+fails = "Without root the policy removal fails with an error"
+slow-or-hangs = "n/a: a local preference call that no process waits on; only the person at the terminal sees it"
+runs-twice = "n/a: a second run finds no key of ours; other certificate policies are rewritten unchanged"
+out-of-order = "Removing the Firefox policy while traffic is still routed breaks HTTPS in Firefox"
+crashes-midway = "A crash during the policy rewrite may drop other administrators' policies"
+dependency-down = "firefox-untrust succeeds without doing anything when the preferences cannot be read"
+bad-input = "Removal does not put back a Firefox policy that existed before installing"
+gap-between-steps = "A removal that skips Firefox leaves the policy behind"
+fails-open-silently = "n/a: without the policy Firefox refuses the proxy's certificates, which blocks pages and lets nothing through unfiltered"
+os-revokes-or-kills = "n/a: the command holds no grant and runs briefly; a kill during it is the crashes-midway case"
+user-bypasses = "A standard account may be able to override the Firefox policy with its own preference"
+
+["Stop trusting the certificate authority"]
+fails = ["The dispatcher's certificate removal reports success whatever stopped it", "The admin trust setting may survive the dispatcher's removal"]
+slow-or-hangs = "Changing admin trust settings may wait for an authorization nobody can give"
+runs-twice = "A removal interrupted after untrusting may not be finishable by ca-uninstall"
+out-of-order = "Removing the certificate while traffic is still routed breaks HTTPS everywhere"
+crashes-midway = "A removal interrupted after untrusting may not be finishable by ca-uninstall"
+dependency-down = "ca-uninstall removes nothing without the matching certificate file"
+bad-input = "ca-uninstall does not cope with several certificates of one name"
+gap-between-steps = "A removal that stops before the certificate step leaves a trusted authority and its key"
+fails-open-silently = "n/a: without the trust, intercepted connections fail instead of passing unfiltered"
+os-revokes-or-kills = "n/a: the commands hold no grant and run briefly; a kill during them is the crashes-midway case"
+user-bypasses = "Removing the certificate while traffic is still routed breaks HTTPS everywhere"
+
+["Withdraw the development dispatcher"]
+fails = "A revoke that fails leaves the rule and returns the error"
+slow-or-hangs = "n/a: removes one local file"
+runs-twice = "n/a: with the rule gone a second call only asks for a password, and `rm -f` accepts a missing file"
+out-of-order = "Revoking early leaves the remaining cleanup needing a password"
+crashes-midway = "n/a: a single file removal has no halfway state"
+dependency-down = "n/a: needs only rm"
+bad-input = "n/a: `revoke` takes no argument and the usage check rejects any"
+gap-between-steps = "A rule that is never revoked stays after removal"
+fails-open-silently = "n/a: revoke removes the same fixed path install.sh writes and returns an rm error, so the rule cannot stay while revoke reports success"
+os-revokes-or-kills = "n/a: an OS upgrade dropping the rule reaches the same end state as this step"
+user-bypasses = "n/a: it only gives up a privilege and switches nothing off"
+
+["Clear what is left behind"]
+fails = "The authority's private key and other files stay unless the person knows to delete them"
+slow-or-hangs = "n/a: not built, and nothing automated waits on a hand deletion"
+runs-twice = "n/a: deleting what is already gone changes nothing"
+out-of-order = ["Deleting the state folder before restoring loses the only record of the person's settings", "Deleting the app first removes the restore and untrust commands", "Deleting the proxy before the daemon is stopped can leave the network pointed at nothing"]
+crashes-midway = "The authority's private key and other files stay unless the person knows to delete them"
+dependency-down = "Deleting the app first removes the restore and untrust commands"
+bad-input = "n/a: not built, so nothing parses input"
+gap-between-steps = ["The authority's private key and other files stay unless the person knows to delete them", "Permission grants and the signing identity stay after the app is gone"]
+fails-open-silently = "Deleting the app is one action that may end protection at the next restart"
+os-revokes-or-kills = "n/a: no process of ours runs this step, so there is nothing to suspend, kill or revoke"
+user-bypasses = "Deleting the app is one action that may end protection at the next restart"
