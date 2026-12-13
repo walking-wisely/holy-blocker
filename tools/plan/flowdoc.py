@@ -285,6 +285,23 @@ def _check_fields(block: Block, required: tuple[str, ...], allowed: dict[str, tu
         yield f"{where}: accept needs a Reason"
 
 
+def _check_test(root: Path, block: Block):
+    where = f"{block.page}: {block.name}"
+    test = block.fields.get("Test")
+    if not test:
+        if block.fields.get("Handling") in ("handled", "partially handled"):
+            yield f"{where}: no Test (`path::name`, or `none`)"
+        return
+    if test == "none":
+        return
+    path, separator, name = test.strip("`").partition("::")
+    target = root / path
+    if not separator or not name or not target.is_file():
+        yield f"{where}: Test `{test}` is not `path::name` in an existing file"
+    elif not re.search(rf"\b{re.escape(name)}\b", target.read_text(encoding="utf-8")):
+        yield f"{where}: Test `{name}` is not in {path}"
+
+
 def _findings(flow: Path) -> list[tuple[Block, tuple[str, ...]]]:
     found = [(b, FAILURE_FIELDS) for phase in _phases(flow) for b in _blocks(phase)]
     found += [(b, HOP_FIELDS) for b in _blocks(flow / "hops.md")]
@@ -360,6 +377,7 @@ def _check_flow(root: Path, flow: Path):
             yield f"{block.page}: {block.name}: finding name used twice"
         findings[block.name] = _place(block)
         yield from _check_fields(block, required, FINDING_VALUES)
+        yield from _check_test(root, block)
         where = f"{block.page}: {block.name}"
         if block.fields.get("Handling") != "handled" and not block.fields.get("Verdict"):
             yield f"{where}: no Verdict"
@@ -407,12 +425,25 @@ def queue(root: Path) -> list[str]:
     return waiting
 
 
+def coverage(root: Path) -> list[str]:
+    return [
+        "\t".join((
+            block.fields.get("Handling", "?"),
+            block.fields.get("Test", "-"),
+            f"{block.page.relative_to(root).as_posix()}: {block.name}",
+        ))
+        for flow in flows(root)
+        for block, _ in _findings(flow)
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="flowdoc")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("scaffold").add_argument("flow", type=Path)
     commands.add_parser("check")
     commands.add_parser("queue")
+    commands.add_parser("coverage")
     args = parser.parse_args(argv)
 
     if args.command == "scaffold":
@@ -427,6 +458,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "queue":
         print("\n".join(queue(ROOT)) or "nothing awaits a verdict")
+        return 0
+    if args.command == "coverage":
+        print("\n".join(coverage(ROOT)) or "no findings")
         return 0
     problems = check(ROOT)
     for problem in problems:

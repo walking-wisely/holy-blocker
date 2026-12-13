@@ -416,7 +416,7 @@ class CheckFindingTest(FlowCase):
     def test_handled_needs_no_verdict(self):
         self.edit_phase(
             "Handling: not handled\n- Evidence: code-read\n- Detection: none\n- Verdict: undecided",
-            "Handling: handled\n- Evidence: code-read\n- Detection: none",
+            "Handling: handled\n- Evidence: code-read\n- Detection: none\n- Test: none",
         )
         self.assertEqual(self.problems(), [])
 
@@ -480,6 +480,28 @@ class CheckAssumptionTest(FlowCase):
     def test_unverified_needs_none(self):
         self.assumption("- Status: unverified\n- Basis: docs\n- Breaks: scanned\n")
         self.assertEqual(self.problems(), [])
+
+
+class TestReferenceTest(FlowCase):
+    def handled(self, test):
+        line = f"- Test: {test}\n" if test else ""
+        page = self.flow / "01-start.md"
+        page.write_text(page.read_text().replace("not handled\n", f"handled\n{line}"))
+        return [p for p in flowdoc.check(self.root) if "Test" in p]
+
+    def test_handled_needs_a_test_line(self):
+        self.assertIn("no Test", self.handled(None)[0])
+
+    def test_none_is_an_answer(self):
+        self.assertEqual(self.handled("none"), [])
+
+    def test_name_must_be_in_the_file(self):
+        (self.root / "src/thing.py").write_text("def test_other(): pass\n")
+        self.assertIn("is not in", self.handled("src/thing.py::test_snapshot")[0])
+
+    def test_existing_test_passes(self):
+        (self.root / "src/thing.py").write_text("def test_snapshot(): pass\n")
+        self.assertEqual(self.handled("src/thing.py::test_snapshot"), [])
 
 
 class QueueTest(FlowCase):
