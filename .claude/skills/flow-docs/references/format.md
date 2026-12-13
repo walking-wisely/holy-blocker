@@ -62,8 +62,11 @@ A phase file has at least one step. `##` is only for steps in a phase file. `###
 Verdict. `accept` needs a `- Reason:`.
 
 A `handled` or `partially handled` finding, on any page, needs `- Test:`: `path::test_name` for
-the test that would fail if the handling broke, or `none`. `flowdoc coverage` lists every finding
+the test that would fail if the handling broke, `none`, or `unchecked` if nobody has looked. `flowdoc coverage` lists every finding
 with its handling and test.
+
+An OS `README.md` may list pages under `## Not analysed yet`, one `- 01-phase.md` per line. Their
+grid cells may stay empty until the analysis is done, and the page comes off the list then.
 
 ## states.md
 

@@ -45,6 +45,7 @@ STRIDE = (
 PAGES = ("README.md", "states.md", "hops.md", "assumptions.md", "data.md", "security.md")
 PARENT_SECTIONS = ("Invariants", "Attackers")
 SHARED = "shared"
+PENDING = "Not analysed yet"
 SHARED_SECTIONS = ("Guarantees", "Requires from callers")
 HANDLING = ("handled", "partially handled", "not handled")
 EVIDENCE = ("observed", "code-read", "untested")
@@ -220,6 +221,20 @@ def _place(block: Block) -> str:
     return block.fields.get("Step") or block.section
 
 
+def _pending(flow: Path) -> list[str]:
+    """The pages listed under `## Not analysed yet`, whose grid cells may be empty."""
+    readme = flow / "README.md"
+    if not readme.exists():
+        return []
+    listed, inside = [], False
+    for line in readme.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            inside = line[3:].strip() == PENDING
+        elif inside and line.startswith("- "):
+            listed.append(line[2:].strip().strip("`"))
+    return listed
+
+
 def _check_grid(
     path: Path,
     rows: list[str],
@@ -292,7 +307,7 @@ def _check_test(root: Path, block: Block):
         if block.fields.get("Handling") in ("handled", "partially handled"):
             yield f"{where}: no Test (`path::name`, or `none`)"
         return
-    if test == "none":
+    if test in ("none", "unchecked"):
         return
     path, separator, name = test.strip("`").partition("::")
     target = root / path
@@ -395,8 +410,18 @@ def _check_flow(root: Path, flow: Path):
 
     named: set[tuple[str, str, str]] = set()
     owed = _grids(flow)
+    pending = _pending(flow)
+    unfinished = set()
     for name, rows, columns in owed:
-        yield from _check_grid(flow / "grid" / name, rows, columns, findings, named)
+        page = f"{name.split('.')[0]}.md"
+        for problem in _check_grid(flow / "grid" / name, rows, columns, findings, named):
+            if page in pending and problem.endswith(": empty"):
+                unfinished.add(page)
+            else:
+                yield problem
+    for page in pending:
+        if page not in unfinished:
+            yield f"{flow / 'README.md'}: `{page}` is listed as not analysed but owes no cell"
     for path in sorted((flow / "grid").glob("*.toml")):
         if path.name not in {name for name, _, _ in owed}:
             yield f"{path}: no phase or hops page owes this grid"

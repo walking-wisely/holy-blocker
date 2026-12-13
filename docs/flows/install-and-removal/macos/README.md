@@ -48,3 +48,9 @@ Also: [states](states.md), [hops](hops.md).
   `build-ffi.sh`, `test.sh`, `Package.swift`.
 - Test bodies. Test names only.
 - `docs/status/native-modules-mac-daemon.md` and the mac-daemon plan, beyond searches and step files.
+
+## Not analysed yet
+
+- `01-install.md`
+- `02-start.md`
+- `hops.md`

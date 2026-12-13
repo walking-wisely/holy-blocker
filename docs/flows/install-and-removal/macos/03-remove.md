@@ -47,6 +47,7 @@ flows.
 - Class: crashes-midway
 - Fails: closed
 - Handling: partially handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: none. `daemon-bootout` deletes the file after unloading, but an interruption between the two, or a manual `bootout` alone, leaves a `RunAtLoad` job. `launchd-plist` prints the unload command and says nothing about the file. If the certificate has been removed by then, HTTPS fails.
 - Verdict: undecided
@@ -179,6 +180,7 @@ flows.
 - Class: gap-between-steps
 - Fails: closed
 - Handling: partially handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: none beyond the network not working. While the job stays loaded `KeepAlive` starts the daemon again; if it is unloaded, disabled or cannot start, someone has to know to run `proxy-restore`. A `run` started in a terminal handles only SIGINT and SIGTERM, so closing the window is one way there.
 - Breaks: 2
@@ -263,6 +265,7 @@ flows.
 - Class: fails
 - Fails: neither
 - Handling: handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: a failed preference synchronise throws, and the command exits with `firefox-untrust failed`.
 
@@ -380,6 +383,7 @@ flows.
 - Class: bad-input
 - Fails: neither
 - Handling: partially handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: the `state:` line printed afterwards, or `ca-status`. It untrusts the certificate in the file and then asks to delete by name once, without checking that both are the same certificate. Older ones can stay trusted. `ca-remove` loops over all of them on the development route.
 - Breaks: 5, 6
@@ -417,6 +421,7 @@ flows.
 - Class: out-of-order
 - Fails: neither
 - Handling: partially handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: `sudo` asks for a password. An administrator can still run the dispatcher; an unattended session cannot, and the daemon and certificate stay.
 - Verdict: undecided
@@ -435,6 +440,7 @@ flows.
 - Class: fails
 - Fails: neither
 - Handling: handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: a non-zero exit. A failing `rm`, or a failing log write before it, stops the command.
 

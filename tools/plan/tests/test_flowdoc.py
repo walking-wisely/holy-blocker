@@ -504,6 +504,24 @@ class TestReferenceTest(FlowCase):
         self.assertEqual(self.handled("src/thing.py::test_snapshot"), [])
 
 
+class PendingPageTest(FlowCase):
+    def pend(self, page):
+        readme = self.flow / "README.md"
+        readme.write_text(readme.read_text() + f"\n## Not analysed yet\n\n- `{page}`\n")
+        return flowdoc.check(self.root)
+
+    def test_listed_page_may_have_empty_cells(self):
+        flowdoc.scaffold(self.flow)
+        before = [p for p in flowdoc.check(self.root) if "01-start" in p and p.endswith("empty")]
+        after = [p for p in self.pend("01-start.md") if "01-start" in p and p.endswith("empty")]
+        self.assertTrue(before)
+        self.assertEqual(after, [])
+
+    def test_page_owing_nothing_must_be_unlisted(self):
+        self.fill()
+        self.assertTrue(any("owes no cell" in p for p in self.pend("01-start.md")))
+
+
 class QueueTest(FlowCase):
     def test_lists_only_undecided(self):
         self.write(

@@ -108,6 +108,7 @@ bypass list, which can name internal hosts.
 
 - Step: Put the network settings back
 - Handling: partially handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: none
 - Verdict: undecided

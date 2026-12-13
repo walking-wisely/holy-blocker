@@ -208,6 +208,7 @@ keychain, not only ours, and nothing records or reverses it.
 - Attacker: another program on the device, running as the developer
 - Breaks: 4
 - Handling: partially handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: the dispatcher log records the staging, not what was staged
 - Verdict: undecided
@@ -223,6 +224,7 @@ keychain. The privilege boundary decision records this limit for the development
 - Attacker: another program on the device, running as the developer
 - Breaks: 4
 - Handling: partially handled
+- Test: unchecked
 - Evidence: untested
 - Detection: the dispatcher log shows a rejected `stage-proxy`
 - Verdict: undecided
@@ -267,6 +269,7 @@ HTTPS while traffic is routed.
 - Attacker: another program on the device, or whoever tampers with the shipped app or proxy
 - Breaks: 4
 - Handling: partially handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: none
 - Verdict: undecided
@@ -313,6 +316,7 @@ protection started or stopped.
 - Attacker: another program on the device
 - Breaks: 5
 - Handling: partially handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: none
 - Verdict: undecided
@@ -344,6 +348,7 @@ reports trusted.
 - Attacker: another program, or the protected person on a standard account
 - Breaks: 5
 - Handling: partially handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: none
 - Verdict: undecided
@@ -358,6 +363,7 @@ who can read the key can sign certificates this machine trusts.
 - Attacker: none needed
 - Breaks: 1, 2
 - Handling: partially handled
+- Test: unchecked
 - Evidence: untested
 - Detection: certificate errors in the browser
 - Verdict: undecided
@@ -393,6 +399,7 @@ proxy exits, then bind the port during the restart delay (the exhaustion is unte
 - Attacker: whoever can write the installed app
 - Breaks: 3
 - Handling: partially handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: none
 - Verdict: undecided
@@ -423,6 +430,7 @@ too. That the log file is readable by other accounts is untested.
 - Attacker: another program on the device
 - Breaks: 2
 - Handling: partially handled
+- Test: unchecked
 - Evidence: code-read
 - Detection: restart lines in the daemon log
 - Verdict: undecided
