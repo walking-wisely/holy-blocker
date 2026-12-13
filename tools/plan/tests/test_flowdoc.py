@@ -416,7 +416,7 @@ class CheckFindingTest(FlowCase):
     def test_handled_needs_no_verdict(self):
         self.edit_phase(
             "Handling: not handled\n- Evidence: code-read\n- Detection: none\n- Verdict: undecided",
-            "Handling: handled\n- Evidence: code-read\n- Detection: none",
+            "Handling: handled\n- Evidence: code-read\n- Detection: none\n- Test: none",
         )
         self.assertEqual(self.problems(), [])
 
@@ -480,6 +480,57 @@ class CheckAssumptionTest(FlowCase):
     def test_unverified_needs_none(self):
         self.assumption("- Status: unverified\n- Basis: docs\n- Breaks: scanned\n")
         self.assertEqual(self.problems(), [])
+
+
+class TestReferenceTest(FlowCase):
+    def handled(self, test):
+        line = f"- Test: {test}\n" if test else ""
+        page = self.flow / "01-start.md"
+        page.write_text(page.read_text().replace("not handled\n", f"handled\n{line}"))
+        return [p for p in flowdoc.check(self.root) if "Test" in p]
+
+    def test_handled_needs_a_test_line(self):
+        self.assertIn("no Test", self.handled(None)[0])
+
+    def test_none_is_an_answer(self):
+        self.assertEqual(self.handled("none"), [])
+
+    def test_name_must_be_in_the_file(self):
+        (self.root / "src/thing.py").write_text("def test_other(): pass\n")
+        self.assertIn("is not defined", self.handled("src/thing.py::test_snapshot")[0])
+
+    def test_a_mention_is_not_a_test(self):
+        (self.root / "src/thing.py").write_text("# test_snapshot\n")
+        self.assertIn("is not defined", self.handled("src/thing.py::test_snapshot")[0])
+
+    def test_file_must_be_in_the_repository(self):
+        self.assertIn("this repository", self.handled("/etc/hosts::localhost")[0])
+
+    def test_binary_file_is_reported_not_raised(self):
+        (self.root / "src/thing.py").write_bytes(b"\x89PNG\xff")
+        self.assertIn("is not defined", self.handled("src/thing.py::x")[0])
+
+    def test_existing_test_passes(self):
+        (self.root / "src/thing.py").write_text("def test_snapshot(): pass\n")
+        self.assertEqual(self.handled("src/thing.py::test_snapshot"), [])
+
+
+class PendingPageTest(FlowCase):
+    def pend(self, page):
+        readme = self.flow / "README.md"
+        readme.write_text(readme.read_text() + f"\n## Not analysed yet\n\n- `{page}`\n")
+        return flowdoc.check(self.root)
+
+    def test_listed_page_may_have_empty_cells(self):
+        flowdoc.scaffold(self.flow)
+        before = [p for p in flowdoc.check(self.root) if "01-start" in p and p.endswith("empty")]
+        after = [p for p in self.pend("01-start.md") if "01-start" in p and p.endswith("empty")]
+        self.assertTrue(before)
+        self.assertEqual(after, [])
+
+    def test_page_owing_nothing_must_be_unlisted(self):
+        self.fill()
+        self.assertTrue(any("owes no cell" in p for p in self.pend("01-start.md")))
 
 
 class QueueTest(FlowCase):

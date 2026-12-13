@@ -1,0 +1,39 @@
+["Register the daemon"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""
+
+["Start the proxy"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""
+
+["Route traffic through the proxy"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""
+
+["Register the agent"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""
+
+["Grant the agent its permissions"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""

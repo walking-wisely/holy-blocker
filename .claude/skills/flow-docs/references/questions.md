@@ -42,7 +42,10 @@ A floor, not a limit. A finding no question asks for is still a finding.
 
 ## Attackers
 
-- The protected person on a standard account. A local administrator is out of scope.
+- The protected person on a standard account.
+- The protected person as an administrator in solo use. Against them we claim only resistance to
+  impulse, never prevention: record what an obvious single action defeats. What needs admin rights
+  and deliberate work, such as reading the source or writing commands, is not a finding.
 - A hostile website or server.
 - Another program on the device.
 - Someone on the network.

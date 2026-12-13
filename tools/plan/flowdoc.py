@@ -45,6 +45,7 @@ STRIDE = (
 PAGES = ("README.md", "states.md", "hops.md", "assumptions.md", "data.md", "security.md")
 PARENT_SECTIONS = ("Invariants", "Attackers")
 SHARED = "shared"
+PENDING = "Not analysed yet"
 SHARED_SECTIONS = ("Guarantees", "Requires from callers")
 HANDLING = ("handled", "partially handled", "not handled")
 EVIDENCE = ("observed", "code-read", "untested")
@@ -220,6 +221,20 @@ def _place(block: Block) -> str:
     return block.fields.get("Step") or block.section
 
 
+def _pending(flow: Path) -> list[str]:
+    """The pages listed under `## Not analysed yet`, whose grid cells may be empty."""
+    readme = flow / "README.md"
+    if not readme.exists():
+        return []
+    listed, inside = [], False
+    for _, line in _lines_outside_fences(readme.read_text(encoding="utf-8")):
+        if line.startswith("## "):
+            inside = line[3:].strip() == PENDING
+        elif inside and line.startswith("- "):
+            listed.append(line[2:].strip().strip("`"))
+    return listed
+
+
 def _check_grid(
     path: Path,
     rows: list[str],
@@ -254,9 +269,12 @@ def _check_grid(
                 yield f"{path}: [{row}] {column}: column missing"
                 continue
             value = table[row][column]
-            names = value if isinstance(value, list) else [value]
-            if not names or not all(isinstance(n, str) and n for n in names):
+            if value == "" or value == []:
                 yield f"{path}: [{row}] {column}: empty"
+                continue
+            names = value if isinstance(value, list) else [value]
+            if not all(isinstance(n, str) and n for n in names):
+                yield f"{path}: [{row}] {column}: not a finding name or a list of them"
                 continue
             for name in names:
                 if name.startswith(("n/a", "embargoed")):
@@ -283,6 +301,30 @@ def _check_fields(block: Block, required: tuple[str, ...], allowed: dict[str, tu
             yield f"{where}: {key} `{value}` is not one of {', '.join(values)}"
     if block.fields.get("Verdict") == "accept" and not block.fields.get("Reason"):
         yield f"{where}: accept needs a Reason"
+
+
+def _check_test(root: Path, block: Block):
+    where = f"{block.page}: {block.name}"
+    test = block.fields.get("Test")
+    if not test:
+        if block.fields.get("Handling") in ("handled", "partially handled"):
+            yield f"{where}: no Test (`path::name`, or `none`)"
+        return
+    if test in ("none", "unchecked"):
+        return
+    path, separator, name = test.strip("`").partition("::")
+    target = (root / path).resolve()
+    if (
+        not separator
+        or not name
+        or not target.is_relative_to(Path(root).resolve())
+        or not target.is_file()
+    ):
+        yield f"{where}: Test `{test}` is not `path::name` in a file of this repository"
+        return
+    definition = rf"\b(def|fn|fun|func)\s+`?{re.escape(name)}(?!\w)"
+    if not re.search(definition, target.read_text(encoding="utf-8", errors="replace")):
+        yield f"{where}: Test `{name}` is not defined in {path}"
 
 
 def _findings(flow: Path) -> list[tuple[Block, tuple[str, ...]]]:
@@ -360,6 +402,7 @@ def _check_flow(root: Path, flow: Path):
             yield f"{block.page}: {block.name}: finding name used twice"
         findings[block.name] = _place(block)
         yield from _check_fields(block, required, FINDING_VALUES)
+        yield from _check_test(root, block)
         where = f"{block.page}: {block.name}"
         if block.fields.get("Handling") != "handled" and not block.fields.get("Verdict"):
             yield f"{where}: no Verdict"
@@ -377,8 +420,18 @@ def _check_flow(root: Path, flow: Path):
 
     named: set[tuple[str, str, str]] = set()
     owed = _grids(flow)
+    pending = _pending(flow)
+    unfinished = set()
     for name, rows, columns in owed:
-        yield from _check_grid(flow / "grid" / name, rows, columns, findings, named)
+        page = f"{name.rsplit('.', 2)[0]}.md"
+        for problem in _check_grid(flow / "grid" / name, rows, columns, findings, named):
+            if page in pending and problem.endswith(": empty"):
+                unfinished.add(page)
+            else:
+                yield problem
+    for page in pending:
+        if page not in unfinished:
+            yield f"{flow / 'README.md'}: `{page}` is listed as not analysed but owes no cell"
     for path in sorted((flow / "grid").glob("*.toml")):
         if path.name not in {name for name, _, _ in owed}:
             yield f"{path}: no phase or hops page owes this grid"
@@ -407,12 +460,25 @@ def queue(root: Path) -> list[str]:
     return waiting
 
 
+def coverage(root: Path) -> list[str]:
+    return [
+        "\t".join((
+            block.fields.get("Handling", "?"),
+            block.fields.get("Test", "-"),
+            f"{block.page.relative_to(root).as_posix()}: {block.name}",
+        ))
+        for flow in flows(root)
+        for block, _ in _findings(flow)
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="flowdoc")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("scaffold").add_argument("flow", type=Path)
     commands.add_parser("check")
     commands.add_parser("queue")
+    commands.add_parser("coverage")
     args = parser.parse_args(argv)
 
     if args.command == "scaffold":
@@ -427,6 +493,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "queue":
         print("\n".join(queue(ROOT)) or "nothing awaits a verdict")
+        return 0
+    if args.command == "coverage":
+        print("\n".join(coverage(ROOT)) or "no findings")
         return 0
     problems = check(ROOT)
     for problem in problems:

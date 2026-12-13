@@ -1,0 +1,39 @@
+["Set up the development dispatcher"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""
+
+["Put the app and proxy in place"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""
+
+["Create the certificate authority"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""
+
+["Trust the certificate authority"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""
+
+["Trust the authority in Firefox"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""

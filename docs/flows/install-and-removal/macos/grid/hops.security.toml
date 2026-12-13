@@ -1,0 +1,55 @@
+["Domain list into the app"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""
+
+["Build output into privileged files"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""
+
+["User account to root through the dispatcher"]
+spoofing = "Whatever can sign with the development certificate becomes root"
+tampering = "A staged file swapped for a link after the check may change another file's mode"
+repudiation = "Repeated rejected calls push earlier records out of the dispatcher log"
+information-disclosure = "n/a: no verb prints file contents, the authority key stays in a root-only scratch folder or file, and the log is readable by root only"
+denial-of-service = "A program running as the developer can switch protection off through the dispatcher"
+elevation-of-privilege = ["Whatever can sign with the development certificate becomes root", "A staged file swapped for a link after the check may change another file's mode"]
+
+["Job definition from the app to the dispatcher"]
+spoofing = ""
+tampering = ""
+repudiation = ""
+information-disclosure = ""
+denial-of-service = ""
+elevation-of-privilege = ""
+
+["Job definition to the running daemon"]
+spoofing = "Nothing checks that the program a hand-installed root job runs is ours"
+tampering = "Nothing checks that the program a hand-installed root job runs is ours"
+repudiation = "The daemon's own log lines carry no time"
+information-disclosure = "n/a: the job definition holds a label, fixed paths and a log path, and no secret"
+denial-of-service = "A job whose proxy cannot launch restarts forever without restoring earlier routing"
+elevation-of-privilege = "Nothing checks that the program a hand-installed root job runs is ours"
+
+["Authority files to the proxy and the trust store"]
+spoofing = "Trust is recognised by name, so another certificate of that name passes for ours"
+tampering = "The manual trust command trusts whatever certificate is at the given path"
+repudiation = "n/a: changing the trust or the files needs root, and a mismatch shows as certificate errors, so filtering cannot be weakened unnoticed this way"
+information-disclosure = "Nothing on the manual route keeps the authority's private key unreadable"
+denial-of-service = "The development authority expires after thirty days and nothing says so"
+elevation-of-privilege = "The manual trust command trusts whatever certificate is at the given path"
+
+["Daemon to proxy"]
+spoofing = "Another program on the proxy port receives all routed traffic and the daemon accepts it"
+tampering = "The domain list is verified with keys taken from the same folder"
+repudiation = "Another program on the proxy port receives all routed traffic and the daemon accepts it"
+information-disclosure = "The proxy writes the host of each plain HTTP request into the daemon log"
+denial-of-service = "Any local program can exhaust the proxy, which exits on one failed accept"
+elevation-of-privilege = "The proxy runs as root while handling input from every program and site"
