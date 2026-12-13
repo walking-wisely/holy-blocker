@@ -18,6 +18,8 @@ and attackers on 2026-12-11.
 6. After removing, the device behaves as before installing: the person's own network settings, and
    no certificate, job, rule, grant or private key of ours.
 7. Installing and removing send nothing off the device.
+8. Changing the clock or time zone never ends or shortens a delay or a schedule, and this needs
+   no network.
 
 ## Attackers
 
