@@ -1,0 +1,7 @@
+id = "image-sandbox.debug-frame-capture"
+title = "debug-only opt-in capture of real frames to check false boxes"
+status = "pending"
+evidence = ""
+depends_on = ["image-sandbox.gate-regions"]
+acceptance = "observation"
+verify = "./scripts/test.sh from native-modules/mac-daemon"
