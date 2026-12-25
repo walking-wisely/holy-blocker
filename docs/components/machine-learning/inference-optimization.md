@@ -98,6 +98,12 @@ which records no timing.
 - At fp16 GPU precision the output is NaN, for every variant, while fp32 precision matches PyTorch.
   This is on the emulator's OpenGL delegate; whether a phone's OpenCL delegate does the same is
   unknown, and it decides whether the faster precision is usable.
+- The cause on the emulator is overflow in LayerNorm, which the converter writes as separate
+  operators. The first one to fail is inside block 0's MLP: a deviation of 485 squares to 235,000,
+  above float16's largest value of 65,504. A LayerNorm that divides each row by its largest
+  deviation before squaring (`fp16trace.py fix`, `rank4` only) stays on the delegate in full, and
+  its probabilities at fp16 GPU precision differ from PyTorch fp32 by at most 2.1e-5 on four
+  synthetic inputs. Its latency has not been measured.
 - On the Mac's CPU with 4 threads, LiteRT took 1.1 times as long as PyTorch for the model as
   published. `rank4` took 0.81 times as long as that published-model conversion, and the per-head
   rewrite 1.14 times as long. None of this predicts a phone.

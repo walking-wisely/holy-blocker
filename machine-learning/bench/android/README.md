@@ -72,6 +72,26 @@ from SDK 2.50. No NPU path has been run on hardware.
 - **`host`** times are Mac CPU times. They show what the format costs against PyTorch on the same
   cores, not what a phone does.
 
+## Float16 trace
+
+`fp16trace.py` looks for the operator where a converted model stops working in float16.
+
+```sh
+uv run --locked python fp16trace.py mac                       # emulated float16 on this Mac
+uv run --locked python fp16trace.py device --serial <serial> --op 81 --op 82
+uv run --locked python fp16trace.py fix                       # convert with the scaled LayerNorm
+```
+
+`mac` runs the graph operator by operator beside float32: `ieee`, `ftz` (subnormals flushed to
+zero), `ftz-sums` (sums also rounded every four terms) and `naive-softmax` (no maximum
+subtracted). `device` cuts the model after each `--op` and runs the piece on the device.
+
+The published graph overflows in the LayerNorm inside block 0's SwiGLU MLP (operator 82 of
+`fp32-rank4`): a deviation of 485 is squared. The emulator's GPU delegate returns NaN there, and
+it reaches the output. `androidbench/scaled_norm.py` divides each row by its largest
+deviation first; `fix` writes `fp32-rank4-scalednorm.tflite` into the cache, and `--model` traces
+it. No timing or phone run of that model exists.
+
 ## Phone settings
 
 - Developer options on, then USB debugging. Accept the computer's key on the phone.

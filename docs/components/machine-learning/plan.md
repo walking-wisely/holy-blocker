@@ -618,7 +618,7 @@ arm64 emulator.
 | `benchmark_model` 2.5.0 runs from `adb shell` without an app | push and run on the emulator | runs on CPU and GPU | **TRUE** on the emulator |
 | The GPU delegate takes the model as converted | partition report of `fp16-fused` | 91 of 1299 nodes; rank-5 RoPE and attention shapes refused | **FALSE** |
 | Without rank-5 tensors it takes the whole model | partition report of `fp16-rank4` | 1156 of 1156 nodes | **TRUE** on the emulator |
-| A delegated model returns the CPU's output | `run_model` output against PyTorch | NaN at fp16 GPU precision | **FALSE** on the emulator, not observed on a phone |
+| A delegated model returns the CPU's output | `run_model` output against PyTorch | NaN at fp16 GPU precision, from a LayerNorm square that overflows | **FALSE** as converted on the emulator, not observed on a phone |
 | TensorFlow's GPU compatibility analyzer predicts the refusals | `Analyzer(gpu_compatibility=True)` 2.22.1 on `fp32-fused` | reports compatible | **FALSE** |
 | `benchmark_model` reports peak memory | its memory block | "Peak memory usage not available"; `run_model` prints `VmHWM` | **FALSE** |
 
