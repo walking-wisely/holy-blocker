@@ -44,16 +44,17 @@ fonts, densities, viewport sizes and scale factors 1 and 2 vary.
 `predictions.json` is `{"<screen id>": [[x, y, width, height], ...]}` with an entry, possibly empty,
 for every screen.
 
-| Figure                   | Definition                                                                        |
-| ------------------------ | --------------------------------------------------------------------------------- |
-| `recall.covered`         | share of pictures with at least 90% of the visible part inside the predictions    |
-| `recall.found`           | share of pictures matched by one box at IoU 0.5 or more                           |
-| `recall_by_size`         | by short side: `tiny` under 64 px, `small` under 160, `medium` under 384, `large` |
-| `screen_recall`          | mean and worst screen, by `covered`                                               |
-| `false_boxes`            | boxes less than half on pictures, split by what they are mostly on                |
-| `area.sent_over_picture` | predicted area divided by visible picture area                                    |
+| Figure                   | Definition                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| `recall.covered`         | share of pictures with at least 90% of the visible part inside the predictions       |
+| `recall.found`           | share of pictures matched by one box at IoU 0.5 or more                              |
+| `recall_by_size`         | by short side: `tiny` under 64 px, `small` under 160, `medium` under 384, `large`    |
+| `screen_recall`          | mean and worst screen, by `covered`                                                  |
+| `false_boxes`            | boxes less than half on pictures and matching none, split by what they are mostly on |
+| `area.sent_over_picture` | predicted area divided by visible picture area                                       |
 
-One box over the whole screen scores full `covered` recall, so read it beside `found` and the area.
+Predicting the truth boxes exactly gives a `sent_over_picture` above 1, because the box of a partly
+hidden picture also holds what hides it. One box over the whole screen scores full `covered` recall, so read it beside `found` and the area.
 
 ## Checks and limits
 

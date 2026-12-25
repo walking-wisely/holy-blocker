@@ -58,7 +58,10 @@ def evaluate(truths: dict, predictions: dict, cover=COVER_THRESHOLD, min_iou=IOU
         if not boxes_area:
             continue
         for box in boxes:
-            if _share(box, everything) >= FALSE_BOX_PICTURE_SHARE:
+            # A hidden picture's bounding box holds little of it and is still the right answer.
+            if _share(box, everything) >= FALSE_BOX_PICTURE_SHARE or any(
+                iou(box, tuple(p["box"])) >= min_iou for p in truth["pictures"]
+            ):
                 continue
             false["total"] += 1
             if _share(box, truth["text"]) >= REGION_SHARE:

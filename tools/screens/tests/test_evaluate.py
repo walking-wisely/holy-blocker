@@ -90,3 +90,10 @@ def test_ignored_slivers_count_neither_way():
 def test_missing_unknown_or_degenerate_predictions_are_errors(preds):
     with pytest.raises(ValueError):
         evaluate({"a": screen()}, preds)
+
+
+def test_the_box_of_a_mostly_hidden_picture_is_not_false():
+    truth = {"a": screen(pictures=[(0, 0, 100, 100)])}
+    truth["a"]["pictures"][0]["visible"] = [[0, 0, 100, 10], [0, 10, 10, 90]]
+    report = evaluate(truth, {"a": [[0, 0, 100, 100]]})
+    assert report["false_boxes"]["total"] == 0
