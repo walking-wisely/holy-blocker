@@ -549,6 +549,12 @@ from this package's `pyproject.toml`, which leaves torch unpinned.
 
 `MLComputePlan` is a prediction. Parity across backends, latency and power are not measured here.
 
+**Observed** in
+[run `20261225T163002Z-796edc4`](../../../machine-learning/bench/results/20261225T163002Z-796edc4/summary.md):
+all four variants convert. The plan puts every operation of both fp16 variants on the accelerator
+under `CPU_AND_GPU` and `CPU_AND_NE`, and of both fp32 variants on the GPU. It reports no fp32
+operation as supported on the Neural Engine.
+
 #### Reference documents
 
 - [Freepik/nsfw_image_detector](https://huggingface.co/Freepik/nsfw_image_detector)
@@ -586,7 +592,7 @@ Run 2026-12-25 on an Apple M5, macOS 27.2.1, coremltools 9.0, torch 2.7.0.
   <!-- step: machine-learning.quantize -->
 6. `export_tflite.py` — implement TFLite export; add `tests/test_export.py` coverage for the TFLite path using a tiny synthetic model.
   <!-- step: machine-learning.export-tflite -->
-7. `bench/` — Core ML conversion and operation placement for Freepik/nsfw_image_detector.
+7. ~~`bench/` — Core ML conversion and operation placement for Freepik/nsfw_image_detector.~~ **Done.**
   <!-- step: machine-learning.bench-ops -->
 
 ## Notes for whoever builds this
