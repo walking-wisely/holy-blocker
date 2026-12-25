@@ -9,6 +9,9 @@ The bench that produces these numbers is in `machine-learning/bench/`. Figures m
 _investigation_ came from one-off scripts, kept in `machine-learning/bench/investigations/` and not
 rerun since they were moved there.
 
+The macOS daemon does not run this model. It tiles at 224 px with another one, so these figures
+describe the candidate, not what ships today.
+
 ## Priority
 
 Run the classifier less often before making each run cheaper. See
@@ -16,10 +19,14 @@ Run the classifier less often before making each run cheaper. See
 
 ## Time per scan
 
+Median of three repeats, from [one bench run](../../../machine-learning/bench/results/20261225T175852Z-a3192fd/summary.md):
+
 | Variant | GPU | Neural Engine |
 | --- | --- | --- |
-| `fp16-fused` | 24.2 ms | 75.9 ms |
-| `fp16-ane` (attention per head, channels first) | 39.5 ms | 58.4 ms |
+| `fp16-fused` | 24.3 ms | 75.9 ms |
+| `fp16-ane` (attention per head, channels first) | 39.4 ms | 58.5 ms |
+
+At fp32 the Neural Engine does not support the operations, per Core ML's compute plan.
 
 Outputs differ from PyTorch fp32 by at most 3e-5 in probability on one synthetic input. PyTorch on
 MPS took 26.7 ms at fp16 (_investigation_).
@@ -35,12 +42,16 @@ One `powermetrics` run at 1 scan/s, GPU plus Neural Engine power minus idle, thr
 | Neural Engine, `fp16-fused` | 0.22 W | 0.22 J |
 | Neural Engine, `fp16-ane` | 0.21 W | 0.21 J |
 
-- Combined chip power could not be used: CPU load from other processes moved it between 1.7 and
-  4.5 W, and subtracting idle gave negative energy.
-- The rails exclude DRAM. The Neural Engine moved about three times more memory per scan than the
-  GPU (_investigation_, includes other processes), so its real advantage is likely smaller. The
-  `battery` stage, which reads whole-machine power, has not been run yet.
-- The rewrite is 23% faster and about 4% cheaper. Time is a poor proxy for energy here.
+- Combined chip power could not be used: other processes moved the CPU rail between 1.7 and 4.5 W,
+  and subtracting idle gave negative energy.
+- The rails exclude DRAM. In the [bench run](../../../machine-learning/bench/results/20261225T175852Z-a3192fd/summary.md), one scan moved about 2.4 to 3.0 GB through the
+  memory controller for `fp16-fused` on the Neural Engine, 0.5 to 0.7 GB for the same variant on the
+  GPU, and 0.3 to 0.7 GB for `fp16-ane` on the Neural Engine (reads plus writes, sampled, includes
+  other processes). So the whole-machine advantage of `fp16-fused` on the Neural Engine is likely
+  smaller than the table shows. The `battery` stage, which reads whole-machine power, has not been
+  run yet.
+- On the rails the rewrite cannot be told apart from `fp16-fused` on the Neural Engine, although it
+  is 23% faster. Time is a poor proxy for energy here.
 
 ## Where the Neural Engine spends its time
 
@@ -71,7 +82,7 @@ chip handles memory.
 
 ## Fewer invocations
 
-Today the macOS daemon calls the image classifier every 500 ms whether or not the screen changed
+Today the macOS daemon calls its image classifier every 500 ms whether or not the screen changed
 (`ScanLoopConfig.imageInterval`); its frame fingerprint gates only text recognition. A scan can also
 be several tiles, each one model pass.
 
