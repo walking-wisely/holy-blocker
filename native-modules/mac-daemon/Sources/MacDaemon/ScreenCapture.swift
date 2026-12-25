@@ -213,6 +213,22 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
     public func start() async throws {
         guard let (display, filter) = try await currentFilter() else { return }
 
+        // Pixel dimensions, not points: `SCDisplay.width`/`.height` are points, which on a 2x
+        // Retina display would capture at half resolution. Fall back to them only if the mode is
+        // unavailable.
+        // See https://developer.apple.com/documentation/coregraphics/cgdisplaymode/pixelwidth.
+        let mode = CGDisplayCopyDisplayMode(display.displayID)
+        let configuration = Self.configuration(
+            width: mode?.pixelWidth ?? display.width, height: mode?.pixelHeight ?? display.height)
+
+        let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
+        try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: captureQueue)
+        try await stream.startCapture()
+        self.stream = stream
+        withLock { health.started() }
+    }
+
+    static func configuration(width: Int, height: Int) -> SCStreamConfiguration {
         let configuration = SCStreamConfiguration()
         // Not a default worth trusting: on macOS 26.5 an unset `pixelFormat` delivers biplanar
         // 420v (YCbCr, 2 planes), not packed BGRA. `PixelBufferCopy.depad` assumes 4 bytes per
@@ -220,30 +236,13 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
         // looks exactly like a missing permission. Ask for BGRA explicitly.
         // See https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/pixelformat.
         configuration.pixelFormat = kCVPixelFormatType_32BGRA
-        // Pixel dimensions, not points: SCStreamConfiguration defaults to point dimensions, which
-        // on a Retina display is half the real resolution and yields a blurry downscale. A wrong
-        // aspect ratio here also silently changes what packages/image-sandbox's
-        // resize-then-centre-crop sees — the same class of error its parity fixture caught on the
-        // Rust side. See SCStreamConfiguration docs.
-        // `SCDisplay.width`/`.height` are themselves **points**, so setting them here does not
-        // avoid the point-vs-pixel trap — it just moves it. On a 2x Retina display that captures
-        // at half resolution. `CGDisplayMode.pixelWidth`/`.pixelHeight` are the backing store's
-        // real pixel dimensions; fall back to points only if the mode is unavailable.
-        // See https://developer.apple.com/documentation/coregraphics/cgdisplaymode/pixelwidth.
-        if let mode = CGDisplayCopyDisplayMode(display.displayID) {
-            configuration.width = mode.pixelWidth
-            configuration.height = mode.pixelHeight
-        } else {
-            configuration.width = display.width
-            configuration.height = display.height
-        }
+        configuration.width = width
+        configuration.height = height
         configuration.scalesToFit = false
-
-        let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
-        try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: captureQueue)
-        try await stream.startCapture()
-        self.stream = stream
-        withLock { health.started() }
+        // The cursor is drawn by default, and every move of it would cost a model pass.
+        // See https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/showscursor.
+        configuration.showsCursor = false
+        return configuration
     }
 
     /// Why no frame is coming, if the stream has stopped.
