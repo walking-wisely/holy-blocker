@@ -175,15 +175,7 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
     /// Enumerates shareable content and starts the stream against the first display. Frames after
     /// this call are pushed to `currentFrame()` from `stream(_:didOutputSampleBuffer:of:)`.
     public func start() async throws {
-        let content = try await SCShareableContent.excludingDesktopWindows(
-            false, onScreenWindowsOnly: true)
-        guard let display = content.displays.first else { return }
-
-        let excludedApplications = content.applications.filter {
-            $0.bundleIdentifier == ownBundleIdentifier
-        }
-        let filter = SCContentFilter(
-            display: display, excludingApplications: excludedApplications, exceptingWindows: [])
+        guard let (display, filter) = try await currentFilter() else { return }
 
         let configuration = SCStreamConfiguration()
         // Not a default worth trusting: on macOS 26.5 an unset `pixelFormat` delivers biplanar
@@ -215,6 +207,26 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: captureQueue)
         try await stream.startCapture()
         self.stream = stream
+    }
+
+    /// A process is listed, and so can be excluded, only once it has a window, which the daemon
+    /// has not when the stream starts. Call this after the overlay goes up.
+    public func refreshExclusion() async throws {
+        guard let stream, let (_, filter) = try await currentFilter() else { return }
+        try await stream.updateContentFilter(filter)
+    }
+
+    private func currentFilter() async throws -> (SCDisplay, SCContentFilter)? {
+        let content = try await SCShareableContent.excludingDesktopWindows(
+            false, onScreenWindowsOnly: true)
+        guard let display = content.displays.first else { return nil }
+
+        let excludedApplications = content.applications.filter {
+            $0.bundleIdentifier == ownBundleIdentifier
+        }
+        let filter = SCContentFilter(
+            display: display, excludingApplications: excludedApplications, exceptingWindows: [])
+        return (display, filter)
     }
 
     public func stop() async throws {

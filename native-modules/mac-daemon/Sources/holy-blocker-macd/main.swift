@@ -38,6 +38,8 @@ let usage = """
       launchd-plist <daemon|agent>      print the launchd job definition for one half
       run <proxy-binary> <proxy-dir>    supervise the proxy: launch, wait, route, restore on exit
       agent                             Layer 2: watch for permission loss (LaunchAgent entry)
+      agent --try-image                 development build only: the image path alone, under a
+                                        cover that lets clicks through and lifts after 8 s
 
     Proxy changes need no root for an admin user — only the default state directory does.
 
@@ -59,11 +61,11 @@ let stateDirectory = URL(
         ?? runningIdentity.stateDirectoryPath)
 let snapshotPath = stateDirectory.appendingPathComponent("proxy-snapshot.json")
 
-/// Only a build compiled for development may replace the sealed thresholds.
+/// Only a build compiled for development may replace the sealed thresholds or run one path alone.
 #if HOLY_BLOCKER_DEV_BUILD
-let imageThresholdsOverridable = true
+let isDevelopmentBuild = true
 #else
-let imageThresholdsOverridable = false
+let isDevelopmentBuild = false
 #endif
 
 let runner = SystemCommandRunner()
@@ -168,7 +170,7 @@ let agentStopPollSeconds: TimeInterval = 0.25
 /// `@MainActor` function — the same shape `runOverlay` already uses — does not have that region,
 /// so passing `gate`/`capture` across the function boundary as parameters clears it.
 @MainActor
-func runAgent() async throws {
+func runAgent(tryImage: Bool) async throws {
     let gate = PermissionGate(runner: runner)
 
     let signature = try CodeSigning(runner: runner).identity(of: CodeSigning.currentCodePath)
@@ -192,7 +194,15 @@ func runAgent() async throws {
         // `AXIsProcessTrusted` may not match; the prompting API registers the running process's
         // real identity, which is how Screen Recording came to be granted correctly. Once per
         // launch, and only when it is not already held — the prompt is a no-op when it is.
-        if snapshot.accessibility != .granted {
+        if tryImage {
+            if snapshot.screenRecording != .granted {
+                SystemPermissionProbe().requestAccess(to: .screenRecording)
+                print(
+                    "screen recording is not granted — allow Holy Blocker under Privacy & Security"
+                        + " > Screen & System Audio Recording, then start this again")
+                return
+            }
+        } else if snapshot.accessibility != .granted {
             print("requesting accessibility — approve the prompt, then this agent restarts itself")
             SystemPermissionProbe().requestAccess(to: .accessibility)
         }
@@ -207,7 +217,7 @@ func runAgent() async throws {
         print("screen recording not granted — running text-only, image path idle")
     }
 
-    try runRenderLoop(gate: gate, capture: capture)
+    try runRenderLoop(gate: gate, capture: capture, tryImage: tryImage)
 }
 
 /// Owns the render loop's state and gives its three Timer callbacks one thing to capture.
@@ -232,7 +242,14 @@ final class AgentRenderLoop {
     private var screenState = ScreenState()
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private let overlay: OverlayController
-    private let suppressor = WindowSuppressor()
+    private let suppressor: WindowSuppressor
+    private let tryImage: Bool
+    private var coverLimit = CoverLimit(covered: 8, released: 8)
+
+    /// Never hidden while trying the image path, so that the agent can still be stopped.
+    private static let terminals: Set<String> = [
+        "com.apple.Terminal", "com.googlecode.iterm2", "com.microsoft.VSCode",
+    ]
 
     /// Diagnostic state — see `reportStateIfChanged`.
     private let diagnosticProbe = SystemAXProbe()
@@ -241,7 +258,11 @@ final class AgentRenderLoop {
     private var lastTextProbeAt: Date?
     private var lastTextLength = 0
 
-    init(gate: PermissionGate, capture: SCShareableContentCapture) {
+    init(gate: PermissionGate, capture: SCShareableContentCapture, tryImage: Bool) {
+        self.tryImage = tryImage
+        var policy = SuppressionPolicy()
+        if tryImage { policy.protectedBundleIdentifiers.formUnion(Self.terminals) }
+        self.suppressor = WindowSuppressor(policy: policy)
         self.gate = gate
         self.capture = capture
         let scanner = AccessibilityScanner(probe: SystemAXProbe(), policy: RealPolicyEngine())
@@ -256,7 +277,7 @@ final class AgentRenderLoop {
         switch ImageModel.resolve(
             resources: Bundle.main.resourceURL, inputSize: modelInputSize(),
             environment: ProcessInfo.processInfo.environment,
-            allowOverride: imageThresholdsOverridable)
+            allowOverride: isDevelopmentBuild)
         {
         case .ready(let settings):
             let deferred = DeferredImageClassifier(dispatcher: queue) {
@@ -276,11 +297,13 @@ final class AgentRenderLoop {
             self.model = nil
             self.imagePathOff = reason
         }
-        let imageScanner = ImageScanner(classifier: classifier, dispatcher: queue)
+        let imageScanner = ImageScanner(
+            classifier: classifier, dispatcher: queue,
+            foreground: { NSWorkspace.shared.frontmostApplication?.bundleIdentifier })
         self.imageScanner = imageScanner
 
         self.scanLoop = ScanLoop(
-            capture: capture, imageScanner: imageScanner, textScanner: scanner)
+            capture: capture, imageScanner: imageScanner, textScanner: tryImage ? nil : scanner)
         self.overlay = OverlayController()
     }
 
@@ -338,17 +361,31 @@ final class AgentRenderLoop {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
         apply(session?["CGSSessionScreenIsLocked"] as? Bool == true ? .screenLocked : .screenUnlocked)
         scanLoop.tick(now: Date())
-        let intent = overlayIntent(forVerdict: scanLoop.lastVerdict)
+        var intent = overlayIntent(forVerdict: scanLoop.lastVerdict)
+        if tryImage {
+            intent = coverLimit.shows(wanted: intent != .none, now: Date()) ? .passive : .none
+        }
+        let wasShowing = overlay.isShowing
         overlay.apply(intent: intent)
+        if !wasShowing && overlay.isShowing {
+            let capture = self.capture
+            Task.detached { try? await capture.refreshExclusion() }
+        }
 
         // The overlay is drawn first and the application hidden second, deliberately: the cover is
         // instant and the hide is a round trip to another process. Covering alone is not enough —
         // unfocusing every window drops the cover while the content stays put, and Mission Control
         // composites live previews above it. See `WindowSuppression`.
         if let verdict = scanLoop.lastVerdict {
-            let command = suppressor.apply(
-                action: verdict.action, target: scanner.lastVerdictApplication)
-            if case .hide(let bundleIdentifier) = command { print("hiding: \(bundleIdentifier)") }
+            let target =
+                verdict.source == .image
+                ? imageScanner.lastVerdictApplication : scanner.lastVerdictApplication
+            let command = suppressor.apply(action: verdict.action, target: target)
+            if case .hide(let bundleIdentifier) = command {
+                print(
+                    "hiding: \(bundleIdentifier) (\(verdict.source) layer, score "
+                        + "\(String(format: "%.2f", verdict.score)))")
+            }
         }
 
         reportStateIfChanged(intent: intent)
@@ -373,13 +410,15 @@ final class AgentRenderLoop {
         let key = [
             "frame: " + (frame.isEmpty ? "empty" : "\(frame.width)x\(frame.height)"),
             "ax grant: \(gate.lastSnapshot.map { "\($0.accessibility)" } ?? "unpolled")",
-            "text: \(diagnosticTextLength()) chars",
+            tryImage ? "text: off" : "text: \(diagnosticTextLength()) chars",
             // Status only, never the running count: the count moves on every classification, and
             // keying on it would print two lines a second. The tally goes in the suffix below,
             // beside the capture one, for the same reason.
             "image: \(imagePathStatus)",
             "verdict: "
-                + (verdict.map { "\($0.action) (score \(String(format: "%.2f", $0.score)))" }
+                + (verdict.map {
+                    "\($0.action) (\($0.source) layer, score \(String(format: "%.2f", $0.score)))"
+                }
                     ?? "none"),
             "intent: \(intent)",
             "overlay: " + (overlay.isShowing ? "up" : "down"),
@@ -438,8 +477,10 @@ final class AgentRenderLoop {
 /// `NSApplication.run()`. See `runAgent`'s doc comment for why this is a separate, non-`async`
 /// function rather than the tail of it.
 @MainActor
-func runRenderLoop(gate: PermissionGate, capture: SCShareableContentCapture) throws {
-    let loop = AgentRenderLoop(gate: gate, capture: capture)
+func runRenderLoop(
+    gate: PermissionGate, capture: SCShareableContentCapture, tryImage: Bool
+) throws {
+    let loop = AgentRenderLoop(gate: gate, capture: capture, tryImage: tryImage)
     loop.start()
 
     // Created before `app.run()` and on the main thread — a timer added off the main run loop
@@ -868,7 +909,11 @@ do {
         print(String(decoding: try job.plist(), as: UTF8.self))
 
     case "agent":
-        try await runAgent()
+        let tryImage = rest == ["--try-image"]
+        guard !tryImage || isDevelopmentBuild else {
+            fail("--try-image needs a development build")
+        }
+        try await runAgent(tryImage: tryImage)
 
 #if HOLY_BLOCKER_DEV_BUILD
     case "dev-kill-switch":

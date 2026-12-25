@@ -302,6 +302,7 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
     private let classifier: ImageClassifying
     private let dispatcher: ClassificationDispatching
     private let minimumInterval: TimeInterval
+    private let foreground: () -> String?
     private let now: () -> Date
 
     private let state = State()
@@ -316,6 +317,13 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         /// A classification claimed before a reset belongs to a screen that has been forgotten.
         private var _generation = 0
         private var _lastDuration: TimeInterval?
+        private var _application: String?
+
+        var application: String? {
+            lock.lock()
+            defer { lock.unlock() }
+            return _application
+        }
 
         var verdict: ScanVerdict {
             lock.lock()
@@ -358,13 +366,18 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
             return _generation
         }
 
-        func finish(with verdict: ScanVerdict, generation: Int, duration: TimeInterval) {
+        func finish(
+            with verdict: ScanVerdict, application: String?, generation: Int,
+            duration: TimeInterval
+        ) {
             lock.lock()
             defer { lock.unlock() }
             _inFlight = false
             _completedCount += 1
             _lastDuration = duration
-            if generation == _generation { _verdict = verdict }
+            guard generation == _generation else { return }
+            _verdict = verdict
+            _application = application
         }
     }
 
@@ -375,8 +388,10 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         classifier: ImageClassifying,
         dispatcher: ClassificationDispatching = BackgroundClassificationQueue(),
         minimumInterval: TimeInterval = ImageScanner.defaultMinimumInterval,
-        now: @escaping () -> Date = { Date() }
+        now: @escaping () -> Date = { Date() },
+        foreground: @escaping () -> String? = { nil }
     ) {
+        self.foreground = foreground
         self.classifier = classifier
         self.dispatcher = dispatcher
         self.minimumInterval = minimumInterval
@@ -386,6 +401,10 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
     /// How many classifications have completed. For the log line and for tests; not part of the
     /// `Scanner` contract.
     public var completedClassifications: Int { state.completedCount }
+
+    /// The application in front when the frame behind the current verdict was taken. The verdict
+    /// is of the whole screen, so the picture may belong to another one.
+    public var lastVerdictApplication: String? { state.application }
 
     /// How long the last completed classification took.
     public var lastScanDuration: TimeInterval? { state.lastDuration }
@@ -421,13 +440,15 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         let width = frame.width
         let height = frame.height
 
+        let application = foreground()
         dispatcher.dispatch {
             let clock = ContinuousClock()
             let begun = clock.now
             let outcome = classifier.classify(pixels: pixels, width: width, height: height)
             state.finish(
-                with: ImageMapping.scanVerdict(for: outcome), generation: generation,
-                duration: (clock.now - begun) / .seconds(1))
+                with: ImageMapping.scanVerdict(for: outcome),
+                application: application,
+                generation: generation, duration: (clock.now - begun) / .seconds(1))
         }
 
         return state.verdict

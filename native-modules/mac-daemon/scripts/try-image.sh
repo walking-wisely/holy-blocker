@@ -1,0 +1,66 @@
+#!/bin/bash
+# Run the image path alone on this Mac, to see what it blocks. Nothing is installed: no proxy, CA,
+# launchd job or root. The development app is built if it is missing, started, and stopped by
+# Ctrl-C here or by `scripts/try-image.sh stop` from anywhere.
+#
+#   scripts/try-image.sh [--rebuild]
+#   scripts/try-image.sh stop
+#
+# A rebuild changes an ad-hoc signature, and macOS then asks for Screen Recording again.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+OUTPUT="$PWD/.build/try"
+APP="$OUTPUT/HolyBlockerDaemonDev.app"
+AGENT="$APP/Contents/MacOS/holy-blocker-macd agent --try-image"
+LOG="$OUTPUT/try-image.log"
+
+stop() {
+    pkill -f "$AGENT" || true
+}
+
+if [[ "${1:-}" == "stop" ]]; then
+    stop
+    exit 0
+fi
+
+if pgrep -f "$AGENT" >/dev/null; then
+    echo "try-image.sh: already running; stop it with: $0 stop" >&2
+    exit 1
+fi
+
+if [[ "${1:-}" == "--rebuild" || ! -x "$APP/Contents/MacOS/holy-blocker-macd" ]]; then
+    HOLY_BLOCKER_BUNDLE_FLAVOR=development HOLY_BLOCKER_ALLOW_NO_BLOCKLIST=1 \
+        OUTPUT="$OUTPUT" ./scripts/bundle.sh
+fi
+[[ -d "$APP/Contents/Resources/image-model.mlmodelc" ]] || {
+    echo "try-image.sh: the app holds no model; build it with machine-learning/bench/export.py," >&2
+    echo "then run: $0 --rebuild" >&2
+    exit 1
+}
+
+# Started through LaunchServices so that the Screen Recording grant is the app's and not the
+# terminal's. The log holds timings, scores, counts, verdicts and application identifiers.
+: >"$LOG"
+ENVIRONMENT=()
+for name in HOLY_BLOCKER_IMAGE_THRESHOLD HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD; do
+    [[ -n "${!name:-}" ]] && ENVIRONMENT+=(--env "$name=${!name}")
+done
+TAIL=
+finish() {
+    stop
+    [[ -z "$TAIL" ]] || kill "$TAIL" 2>/dev/null || true
+}
+trap finish EXIT
+trap 'exit 130' INT TERM HUP
+open -n -g "$APP" --stdout "$LOG" --stderr "$LOG" ${ENVIRONMENT[@]+"${ENVIRONMENT[@]}"} \
+    --args agent --try-image
+
+echo "log: $LOG"
+echo "stop: Ctrl-C here, or $PWD/scripts/try-image.sh stop"
+tail -n +1 -f "$LOG" &
+TAIL=$!
+sleep 3
+while pgrep -f "$AGENT" >/dev/null; do sleep 1; done
+sleep 1
