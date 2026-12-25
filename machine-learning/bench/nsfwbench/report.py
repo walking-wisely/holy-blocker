@@ -5,7 +5,7 @@ from statistics import median
 
 from .bandwidth import DIRECTIONS, TOTAL, UNIT_CHANNEL, traffic_per_predict
 from .config import COMPUTE_UNITS
-from .energy import RAILS, summarize_battery, summarize_power
+from .energy import CONDITIONS, RAILS, summarize_battery, summarize_power
 from .opsum import summarize_plan
 
 DEVICE_NAMES = {"gpu": "GPU", "ne": "Neural Engine"}
@@ -222,17 +222,33 @@ def _latency(data: dict) -> list[str]:
 
 
 def _energy_cells(row: dict) -> list[str]:
-    extra = row.get("extra")
+    extra, joules = row.get("extra"), row.get("joules_per_scan")
+    if joules is None:
+        cost = "-"
+    else:
+        cost = f"{joules:.3f} J" if joules > 0 else "invalid: not above idle"
     return [
         f"{extra['mean']:+.3f} ({extra['min']:+.3f} to {extra['max']:+.3f})" if extra else "-",
-        f"{row['joules_per_scan']:.3f} J" if "joules_per_scan" in row else "-",
+        cost,
     ]
+
+
+def _rate_cell(row: dict) -> str:
+    return f"{row['scan_rate']:.2f}" if "scan_rate" in row else "-"
+
+
+def _incomplete(data: dict) -> list[str]:
+    done, planned = len(data["runs"]), data["settings"]["repeats"] * len(CONDITIONS)
+    if done >= planned:
+        return []
+    return [f"**Incomplete run:** {done} of {planned} windows. Compare the repeat counts below.", ""]
 
 
 def _battery(data: dict) -> list[str]:
     settings = data["settings"]
     rows = [
-        [name, f"{row['watts']:.3f}", f"{row['min']:.3f} to {row['max']:.3f}", *_energy_cells(row)]
+        [name, row["repeats"], _rate_cell(row), f"{row['watts']:.3f}",
+         f"{row['min']:.3f} to {row['max']:.3f}", *_energy_cells(row)]
         for name, row in summarize_battery(data["runs"]).items()
     ]
     return [
@@ -242,14 +258,16 @@ def _battery(data: dict) -> list[str]:
         f"{settings['seconds']:g} s, from the battery's own load accumulator. Extra power is paired with "
         "the idle run of the same repeat.",
         "",
-        *_table(["condition", "watts", "range", "over idle W", "per scan"], rows),
+        *_incomplete(data),
+        *_table(["condition", "repeats", "scans/s achieved", "watts", "range", "over idle W", "per scan"], rows),
     ]
 
 
 def _power(data: dict) -> list[str]:
     settings = data["settings"]
     rows = [
-        [name, *(f"{row['rails'][rail]:.3f}" for rail in RAILS), *_energy_cells(row)]
+        [name, row["repeats"], _rate_cell(row), *(f"{row['rails'][rail]:.3f}" for rail in RAILS),
+         *_energy_cells(row)]
         for name, row in summarize_power(data["runs"]).items()
     ]
     return [
@@ -261,7 +279,8 @@ def _power(data: dict) -> list[str]:
         "but not used: CPU noise there is larger than the cost of a scan. The figure therefore leaves "
         "out CPU and DRAM energy.",
         "",
-        *_table(["condition", *(f"{rail} W" for rail in RAILS), "GPU+ANE over idle W", "per scan"], rows),
+        *_incomplete(data),
+        *_table(["condition", "repeats", "scans/s achieved", *(f"{rail} W" for rail in RAILS), "GPU+ANE over idle W", "per scan"], rows),
     ]
 
 

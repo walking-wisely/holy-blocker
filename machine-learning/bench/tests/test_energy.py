@@ -73,7 +73,8 @@ def test_battery_extra_is_paired_with_the_idle_of_the_same_repeat():
         run("idle", 0, watts=4.0), run("ne", 0, watts=5.0),
         run("ne", 1, watts=9.0), run("idle", 1, watts=6.0),
     ])
-    assert found["idle"] == {"watts": 5.0, "min": 4.0, "max": 6.0}
+    assert found["idle"] == {"repeats": 2, "watts": 5.0, "min": 4.0, "max": 6.0}
+    assert found["ne"]["scan_rate"] == 2.0
     assert found["ne"]["extra"] == {"mean": 2.0, "min": 1.0, "max": 3.0}
     assert found["ne"]["joules_per_scan"] == pytest.approx(1.0)
 

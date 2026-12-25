@@ -153,3 +153,26 @@ def test_battery_summary(tmp_path):
     })
     text = render(tmp_path)
     assert "whole machine" in text and "+2.000" in text and "0.500 J" in text
+
+
+def battery_run(tmp_path, ne_watts):
+    write(tmp_path / "manifest.json", MANIFEST)
+    write(tmp_path / "battery.json", {
+        "settings": {"rate": 4.0, "seconds": 180, "repeats": 3, "settle": 45},
+        "runs": [
+            {"condition": "idle", "repeat": 0, "scans": 0, "seconds": 10.0, "watts": 5.0},
+            {"condition": "ne", "repeat": 0, "scans": 30, "seconds": 10.0, "watts": ne_watts},
+        ],
+    })
+    return render(tmp_path)
+
+
+def test_a_partial_run_is_marked_with_its_repeats_and_achieved_rate(tmp_path):
+    text = battery_run(tmp_path, 6.0)
+    assert "Incomplete run:** 2 of 12 windows" in text
+    assert "| ne | 1 | 3.00 |" in text
+
+
+def test_a_negative_cost_per_scan_is_not_printed_as_a_result(tmp_path):
+    text = battery_run(tmp_path, 4.0)
+    assert "invalid: not above idle" in text and "-0.333 J" not in text
