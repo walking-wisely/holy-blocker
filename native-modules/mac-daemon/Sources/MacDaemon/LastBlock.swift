@@ -9,8 +9,9 @@ public struct LastBlock: Sendable {
     public let levels: [Float]
 }
 
-/// The frame of the latest block, held in memory for a development trial to show. Nothing with
-/// pixels is written anywhere; the record carries numbers only.
+/// The frame of the latest block, held in memory for a development trial to show. We write no
+/// pixels anywhere and the record carries numbers only, but another process can still capture the
+/// window that shows the frame.
 public final class LastBlockStore: ScanWitness, @unchecked Sendable {
     /// Counted from the last scan that blocked.
     public static let lifetime: TimeInterval = 600

@@ -40,7 +40,9 @@ let usage = """
       agent                             Layer 2: watch for permission loss (LaunchAgent entry)
       agent --try-image                 development build only: the image path alone, under a
                                         cover that lets clicks through and lifts after 8 s;
-                                        SIGUSR1 shows the frame of the latest block
+                                        SIGUSR1 shows the frame of the latest block, which
+                                        is not written to disk by the daemon; a screenshot or
+                                        recorder can reportedly still save the window
 
     Proxy changes need no root for an admin user — only the default state directory does.
 

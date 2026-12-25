@@ -59,8 +59,8 @@ public final class ReviewWindow: NSObject, NSWindowDelegate {
             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: true)
         window.title = "Holy Blocker: last block"
         window.isReleasedWhenClosed = false
-        // ScreenCaptureKit on macOS 15 and later is reported to ignore this, so the daemon also
-        // stops scanning while the window is open.
+        // ScreenCaptureKit on macOS 15 and later is reported to ignore this, so a screenshot or a
+        // recorder can save the window, and the daemon stops scanning while it is open.
         window.sharingType = .none
         // AppKit saves a restorable window's picture to disk.
         window.isRestorable = false

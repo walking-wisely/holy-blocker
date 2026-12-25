@@ -5,7 +5,10 @@
 #
 #   scripts/try-image.sh [--rebuild]
 #   scripts/try-image.sh stop
-#   scripts/try-image.sh show    window with the frame of the latest block, held in memory only
+#   scripts/try-image.sh show    window with the frame of the latest block, which the daemon keeps
+#                                in memory and writes nowhere; on macOS 15+ a screenshot or a
+#                                recorder can reportedly still save the window. Scanning pauses
+#                                while it is open: it closes on losing focus, and after 60 s
 #
 # A rebuild changes an ad-hoc signature, and macOS then asks for Screen Recording again.
 set -euo pipefail
