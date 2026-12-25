@@ -1,7 +1,9 @@
 import json
 from collections import Counter
 from pathlib import Path
+from statistics import median
 
+from .bandwidth import DIRECTIONS, TOTAL, UNIT_CHANNEL, traffic_per_predict
 from .config import COMPUTE_UNITS
 from .opsum import summarize_plan
 
@@ -144,6 +146,74 @@ def _placement(records: list[dict], plans: list[dict]) -> list[str]:
     return lines
 
 
+def _traffic(result: dict, channel: str) -> tuple[str, list[dict]]:
+    found = [
+        t
+        for w in result["windows"]
+        if (t := traffic_per_predict(w["histograms"], channel, w["seconds"], len(w["samples_s"])))
+    ]
+    if not found:
+        return "-", []
+    low, high = (median(t[k] for t in found) for k in ("low_mb", "high_mb"))
+    open_ended = "+" if any(t["top_share"] for t in found) else ""
+    digits = 1 if high < 10 else 0
+    return f"{low:.{digits}f} to {high:.{digits}f}{open_ended}", found
+
+
+def _latency(data: dict) -> list[str]:
+    settings, traffic = data["settings"], data["traffic"]
+    readable = traffic["status"] == "ok"
+    rows = []
+    for r in data["results"]:
+        per_repeat = [1000 * median(w["samples_s"]) for w in r["windows"]]
+        pooled = [s for w in r["windows"] for s in w["samples_s"]]
+        row = [
+            r["variant"],
+            r["compute_units"],
+            len(pooled),
+            f"{1000 * median(pooled):.2f}",
+            f"{min(per_repeat):.2f} to {max(per_repeat):.2f}",
+            f"{r['max_abs_prob_diff']:.2e}",
+        ]
+        if readable:
+            found = []
+            for who in (UNIT_CHANNEL[r["compute_units"]], TOTAL):
+                for direction in DIRECTIONS:
+                    cell, windows = _traffic(r, f"{who} {direction}")
+                    row.append(cell)
+                    found += windows
+            row.append(_pct(max((t["top_share"] for t in found), default=0)))
+            row.append(_pct(min((t["coverage"] for t in found), default=0)))
+        rows.append(row)
+    header = ["variant", "compute units", "predicts", "median ms", "repeat medians ms", "max prob diff"]
+    if readable:
+        header += ["unit read MB", "unit write MB", "all read MB", "all write MB", "top bucket", "coverage"]
+    lines = [
+        "## Latency and DRAM traffic",
+        "",
+        f"{settings['repeats']} repeats of {settings['seconds']:g} s per row, in rotated order, each after "
+        f"{settings['warmup']} warm-up predicts. Differences are against PyTorch CPU fp32 on the seeded "
+        "synthetic input, on the compute units of the row.",
+        "",
+    ]
+    lines += _table(header, rows)
+    if readable:
+        lines += [
+            "Traffic is MB (1e6 bytes) per predict, and an estimate. It comes from sampled bandwidth "
+            "histograms of the private libIOReport library, not from byte counters: each range spans the "
+            "bucket edges, and `+` means samples fell in the top bucket, so the upper figure can be too "
+            "low. `unit` is the GPU (`AGX`) or Neural Engine (`ANE0`) channel, `all` the memory "
+            "controller (`AMCC`). Both include other processes using them. `coverage` is the fewest "
+            "samples a channel had relative to `AMCC`. The lower figure counts the missing ones as idle, the "
+            "upper one does not. `-` means the channel recorded no samples.",
+            "",
+        ]
+    else:
+        lines += [f"DRAM traffic: unavailable ({traffic['reason']}).", ""]
+    lines += [f"- {s['variant']} not measured: conversion {s['reason']}" for s in data["skipped"]]
+    return lines
+
+
 def render(run_dir: Path) -> str:
     manifest = json.loads((run_dir / "manifest.json").read_text())
     records, plans = _read(run_dir, "convert-*.json"), _read(run_dir, "plan-*.json")
@@ -152,4 +222,6 @@ def render(run_dir: Path) -> str:
         lines += _conversion(records)
     if plans:
         lines += _placement(records, plans)
+    if (run_dir / "latency.json").is_file():
+        lines += _latency(json.loads((run_dir / "latency.json").read_text()))
     return "\n".join(lines).rstrip() + "\n"

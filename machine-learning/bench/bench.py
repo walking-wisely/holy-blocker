@@ -2,6 +2,7 @@
 
 import argparse
 import datetime
+import functools
 import importlib.metadata
 import json
 import os
@@ -70,7 +71,61 @@ def stage_ops(run: Run) -> None:
             print(f"{variant}: plan for {units}", flush=True)
 
 
-STAGES = {"fetch": stage_fetch, "convert": stage_convert, "ops": stage_ops}
+def stage_latency(run: Run) -> None:
+    import coremltools as ct
+    import numpy as np
+
+    from nsfwbench.cache import load_converted
+    from nsfwbench.convert import synthetic_input
+    from nsfwbench.ioreport import open_reader
+    from nsfwbench.latency import max_prob_diff, measure
+
+    feed = {"image": synthetic_input(run.environment["seed"]).numpy()}
+    models, records, skipped = {}, {}, []
+    for variant in run.args.variant:
+        record, package = load_converted(run.cache / "models", variant, REVISION, run.environment)
+        run.write(f"convert-{variant}.json", record)
+        if package is None:
+            skipped.append({"variant": variant, "reason": record["status"]})
+            continue
+        for units in COMPUTE_UNITS:
+            models[variant, units] = ct.models.MLModel(str(package), compute_units=ct.ComputeUnit[units])
+        records[variant] = record
+        print(f"{variant}: loaded", flush=True)
+
+    reader, reason = open_reader()
+    diffs = {
+        (variant, units): max_prob_diff(model.predict(feed)["logits"], records[variant]["parity"]["reference_probs"])
+        for (variant, units), model in models.items()
+    }
+    windows = measure(
+        {key: functools.partial(model.predict, feed) for key, model in models.items()},
+        repeats=run.args.repeats,
+        seconds=run.args.seconds,
+        warmup=run.args.warmup,
+        reader=reader,
+    )
+    run.write(
+        "latency.json",
+        {
+            "settings": {k: getattr(run.args, k) for k in ("repeats", "seconds", "warmup")},
+            "traffic": {"status": "unavailable", "reason": reason} if reason else {"status": "ok"},
+            "results": [
+                {
+                    "variant": variant,
+                    "compute_units": units,
+                    "package_sha256": records[variant]["package_sha256"],
+                    "max_abs_prob_diff": diffs[variant, units],
+                    "windows": windows[variant, units],
+                }
+                for variant, units in models
+            ],
+            "skipped": skipped,
+        },
+    )
+
+
+STAGES = {"fetch": stage_fetch, "convert": stage_convert, "ops": stage_ops, "latency": stage_latency}
 
 
 def check_cache(run: Run) -> None:
@@ -109,7 +164,7 @@ def new_run(args, argv) -> Run:
     )
     environment = conversion_environment(manifest, args.seed)
     run = Run(run_id, args.results_dir.resolve() / run_id, cache, args, scrub, environment)
-    if args.stage == "ops":
+    if args.stage in ("ops", "latency"):
         check_cache(run)
     if manifest["git"]["dirty"]:
         print("warning: uncommitted changes, this run does not match its recorded commit", file=sys.stderr)
@@ -124,6 +179,9 @@ def parse(argv):
     parser.add_argument("run_dir", nargs="?", type=Path, help="run folder, for summarize")
     parser.add_argument("--variant", action="append", choices=list(VARIANTS), help="default: all")
     parser.add_argument("--seed", type=int, default=0, help="synthetic input seed")
+    parser.add_argument("--repeats", type=int, default=3, help="latency: rounds over all variants")
+    parser.add_argument("--seconds", type=float, default=8.0, help="latency: time per variant per round")
+    parser.add_argument("--warmup", type=int, default=5, help="latency: untimed predicts before each window")
     parser.add_argument("--seed-from", type=Path, help="fetch: copy matching files instead of downloading")
     parser.add_argument("--cache-dir", type=Path, default=HERE / ".cache")
     parser.add_argument("--results-dir", type=Path, default=HERE / "results")
@@ -131,6 +189,8 @@ def parse(argv):
     args.variant = args.variant or list(VARIANTS)
     if (args.stage == "summarize") != (args.run_dir is not None):
         parser.error("summarize takes a run folder, other stages take none")
+    if args.repeats < 1 or args.seconds <= 0 or args.warmup < 0:
+        parser.error("latency needs --repeats >= 1, --seconds > 0 and --warmup >= 0")
     return args
 
 
