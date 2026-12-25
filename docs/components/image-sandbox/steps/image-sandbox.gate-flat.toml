@@ -1,6 +1,6 @@
 id = "image-sandbox.gate-flat"
 title = "gate — do not classify flat regions"
-status = "done"
+status = "at-pr"
 evidence = "commit 3fde4d0: src/gate.rs, unit tests; generated screens only"
 depends_on = ["image-sandbox.gate-unchanged"]
 acceptance = "observation"

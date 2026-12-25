@@ -1,6 +1,6 @@
 id = "image-sandbox.gate-regions"
 title = "regions — classify picture-like rectangles only"
-status = "done"
+status = "at-pr"
 evidence = "commit 62048f5: src/regions.rs, unit tests; generated screens only"
 depends_on = ["image-sandbox.gate-unchanged"]
 acceptance = "observation"

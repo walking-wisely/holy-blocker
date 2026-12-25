@@ -537,11 +537,16 @@ proxy path classifies each image once already.
 
 1. ~~**`gate.rs`: unchanged regions.** Split a frame into regions, remember each region's score with a hash of all its source pixels, and classify only regions whose hash changed. Verdict is the maximum over current regions. Includes the periodic whole-frame pass, the reset conditions and the scored and skipped counts. Proved by unit tests with a counting fake classifier.~~ **Done.**
    <!-- step: image-sandbox.gate-unchanged -->
-2. ~~**Flat regions.** Do not classify a region whose every block is near-uniform. Unit tests include a small picture on a plain background.~~ **Done.**
+2. **Flat regions.** Do not classify a region whose every block is near-uniform. Unit tests include
+   a small picture on a plain background.
    <!-- step: image-sandbox.gate-flat -->
-3. ~~**`regions.rs`: picture rectangles.** Find picture-like rectangles with edge and rectangle detection, classify their crops in place of fixed tiles, enlarge small crops, and fall back to the whole frame on failure. Unit tests use generated frames.~~ **Done.**
+3. **`regions.rs`: picture rectangles.** Find picture-like rectangles with edge and rectangle
+   detection, classify their crops in place of fixed tiles, enlarge small crops, and fall back to the
+   whole frame on failure. Unit tests use generated frames.
    <!-- step: image-sandbox.gate-regions -->
-4. ~~**Miss rate and scan count.** On the generated screens of [`tools/screens`](../../../tools/screens/README.md), report how many pictures reach the classifier, by worst case and mean, with the number of model passes before and after the gates.~~ **Done.**
+4. **Miss rate and scan count.** On the generated screens of
+   [`tools/screens`](../../../tools/screens/README.md), report how many pictures reach the
+   classifier, by worst case and mean, with the number of model passes before and after the gates.
    <!-- step: image-sandbox.gate-recall -->
 5. **Demo.** A macOS e2e scenario: a still screen stops costing model passes, a picture that appears
    is classified, and the log shows scored and skipped counts.
@@ -555,34 +560,35 @@ proxy path classifies each image once already.
 
 ### Measured
 
-[`tools/screens`](../../../tools/screens/README.md), 480 screens per seed at capture resolution. The
-finder's constants were tuned on seed 1; seed 2 was generated afterwards and confirms. _Covered_: at
-least 90% of the picture is inside boxes. _Resolved_: one box covers it without shrinking it below
-the 96 px size floor.
+[`tools/screens`](../../../tools/screens/README.md), 480 screens per seed at capture resolution.
+Constants were chosen on seed 1; seed 3 was generated afterwards. _Covered_: at least 90% of the
+picture is inside crops. _Resolved_: covered without shrinking the picture below 96 px at the model
+input, by one crop, or by several for a picture too long for one. 448 px is the input of the model
+intended to ship, assumed to keep the same 96 px floor.
 
-|                                                           | Seed 1                | Seed 2               |
-| --------------------------------------------------------- | --------------------- | -------------------- |
-| Pictures                                                  | 3597                  | 4327                 |
-| Covered                                                   | 99.3%                 | 99.1%                |
-| Resolved                                                  | 96.9%                 | 97.6%                |
-| Resolved, fixed whole-frame tiles                         | 1.5%                  | 1.3%                 |
-| Resolved, tiny (short side under 64 px)                   | 93.9%                 | 93.8%                |
-| Resolved, small (under 160 px)                            | 97.3%                 | 98.4%                |
-| Resolved, medium (under 384 px)                           | 99.2%                 | 98.8%                |
-| Resolved, large                                           | 98.5%                 | 97.2%                |
-| False boxes (on text / chrome / flat)                     | 517 (224 / 173 / 120) | 464 (220 / 165 / 79) |
-| Passes per changed screen: median, mean, max              | 6, 27.4, 950          | 6, 30.7, 1475        |
-| Passes per changed screen, fixed tiles: median, mean, max | 3, 2.9, 4             | 3, 2.9, 4            |
-| Finder time: median, max                                  | 5 ms, 72 ms           | 7 ms, 71 ms          |
+| Seed 3                                  | Fixed tiles, 224 | Crops, 224 | Fixed tiles, 448 | Crops, 448 |
+| --------------------------------------- | ---------------- | ---------- | ---------------- | ---------- |
+| Covered                                 | 100%             | 99.6%      | 100%             | 99.6%      |
+| Resolved                                | 1.5%             | 95.2%      | 8.9%             | 97.0%      |
+| Passes per changed screen: median, mean | 3, 2.9           | 3, 9.8     | 3, 2.9           | 2, 4.7     |
+| Passes per changed screen: p95, max     | 4, 4             | 43, 286    | 4, 4             | 22, 86     |
 
-An unchanged screen costs no pass between whole-frame passes. A changed one costs more than the
-fixed tiles did, because each picture is now classified at a size the model can read, and nothing
-bounds the count: a screen of many small textured squares costs one pass or more for each.
+Seed 1 gives 95.4% resolved at mean 9.2 passes (224) and 97.2% at 4.4 (448). An unchanged screen
+costs no pass between whole-frame passes. A changed one still costs more than the fixed tiles, and
+nothing bounds it. A cap that classifies the whole frame instead trades that for misses:
 
-Weakest, by resolved: partly hidden pictures (78% and 90%), pictures clipped by the screen edge
-(88% and 87%), and windows over a picture wallpaper (desktop layout, 74% and 83%). A dim picture
-used as a page background can be cut into pieces at the lines of the cards on it, and on one seed 2
-screen none of it was boxed.
+| Seed 3, 448          | 8     | 16    | 32    | 64    | 128 and none |
+| -------------------- | ----- | ----- | ----- | ----- | ------------ |
+| Screens over the cap | 61    | 35    | 10    | 3     | 0            |
+| Mean passes          | 2.2   | 2.8   | 3.8   | 4.3   | 4.7          |
+| Resolved             | 32.8% | 46.2% | 61.6% | 70.0% | 97.0%        |
+
+Weakest: windows over a picture wallpaper (desktop layout, 64% resolved at 224 and 68% at 448). A
+dim picture used as a page background can be missed altogether.
+
+The crop size follows the model input, as input over 96 px less a 5% margin. The finder and flat
+constants are in frame pixels and do not. The 96 px floor was measured on the current checkpoint at
+224 and has to be measured again for another model, as do the thresholds.
 
 Assumptions not yet observed: that a motionless screen on the target machine really stops delivering
 new frames (a blinking cursor or clock changes a region, not the whole frame), and that classic

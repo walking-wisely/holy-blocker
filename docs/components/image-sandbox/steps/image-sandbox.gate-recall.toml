@@ -1,7 +1,7 @@
 id = "image-sandbox.gate-recall"
 title = "synthetic-screen miss rate and model pass count"
-status = "done"
-evidence = "commit c4111fc: seeds 1 and 2, table under Measured in plan.md"
+status = "at-pr"
+evidence = "seeds 1 and 3, tables under Measured in plan.md"
 depends_on = ["image-sandbox.gate-flat", "image-sandbox.gate-regions"]
 acceptance = "observation"
 verify = "cargo test --manifest-path packages/image-sandbox/Cargo.toml"

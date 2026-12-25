@@ -6,8 +6,9 @@ COVER_THRESHOLD = 0.9
 IOU_THRESHOLD = 0.5
 FALSE_BOX_PICTURE_SHARE = 0.5
 REGION_SHARE = 0.25
-# The classifier sees a box with its short side at 224 px, and was measured down to 96 px.
-RESOLVED_RATIO = 224 / 96
+# The classifier sees a box with its short side at its input size; 96 px is the measured floor.
+INPUT_SIZE = 224
+SIZE_FLOOR = 96
 
 SIZE_BUCKETS = (("tiny", 64), ("small", 160), ("medium", 384), ("large", float("inf")))
 
@@ -18,10 +19,17 @@ def size_bucket(box) -> str:
     return next(name for name, limit in SIZE_BUCKETS if short < limit)
 
 
-def evaluate(truths: dict, predictions: dict, cover=COVER_THRESHOLD, min_iou=IOU_THRESHOLD) -> dict:
+def evaluate(
+    truths: dict,
+    predictions: dict,
+    cover=COVER_THRESHOLD,
+    min_iou=IOU_THRESHOLD,
+    input_size=INPUT_SIZE,
+) -> dict:
     """`covered` is the share of pictures whose visible area the predictions contain;
     `found` requires one box that matches the picture by IoU; `resolved` requires one box
-    that covers it without shrinking it below the classifier's size floor.
+    that covers it without shrinking it below the classifier's size floor, or several such
+    boxes for a picture too long to fit one.
     """
     if truths.keys() != predictions.keys():
         missing = sorted(truths.keys() - predictions.keys())[:5]
@@ -51,11 +59,7 @@ def evaluate(truths: dict, predictions: dict, cover=COVER_THRESHOLD, min_iou=IOU
             hit = {
                 "covered": covered_area(visible, boxes) >= cover * sum(map(area, visible)),
                 "found": any(iou(b, tuple(picture["box"])) >= min_iou for b in boxes),
-                "resolved": any(
-                    min(b[2:]) <= RESOLVED_RATIO * min(picture["box"][2:])
-                    and covered_area(visible, [b]) >= cover * sum(map(area, visible))
-                    for b in boxes
-                ),
+                "resolved": _resolved(picture["box"], visible, boxes, cover, input_size),
                 "size": size_bucket(picture["box"]),
                 "tags": picture["tags"],
                 "layout": truth["layout"],
@@ -101,6 +105,15 @@ def evaluate(truths: dict, predictions: dict, cover=COVER_THRESHOLD, min_iou=IOU
             "sent_over_picture": sent / shown if shown else None,
         },
     }
+
+
+def _resolved(box, visible, boxes, cover, input_size) -> bool:
+    short, long = sorted(box[2:])
+    views = [b for b in boxes if min(b[2:]) * SIZE_FLOOR <= input_size * short]
+    needed = cover * sum(map(area, visible))
+    if long * SIZE_FLOOR <= input_size * short:
+        return any(covered_area(visible, [view]) >= needed for view in views)
+    return bool(views) and covered_area(visible, views) >= needed
 
 
 def _share(box, regions) -> float:

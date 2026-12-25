@@ -105,3 +105,23 @@ def test_a_picture_is_resolved_only_by_a_box_not_much_larger_than_it():
     assert report["recall"]["resolved"] == 0.5
     assert report["recall_by_size"]["small"]["resolved"] == 0.0
     assert report["recall_by_size"]["large"]["resolved"] == 1.0
+
+
+def test_a_larger_model_input_resolves_pictures_in_larger_boxes():
+    truth = {"a": screen(pictures=[(0, 0, 250, 250)])}
+    preds = {"a": [[0, 0, 1000, 1000]]}
+    assert evaluate(truth, preds)["recall"]["resolved"] == 0.0
+    assert evaluate(truth, preds, input_size=448)["recall"]["resolved"] == 1.0
+
+
+def test_a_picture_too_long_for_one_view_is_resolved_by_several():
+    truth = {"a": screen(pictures=[(0, 0, 600, 100)])}
+    windows = [[0, 0, 200, 200], [200, 0, 200, 200], [400, 0, 200, 200]]
+    assert evaluate(truth, {"a": windows})["recall"]["resolved"] == 1.0
+    assert evaluate(truth, {"a": windows[:2]})["recall"]["resolved"] == 0.0
+
+
+def test_a_picture_that_fits_one_view_is_not_resolved_by_parts():
+    truth = {"a": screen(pictures=[(0, 0, 200, 100)])}
+    halves = [[0, 0, 100, 100], [100, 0, 100, 100]]
+    assert evaluate(truth, {"a": halves})["recall"]["resolved"] == 0.0
