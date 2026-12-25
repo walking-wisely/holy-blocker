@@ -73,8 +73,11 @@ def _summarize(runs: list[dict], watts) -> dict:
         }
         if condition != "idle":
             row["scan_rate"] = sum(r["scans"] for r in own) / sum(r["seconds"] for r in own)
+        if condition == "idle":
+            continue
         paired = [r for r in own if r["repeat"] in idle]
-        if condition == "idle" or not paired:
+        row["paired"] = len(paired)
+        if not paired:
             continue
         extra = [watts(r) - idle[r["repeat"]] for r in paired]
         row["extra"] = {"mean": mean(extra), "min": min(extra), "max": max(extra)}

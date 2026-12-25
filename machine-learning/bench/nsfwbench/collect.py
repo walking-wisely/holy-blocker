@@ -216,7 +216,12 @@ class Sampler:
             raise RuntimeError(f"powermetrics stopped early (exit {self.process.returncode}); was the dialog cancelled?")
 
     def _samples(self) -> list[dict]:
-        return parse_powermetrics(self.log.read_text(errors="replace")) if self.log.exists() else []
+        try:
+            raw = self.log.read_bytes()
+        except FileNotFoundError:
+            return []
+        self.copy.write_bytes(raw)
+        return parse_powermetrics(raw.decode(errors="replace"))
 
     def window(self, n: int) -> list[dict]:
         start = len(self._samples())
@@ -227,8 +232,7 @@ class Sampler:
 
     def close(self) -> None:
         try:
-            if self.log.exists():
-                self.copy.write_bytes(self.log.read_bytes())
+            self._samples()
         finally:
             stop_sampler(self.process, self.root, self.stop)
 

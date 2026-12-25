@@ -237,6 +237,11 @@ def _rate_cell(row: dict) -> str:
     return f"{row['scan_rate']:.2f}" if "scan_rate" in row else "-"
 
 
+def _repeats_cell(row: dict) -> str:
+    n, paired = row["repeats"], row.get("paired", row["repeats"])
+    return str(n) if paired == n else f"{n} ({paired} with idle)"
+
+
 def _incomplete(data: dict) -> list[str]:
     done, planned = len(data["runs"]), data["settings"]["repeats"] * len(CONDITIONS)
     if done >= planned:
@@ -247,7 +252,7 @@ def _incomplete(data: dict) -> list[str]:
 def _battery(data: dict) -> list[str]:
     settings = data["settings"]
     rows = [
-        [name, row["repeats"], _rate_cell(row), f"{row['watts']:.3f}",
+        [name, _repeats_cell(row), _rate_cell(row), f"{row['watts']:.3f}",
          f"{row['min']:.3f} to {row['max']:.3f}", *_energy_cells(row)]
         for name, row in summarize_battery(data["runs"]).items()
     ]
@@ -266,7 +271,7 @@ def _battery(data: dict) -> list[str]:
 def _power(data: dict) -> list[str]:
     settings = data["settings"]
     rows = [
-        [name, row["repeats"], _rate_cell(row), *(f"{row['rails'][rail]:.3f}" for rail in RAILS),
+        [name, _repeats_cell(row), _rate_cell(row), *(f"{row['rails'][rail]:.3f}" for rail in RAILS),
          *_energy_cells(row)]
         for name, row in summarize_power(data["runs"]).items()
     ]

@@ -47,7 +47,7 @@ uv run --locked python bench.py power     # one macOS administrator dialog, abou
 ```
 
 Both stages hold a `caffeinate` no-idle-sleep assertion and stop if the Mac slept anyway or the
-power source changed. A stopped run keeps its finished windows, and `summarize` marks it incomplete.
+power source differs at the start or end of a window; a replug inside one goes unnoticed. A stopped run keeps its finished windows, and `summarize` marks it incomplete.
 
 `battery` reads the whole machine's load accumulator from `ioreg`, at `--rate` (4) scans per second,
 over windows of at least `--window` (180 s) after `--settle` (45 s). The counter was observed to
@@ -57,7 +57,7 @@ publish about once a minute. It turns the screen off; leave the lid open and do 
 `--window` (60 s) after `--settle` (15 s). Its energy figure is the GPU and Neural Engine rails minus
 idle, so it leaves out CPU and DRAM energy. Root writes only into a folder it creates under
 `/private/var/tmp` and removes on exit, which happens when the stage ends or its process dies. A copy
-of the raw text is left in the run folder as `powermetrics.txt`, which git ignores; the parsed per-sample values are in `power.json`.
+of the raw text, up to the last second read, is left in the run folder as `powermetrics.txt`, which git ignores; the parsed per-sample values are in `power.json`.
 
 The stages have been unit-tested but not run since they were ported from the scripts that preceded
 them. One result from before the port is in

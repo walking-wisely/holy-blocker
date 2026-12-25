@@ -1,5 +1,6 @@
 import json
 
+from nsfwbench import report
 from nsfwbench.report import render
 
 MANIFEST = {
@@ -176,3 +177,9 @@ def test_a_partial_run_is_marked_with_its_repeats_and_achieved_rate(tmp_path):
 def test_a_negative_cost_per_scan_is_not_printed_as_a_result(tmp_path):
     text = battery_run(tmp_path, 4.0)
     assert "invalid: not above idle" in text and "-0.333 J" not in text
+
+
+def test_repeats_without_an_idle_window_are_shown():
+    assert report._repeats_cell({"repeats": 2, "paired": 1}) == "2 (1 with idle)"
+    assert report._repeats_cell({"repeats": 2, "paired": 2}) == "2"
+    assert report._repeats_cell({"repeats": 1}) == "1"

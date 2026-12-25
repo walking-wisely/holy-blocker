@@ -5,6 +5,7 @@ import time
 
 import pytest
 
+from nsfwbench import collect
 from nsfwbench.collect import (
     SleepGuard,
     applescript,
@@ -121,3 +122,12 @@ def test_applescript_keeps_quotes_backslashes_and_non_ascii():
     script = applescript('echo "é\\"')
     assert script.startswith('do shell script "echo \\"é\\\\\\"" with prompt ')
     assert script.endswith("with administrator privileges")
+
+
+def test_the_raw_log_is_copied_while_it_still_exists(tmp_path):
+    sampler = collect.Sampler.__new__(collect.Sampler)
+    sampler.log, sampler.copy = tmp_path / "root.txt", tmp_path / "copy.txt"
+    sampler.log.write_text("raw text")
+    sampler._samples()
+    sampler.log.unlink()
+    assert sampler.copy.read_text() == "raw text"
