@@ -325,8 +325,7 @@ Still to do:
 
 ## The Freepik model
 
-Decision: [freepik-image-model](../../decisions/freepik-image-model.md), **Proposed**. Do not start
-these steps until the owner has accepted it. Order across components:
+Decision: [freepik-image-model](../../decisions/freepik-image-model.md). Order across components:
 
 1. `machine-learning.export-freepik` builds the model artifact.
 2. The two steps below.

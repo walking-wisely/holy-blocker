@@ -549,7 +549,7 @@ testpaths = ["tests"]
    the fp16 Core ML model, compares its probabilities with PyTorch on a synthetic input, fails above a
    stated tolerance, and writes the model and both MIT notices under `data/models/`. It reuses
    `machine-learning/bench`. Decision:
-   [freepik-image-model](../../decisions/freepik-image-model.md), Proposed.
+   [freepik-image-model](../../decisions/freepik-image-model.md).
   <!-- step: machine-learning.export-freepik -->
 
 ## Notes for whoever builds this

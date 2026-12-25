@@ -2,10 +2,10 @@
 
 | Field             | Value                                                                     |
 | ----------------- | ------------------------------------------------------------------------- |
-| **Status**        | Proposed. Shipping the model is decided; the five questions below are not |
+| **Status**        | Accepted                                                                  |
 | **Date**          | 2026-12-25                                                                |
 | **Owner**         | Ivan Dutov                                                                |
-| **Supersedes**    | On approval, the three-class contract in [classifier-operating-point.md](classifier-operating-point.md) |
+| **Supersedes**    | In part, [classifier-operating-point.md](classifier-operating-point.md): the three-class contract and the rule that no threshold ships |
 | **Superseded by** | —                                                                         |
 
 ---
@@ -55,72 +55,63 @@ Energy per scan, from `machine-learning/bench` (one run, GPU plus Neural Engine 
 DRAM excluded): 0.41 J on the GPU, 0.22 J on the Neural Engine. At fp32 the Neural Engine does not
 support the model.
 
-## Recommendations awaiting the owner
+## Decisions
+
+The owner decided all five on 2026-12-25.
 
 ### 1. What the four levels do
 
-Product, and a contract every platform consumes.
+Two cumulative scores are computed from the four outputs and replace the three classes:
+`explicit` = `medium` + `high`, `sexy` = 1 - `neutral`. Block on `explicit`; otherwise warn on
+`sexy`, which is what makes `low` content warn; otherwise allow. `SandboxConfig`, the FFI, the daemon
+and the proxy keep their two thresholds.
 
-**Recommended:** replace the three classes with two cumulative scores computed from the four
-outputs: `explicit` = `medium` + `high`, `sexy` = 1 − `neutral`. Block on `explicit`, warn on
-`sexy`, otherwise allow. `SandboxConfig`, the FFI, the daemon and the proxy keep their two
-thresholds.
-
-Alternatives: block from `low` up, which follows the mission's "enflame lust even without explicit
-imagery" more closely and over-blocks by an amount nothing here can measure; or warn from `medium`
-and block only `high`, which the publisher's own `medium` default argues against. The level names
-have no published definition, so what `low` catches is unknown.
+Rejected: blocking from `low` up, which follows the mission's "enflame lust even without explicit
+imagery" more closely and over-blocks by an amount nothing here can measure; and warning from
+`medium` while blocking only `high`, which the publisher's own `medium` default argues against. The
+level names have no published definition, so what `low` catches is unknown.
 
 ### 2. Thresholds
 
-Product. None is measured for this model, on any geometry, and the miss side cannot be measured here.
+A threshold is the score at or above which a verdict applies. Both ship as 0.5, provisional and
+open to change. None is measured for this model on any geometry, and the miss side cannot be
+measured here. 0.5 is the publisher's default for `medium` only, on whole images; applying it to
+`sexy` and to screen crops is a guess. The values are kept out of code, in a model manifest sealed in
+the signed bundle that names the revision, the geometry and the thresholds, so they stay tied to one
+checkpoint and are not editable through the LaunchAgent's environment. A development build may
+override them.
 
-**Recommended:** ship 0.5 for both, labelled provisional. 0.5 is the publisher's default for `medium`
-only, on whole images; applying it to `sexy` and to screen crops is a guess. Keep the values out of
-code, in a model manifest sealed in the signed bundle that names the revision, the geometry and the
-thresholds, so they stay tied to one checkpoint and are not editable through the LaunchAgent's
-environment. This amends the rule in
-[classifier-operating-point.md](classifier-operating-point.md) that no default ships. A development
-build may still override them.
-
-Alternative: ship no values and leave image scanning off until a false-positive curve on benign
-screens has been measured. Such a curve bounds over-blocking and says nothing about misses.
+Rejected: shipping no values and leaving image scanning off until a false-positive curve on benign
+screens exists. Such a curve bounds over-blocking and says nothing about misses.
 
 ### 3. Compute unit
 
-Product (battery against delay).
-
-**Recommended:** Neural Engine, on battery and mains. It costs about half the energy of the GPU, and
-three tiles of a 16:10 frame take about 0.22 s of the 0.5 s cadence. The GPU is three times faster.
-The rewritten attention layout (`fp16-ane`, 58 ms) costs the same energy and needs custom model code,
-so it is not used.
+Neural Engine, on battery and mains. It costs about half the energy of the GPU, and three tiles of a
+16:10 frame take about 0.22 s of the 0.5 s cadence. The GPU is three times faster. The rewritten
+attention layout (`fp16-ane`, 58 ms) costs the same energy and needs custom model code, so it is not
+used.
 
 ### 4. Runtime split
 
-Architecture: cross-platform, and hard to reverse once personalisation data exists.
-
-**Recommended:** macOS runs Core ML, called from `packages/image-sandbox` in Rust behind a `coreml`
-feature; other desktop builds keep ONNX Runtime. Preprocessing, gating and verdict stay in one
-crate, the FFI shape does not change, and the daemon and the proxy share the backend. Android is
-not given this model.
+macOS runs Core ML, called from `packages/image-sandbox` in Rust behind a `coreml` feature; other
+desktop builds keep ONNX Runtime. Preprocessing, gating and verdict stay in one crate, the FFI shape
+does not change, and the daemon and the proxy share the backend. **Whether Android runs this model
+is undecided**, pending measurements from an Android bench built separately.
 
 Rejected: ONNX Runtime with the CoreML provider on the Mac (about three times slower on the GPU,
 with a slow first load); Core ML called from Swift (needs a callback across the FFI for the same
 result, and does not serve the proxy, which is a Rust process).
 
-What this gives up: [learning-from-feedback.md](learning-from-feedback.md) has one head shared by
-Android and desktop over one frozen backbone. With this model on desktop only, their embeddings
-differ and no head weights transfer. The recommendation is to keep that plan for Android and decide
-desktop personalisation later.
+What this puts in question: [learning-from-feedback.md](learning-from-feedback.md) has one head
+shared by Android and desktop over one frozen backbone. If Android keeps a different backbone, the
+embeddings differ and no head weights transfer. That is settled with the Android decision.
 
 ### 5. Undocumented training data
 
-Legal. [image-corpus-custody.md](image-corpus-custody.md) asks to prefer checkpoints with documented
-adult-only sourcing. This one documents no sourcing at all. Holding the weights is not holding the
-images, but the diligence limit recorded there applies in full.
-
-**Recommended:** accept it knowingly and record it here; optionally ask Freepik for the source of the
-training set before a public release. This is not legal advice.
+[image-corpus-custody.md](image-corpus-custody.md) asks to prefer checkpoints with documented
+adult-only sourcing. This one documents no sourcing at all, and that is accepted knowingly. Holding
+the weights is not holding the images, but the diligence limit recorded there applies in full. This
+is not legal advice.
 
 ## Decided as implementation
 
@@ -146,8 +137,8 @@ training set before a public release. This is not legal advice.
 - **Windows.** No screen capture exists. The proxy could load an ONNX export (358 MB fp32, 179 MB
   fp16); speed on Windows hardware is unmeasured, and the fp32 CPU figure above is 332 ms per tile
   on an M5.
-- **Android.** Out of scope. The model is 87 M parameters and about 107 GMACs per tile; it was not
-  tried on a phone.
+- **Android.** Undecided, and not connected by this plan. The model is 87 M parameters and about
+  107 GMACs per tile; its speed on a phone has not been measured.
 - **MVP and release wording.** Images stay outside the MVP ([mvp-scope.md](mvp-scope.md)), and no
   release claims them until a block has been observed.
 
@@ -172,4 +163,4 @@ independent reviewers.
 - Recall on explicit content, drawn or photographic: inherited from the publisher, never measured.
 - Over-blocking on real screens: unmeasured.
 - Chips other than the M5, and Intel Macs.
-- Image scanning in the proxy, Windows capture, Android.
+- Image scanning in the proxy, Windows capture, and the Android image path.

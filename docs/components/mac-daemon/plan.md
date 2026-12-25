@@ -813,14 +813,14 @@ Reference documents:
 
 ## The Freepik model
 
-Decision: [freepik-image-model](../../decisions/freepik-image-model.md), **Proposed**. Needs
+Decision: [freepik-image-model](../../decisions/freepik-image-model.md). Needs
 `machine-learning.export-freepik`, `image-sandbox.freepik-contract` and
 `image-sandbox.freepik-coreml`.
 
 ### Bundle the model <!-- step: mac-daemon.freepik-bundle -->
 
 `bundle` compiles the converted model with `coremlcompiler`, seals it in `Resources` with the MIT
-notices and a manifest naming the revision, geometry, thresholds and compute unit, and drops
+notices and a manifest naming the revision, geometry, thresholds (0.5 each, provisional) and compute unit (Neural Engine), and drops
 `baseline-v0.onnx`. A release build reads thresholds only from the manifest. A missing or unreadable
 manifest or model leaves image scanning off with the reason in the status line. The load happens off
 the main thread.
