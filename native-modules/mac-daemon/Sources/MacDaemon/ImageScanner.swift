@@ -12,9 +12,9 @@ import ImageSandboxFFI
 // Three shape decisions, and the first is the one that matters:
 //
 // 1. **Classification does not run on the calling thread.** `ScanLoop.tick` is driven by a `Timer`
-//    on the main run loop, which is the same thread AppKit draws the overlay on. A frame yields up
-//    to 15 ONNX passes; blocking the main thread for that, twice a second, is a visible stutter in
-//    the interstitial it is trying to put up. So `scan(_:)` dispatches the work and returns the
+//    on the main run loop, which is the same thread AppKit draws the overlay on. A frame costs
+//    several passes of tens of milliseconds each; blocking the main thread for that, twice a
+//    second, is a visible stutter in the interstitial it is trying to put up. So `scan(_:)` dispatches the work and returns the
 //    most recent completed verdict. The cost is one cadence of latency (~500 ms) before a new
 //    verdict lands, which is well inside the debounce the loop already applies.
 // 2. **A tick with work in flight repeats the last verdict, never `.allow`** — the same rule
@@ -34,6 +34,10 @@ import ImageSandboxFFI
 /// contract, and a mirror here would be a second place to update.
 public protocol ImageClassifying: Sendable {
     func classify(pixels: [UInt8], width: Int, height: Int) -> ImageOutcome
+    /// Drop the scores remembered for regions of the screen.
+    func resetScreen()
+    /// Counts for the log, nil with no model behind them. Never waits for a classification.
+    func screenStats() -> FrameStats?
 }
 
 /// The real classifier, over UniFFI.
@@ -55,11 +59,14 @@ public final class RealImageClassifier: ImageClassifying, @unchecked Sendable {
     /// Both thresholds are required and have no built-in fallback: a threshold belongs to a model
     /// *and* a geometry, and the caller is responsible for supplying values calibrated for
     /// `modelPath`.
-    public convenience init(modelPath: String, sexyThreshold: Float, explicitThreshold: Float) throws {
+    public convenience init(
+        modelPath: String, sexyThreshold: Float, explicitThreshold: Float,
+        computeUnit: ModelComputeUnit = .neuralEngine
+    ) throws {
         self.init(
             guardHandle: try ImageGuard.withModel(
                 modelPath: modelPath, sexyThreshold: sexyThreshold,
-                explicitThreshold: explicitThreshold))
+                explicitThreshold: explicitThreshold, computeUnit: computeUnit))
     }
 
     /// No model: allows every frame. What runs when no artifact has been provisioned.
@@ -90,6 +97,16 @@ public final class RealImageClassifier: ImageClassifying, @unchecked Sendable {
         return guardHandle.classifyFrame(
             pixels: Data(pixels), width: UInt32(width), height: UInt32(height), layout: .bgra)
     }
+
+    public func resetScreen() {
+        lock.lock()
+        defer { lock.unlock() }
+        guardHandle.resetScreen()
+    }
+
+    public func screenStats() -> FrameStats? {
+        guardHandle.screenStats()
+    }
 }
 
 /// Test double for `ImageClassifying`, in the library so integration harnesses can use it too —
@@ -98,6 +115,36 @@ public final class FakeImageClassifier: ImageClassifying, @unchecked Sendable {
     private let lock = NSLock()
     private var _outcome: ImageOutcome
     private var _classifications: [(width: Int, height: Int, byteCount: Int)] = []
+    private var _screenResets = 0
+
+    private var _stats: FrameStats?
+
+    public var stats: FrameStats? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _stats
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            _stats = newValue
+        }
+    }
+
+    public func screenStats() -> FrameStats? { stats }
+
+    public var screenResets: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _screenResets
+    }
+
+    public func resetScreen() {
+        lock.lock()
+        defer { lock.unlock() }
+        _screenResets += 1
+    }
 
     public init(outcome: ImageOutcome = .allow(score: 0.0)) {
         self._outcome = outcome
@@ -169,6 +216,71 @@ public struct InlineClassificationDispatcher: ClassificationDispatching {
     }
 }
 
+/// Told of each classification that counts, and to forget what it kept when the screen is
+/// forgotten. Only a development trial installs one.
+public protocol ScanWitness: Sendable {
+    func observe(frame: CapturedFrame, outcome: ImageOutcome, stats: FrameStats?)
+    func discard()
+}
+
+// MARK: - Loading off the main thread
+
+/// Loads the real classifier on the dispatcher, since the first load takes seconds. Until it is
+/// done, and for good if it fails, every frame is allowed without a score.
+public final class DeferredImageClassifier: ImageClassifying, @unchecked Sendable {
+    public enum Status: Equatable, Sendable {
+        case loading
+        case on
+        case off(String)
+    }
+
+    private let lock = NSLock()
+    private var loaded: ImageClassifying?
+    private var _status = Status.loading
+
+    public var status: Status {
+        lock.lock()
+        defer { lock.unlock() }
+        return _status
+    }
+
+    public init(
+        dispatcher: ClassificationDispatching,
+        load: @escaping @Sendable () throws -> ImageClassifying
+    ) {
+        dispatcher.dispatch { [self] in
+            let result = Result { try load() }
+            lock.lock()
+            defer { lock.unlock() }
+            switch result {
+            case .success(let classifier):
+                loaded = classifier
+                _status = .on
+            case .failure(let error):
+                _status = .off("model failed to load: \(error)")
+            }
+        }
+    }
+
+    private var current: ImageClassifying? {
+        lock.lock()
+        defer { lock.unlock() }
+        return loaded
+    }
+
+    public func classify(pixels: [UInt8], width: Int, height: Int) -> ImageOutcome {
+        current?.classify(pixels: pixels, width: width, height: height) ?? .allow(score: nil)
+    }
+
+    public func resetScreen() {
+        current?.resetScreen()
+    }
+
+    public func screenStats() -> FrameStats? {
+        current?.screenStats()
+    }
+}
+
 // MARK: - Mapping the Rust outcome onto this daemon's vocabulary
 
 /// The conversion between `packages/image-sandbox-ffi` and `Scanner.swift`, pulled out of the
@@ -185,7 +297,7 @@ enum ImageMapping {
     /// be downgraded to allow, the same as a block can.
     ///
     /// **`regions` is always empty.** The tiled geometry knows which tile scored highest and could
-    /// in principle report it, but a tile is a 224-wide band of the frame rather than a located
+    /// in principle report it, but a tile is a wide band of the frame rather than a located
     /// object, and `content-classification.md` is explicit that an empty list on a non-allow verdict
     /// means "cover the whole surface". Populating it with tile bounds would claim a localization
     /// the model does not do.
@@ -224,6 +336,7 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
     private let classifier: ImageClassifying
     private let dispatcher: ClassificationDispatching
     private let minimumInterval: TimeInterval
+    private let foreground: () -> String?
     private let now: () -> Date
 
     private let state = State()
@@ -235,6 +348,23 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         private var _inFlight = false
         private var _lastStartedAt: Date?
         private var _completedCount = 0
+        /// A classification claimed before a reset belongs to a screen that has been forgotten.
+        private var _generation = 0
+        private var _lastDuration: TimeInterval?
+        private var _application: String?
+        private var _scored = false
+
+        var scored: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return _scored
+        }
+
+        var application: String? {
+            lock.lock()
+            defer { lock.unlock() }
+            return _application
+        }
 
         var verdict: ScanVerdict {
             lock.lock()
@@ -248,27 +378,52 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
             return _completedCount
         }
 
-        /// Claims the slot if nothing is in flight and the interval has elapsed. Returns whether
-        /// the caller should start a classification — one atomic test-and-set, so two ticks landing
-        /// close together cannot both dispatch.
-        func claim(at instant: Date, minimumInterval: TimeInterval) -> Bool {
+        var lastDuration: TimeInterval? {
             lock.lock()
             defer { lock.unlock() }
-            guard !_inFlight else { return false }
+            return _lastDuration
+        }
+
+        /// `then` runs under the lock, so that nothing accepted before the reset can follow it.
+        func reset(then: () -> Void) {
+            lock.lock()
+            defer { lock.unlock() }
+            then()
+            _verdict = ImageScanner.allowVerdict
+            _lastStartedAt = nil
+            _scored = false
+            _generation += 1
+        }
+
+        /// Claims the slot if nothing is in flight and the interval has elapsed. Returns the
+        /// generation to finish under if the caller should start a classification — one atomic test-and-set, so two ticks landing
+        /// close together cannot both dispatch.
+        func claim(at instant: Date, minimumInterval: TimeInterval) -> Int? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard !_inFlight else { return nil }
             if let last = _lastStartedAt, instant.timeIntervalSince(last) < minimumInterval {
-                return false
+                return nil
             }
             _inFlight = true
             _lastStartedAt = instant
-            return true
+            return _generation
         }
 
-        func finish(with verdict: ScanVerdict) {
+        func finish(
+            with verdict: ScanVerdict, scored: Bool, application: String?, generation: Int,
+            duration: TimeInterval, accepted: () -> Void
+        ) {
             lock.lock()
             defer { lock.unlock() }
-            _verdict = verdict
             _inFlight = false
             _completedCount += 1
+            _lastDuration = duration
+            guard generation == _generation else { return }
+            _verdict = verdict
+            _scored = scored
+            _application = application
+            accepted()
         }
     }
 
@@ -279,8 +434,10 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         classifier: ImageClassifying,
         dispatcher: ClassificationDispatching = BackgroundClassificationQueue(),
         minimumInterval: TimeInterval = ImageScanner.defaultMinimumInterval,
-        now: @escaping () -> Date = { Date() }
+        now: @escaping () -> Date = { Date() },
+        foreground: @escaping () -> String? = { nil }
     ) {
+        self.foreground = foreground
         self.classifier = classifier
         self.dispatcher = dispatcher
         self.minimumInterval = minimumInterval
@@ -291,6 +448,31 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
     /// `Scanner` contract.
     public var completedClassifications: Int { state.completedCount }
 
+    /// The application in front when the frame behind the current verdict was taken. The verdict
+    /// is of the whole screen, so the picture may belong to another one.
+    public var lastVerdictApplication: String? { state.application }
+
+    /// False when the current verdict rests on no model output, whatever its score field says.
+    public var lastVerdictScored: Bool { state.scored }
+
+    /// Set on the main thread before the first scan.
+    public var witness: ScanWitness?
+
+    /// The classifier's counts.
+    public var stats: FrameStats? { classifier.screenStats() }
+
+    /// How long the last completed classification took.
+    public var lastScanDuration: TimeInterval? { state.lastDuration }
+
+    /// The classifier is told on the classification queue, so this never waits for a scan in
+    /// flight.
+    public func reset() {
+        let witness = self.witness
+        state.reset { witness?.discard() }
+        let classifier = self.classifier
+        dispatcher.dispatch { classifier.resetScreen() }
+    }
+
     /// Returns the most recent completed verdict, starting a new classification if one is due.
     ///
     /// This never blocks on inference. The verdict it returns describes a frame from up to one
@@ -300,7 +482,10 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         // verb and any future caller do not, and dispatching a classification of nothing would burn
         // the interval slot.
         guard !frame.isEmpty else { return state.verdict }
-        guard state.claim(at: now(), minimumInterval: minimumInterval) else { return state.verdict }
+        let started = now()
+        guard let generation = state.claim(at: started, minimumInterval: minimumInterval) else {
+            return state.verdict
+        }
 
         let classifier = self.classifier
         let state = self.state
@@ -311,9 +496,23 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         let width = frame.width
         let height = frame.height
 
+        let application = foreground()
+        let witness = self.witness
+        let captured = frame.captured
         dispatcher.dispatch {
+            let clock = ContinuousClock()
+            let begun = clock.now
             let outcome = classifier.classify(pixels: pixels, width: width, height: height)
-            state.finish(with: ImageMapping.scanVerdict(for: outcome))
+            state.finish(
+                with: ImageMapping.scanVerdict(for: outcome), scored: outcome != .allow(score: nil),
+                application: application,
+                generation: generation, duration: (clock.now - begun) / .seconds(1),
+                accepted: {
+                    witness?.observe(
+                        frame: CapturedFrame(
+                            pixels: pixels, width: width, height: height, captured: captured),
+                        outcome: outcome, stats: classifier.screenStats())
+                })
         }
 
         return state.verdict

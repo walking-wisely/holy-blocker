@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ImageSandboxFFI
 import MacDaemon
 
 // Line-buffer stdout. When `run` has its output captured to a log file, the default block
@@ -28,15 +29,20 @@ let usage = """
       ax-text [delay] [no-manual]       read the frontmost window's AX text (default delay: 3s;
                                         no-manual skips Chromium's AXManualAccessibility opt-in)
       overlay [seconds] [passive]       cover every screen with a real overlay window
-      image-scan <model.onnx> <sexy-threshold> <explicit-threshold> [size]
-                                        classify a synthetic frame with the real ONNX model
-      bundle <output-dir> [identity] [ffi-lib-dir] [model] [blocklist-dir] [blocklist-key-dir]
+      image-scan <model.mlmodelc> <sexy-threshold> <explicit-threshold> [size]
+                                        classify a synthetic frame with the real model
+      bundle <output-dir> [identity] [ffi-lib-dir] [model-dir] [blocklist-dir] [blocklist-key-dir]
                                         assemble and sign HolyBlockerDaemon.app (default: ad-hoc);
                                         HOLY_BLOCKER_BUNDLE_FLAVOR=development builds HolyBlockerDaemonDev.app
       bundle-status                     report our own bundle and whether its grants will last
       launchd-plist <daemon|agent>      print the launchd job definition for one half
       run <proxy-binary> <proxy-dir>    supervise the proxy: launch, wait, route, restore on exit
       agent                             Layer 2: watch for permission loss (LaunchAgent entry)
+      agent --try-image                 development build only: the image path alone, under a
+                                        cover that lets clicks through and lifts after 8 s;
+                                        SIGUSR1 shows the frame of the latest block, which
+                                        is not written to disk by the daemon; a screenshot or
+                                        recorder can reportedly still save the window
 
     Proxy changes need no root for an admin user — only the default state directory does.
 
@@ -48,13 +54,8 @@ let usage = """
       HOLY_BLOCKER_ALLOW_NO_BLOCKLIST   set to 1 to let `bundle` assemble without a signed domain
                                         list and `run` route traffic without one; without it both
                                         refuse. Development only
-      HOLY_BLOCKER_IMAGE_THRESHOLD      explicit score at or above which an image is blocked;
-                                        required to enable image scanning, no built-in default —
-                                        unset or unparseable degrades to allow-everything, the
-                                        same as a missing model
-      HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD sexy score at or above which an image warns; required
-                                        alongside HOLY_BLOCKER_IMAGE_THRESHOLD to enable image
-                                        scanning at all — see that variable
+      HOLY_BLOCKER_IMAGE_THRESHOLD      development build only: replaces the explicit threshold
+      HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD sealed in the bundle's manifest, or the sexy one
     """
 
 let runningIdentity = BundleIdentity.running(bundleIdentifier: Bundle.main.bundleIdentifier)
@@ -63,16 +64,12 @@ let stateDirectory = URL(
         ?? runningIdentity.stateDirectoryPath)
 let snapshotPath = stateDirectory.appendingPathComponent("proxy-snapshot.json")
 
-/// A threshold belongs to a model *and* a geometry, so there is no value this binary can supply
-/// on its own — the operator must calibrate one for the bundled model and configure it here.
-/// `nil` (unset or unparseable) degrades image scanning off, the same path a missing model takes.
-let imageThreshold: Float? =
-    ProcessInfo.processInfo.environment["HOLY_BLOCKER_IMAGE_THRESHOLD"].flatMap(Float.init)
-
-/// The `sexy`-tier counterpart to `imageThreshold`. Both must be present for image scanning to
-/// turn on — see `AgentRenderLoop.init`.
-let imageSexyThreshold: Float? =
-    ProcessInfo.processInfo.environment["HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD"].flatMap(Float.init)
+/// Only a build compiled for development may replace the sealed thresholds or run one path alone.
+#if HOLY_BLOCKER_DEV_BUILD
+let isDevelopmentBuild = true
+#else
+let isDevelopmentBuild = false
+#endif
 
 let runner = SystemCommandRunner()
 
@@ -99,6 +96,11 @@ let proxyPort = Int(ProcessInfo.processInfo.environment["HOLY_BLOCKER_PROXY_PORT
 
 /// Set from a signal handler, so it must stay a plain flag with no allocation behind it.
 nonisolated(unsafe) var stopRequested: sig_atomic_t = 0
+
+#if HOLY_BLOCKER_DEV_BUILD
+/// `try-image.sh show` asks with SIGUSR1.
+nonisolated(unsafe) var showRequested: sig_atomic_t = 0
+#endif
 
 /// Supervises the proxy until interrupted, then puts the machine back.
 func runSupervisor(binary: URL, workingDirectory: URL) throws {
@@ -176,7 +178,7 @@ let agentStopPollSeconds: TimeInterval = 0.25
 /// `@MainActor` function — the same shape `runOverlay` already uses — does not have that region,
 /// so passing `gate`/`capture` across the function boundary as parameters clears it.
 @MainActor
-func runAgent() async throws {
+func runAgent(tryImage: Bool) async throws {
     let gate = PermissionGate(runner: runner)
 
     let signature = try CodeSigning(runner: runner).identity(of: CodeSigning.currentCodePath)
@@ -200,7 +202,15 @@ func runAgent() async throws {
         // `AXIsProcessTrusted` may not match; the prompting API registers the running process's
         // real identity, which is how Screen Recording came to be granted correctly. Once per
         // launch, and only when it is not already held — the prompt is a no-op when it is.
-        if snapshot.accessibility != .granted {
+        if tryImage {
+            if snapshot.screenRecording != .granted {
+                SystemPermissionProbe().requestAccess(to: .screenRecording)
+                print(
+                    "screen recording is not granted — allow Holy Blocker under Privacy & Security"
+                        + " > Screen & System Audio Recording, then start this again")
+                return
+            }
+        } else if snapshot.accessibility != .granted {
             print("requesting accessibility — approve the prompt, then this agent restarts itself")
             SystemPermissionProbe().requestAccess(to: .accessibility)
         }
@@ -215,7 +225,7 @@ func runAgent() async throws {
         print("screen recording not granted — running text-only, image path idle")
     }
 
-    try runRenderLoop(gate: gate, capture: capture)
+    try runRenderLoop(gate: gate, capture: capture, tryImage: tryImage)
 }
 
 /// Owns the render loop's state and gives its three Timer callbacks one thing to capture.
@@ -234,11 +244,23 @@ final class AgentRenderLoop {
     private let scanLoop: ScanLoop
     private let scanner: AccessibilityScanner
     private let imageScanner: ImageScanner
-    /// What the image path is actually doing, for the state line. Resolved once at construction:
-    /// "no model on disk" and "a model that scores nothing" look identical from the verdict alone.
-    private let imagePathStatus: String
+    /// Why the image path is off, when nothing was there to load.
+    private let imagePathOff: String?
+    private let model: DeferredImageClassifier?
+    private var screenState = ScreenState()
+    #if HOLY_BLOCKER_DEV_BUILD
+    private var lastBlocks: LastBlockStore?
+    private var screenSaver: ScreenSaverWatch?
+    private lazy var review = ReviewWindow { [weak self] in self?.reviewClosed() }
+    #endif
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private let overlay: OverlayController
-    private let suppressor = WindowSuppressor()
+    private let suppressor: WindowSuppressor
+    private let tryImage: Bool
+    private var reportedFailures: UInt64 = 0
+    private var reportedScans: UInt64 = 0
+    private var reportedLevels: [Float]?
+    private var coverLimit = CoverLimit(covered: 8, released: 8)
 
     /// Diagnostic state — see `reportStateIfChanged`.
     private let diagnosticProbe = SystemAXProbe()
@@ -247,71 +269,223 @@ final class AgentRenderLoop {
     private var lastTextProbeAt: Date?
     private var lastTextLength = 0
 
-    init(gate: PermissionGate, capture: SCShareableContentCapture) {
+    init(gate: PermissionGate, capture: SCShareableContentCapture, tryImage: Bool) {
+        self.tryImage = tryImage
+        self.suppressor = WindowSuppressor(
+            policy: tryImage ? .forTryingTheImagePath() : SuppressionPolicy())
         self.gate = gate
         self.capture = capture
         let scanner = AccessibilityScanner(probe: SystemAXProbe(), policy: RealPolicyEngine())
         self.scanner = scanner
 
-        // The model is sealed inside the bundle. A missing or unloadable model, or a missing
-        // threshold, degrades the image path to allow-everything rather than taking the daemon
-        // down — the text path is independent of it and must keep running. Which of the four
-        // happened is reported, because a silently disabled classifier is indistinguishable from a
-        // clean screen.
-        let modelURL = Bundle.main.url(
-            forResource: AppBundle.classifierModelName, withExtension: nil)
+        // A missing or unloadable model degrades the image path to allow-everything rather than
+        // taking the daemon down: the text path is independent of it and must keep running. Which
+        // happened is reported, because a silently disabled classifier is indistinguishable from
+        // a clean screen.
+        let queue = BackgroundClassificationQueue()
         let classifier: ImageClassifying
-        if let modelURL, let sexyThreshold = imageSexyThreshold, let explicitThreshold = imageThreshold,
-            let loaded = try? RealImageClassifier(
-                modelPath: modelURL.path, sexyThreshold: sexyThreshold,
-                explicitThreshold: explicitThreshold)
+        switch ImageModel.resolve(
+            resources: Bundle.main.resourceURL, inputSize: modelInputSize(),
+            environment: ProcessInfo.processInfo.environment,
+            allowOverride: isDevelopmentBuild)
         {
-            classifier = loaded
-            self.imagePathStatus =
-                "on (sexy threshold \(loaded.sexyThreshold), explicit threshold \(loaded.threshold))"
-        } else {
+        case .ready(let settings):
+            let deferred = DeferredImageClassifier(dispatcher: queue) {
+                try RealImageClassifier(
+                    modelPath: settings.model.path, sexyThreshold: settings.sexyThreshold,
+                    explicitThreshold: settings.explicitThreshold,
+                    computeUnit: settings.computeUnit)
+            }
+            classifier = deferred
+            self.model = deferred
+            self.imagePathOff = nil
+            print(
+                "image thresholds: sexy \(settings.sexyThreshold), explicit \(settings.explicitThreshold)"
+            )
+        case .off(let reason):
             classifier = RealImageClassifier.disabled()
-            self.imagePathStatus =
-                modelURL == nil
-                ? "off (no \(AppBundle.classifierModelName) in bundle)"
-                : imageThreshold == nil
-                    ? "off (HOLY_BLOCKER_IMAGE_THRESHOLD not set)"
-                    : imageSexyThreshold == nil
-                        ? "off (HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD not set)"
-                        : "off (model failed to load)"
+            self.model = nil
+            self.imagePathOff = reason
         }
-        let imageScanner = ImageScanner(classifier: classifier)
+        let imageScanner = ImageScanner(
+            classifier: classifier, dispatcher: queue,
+            foreground: { NSWorkspace.shared.frontmostApplication?.bundleIdentifier })
         self.imageScanner = imageScanner
 
         self.scanLoop = ScanLoop(
-            capture: capture, imageScanner: imageScanner, textScanner: scanner)
+            capture: capture, imageScanner: imageScanner, textScanner: tryImage ? nil : scanner)
         self.overlay = OverlayController()
+        #if HOLY_BLOCKER_DEV_BUILD
+        if tryImage {
+            // Beside the app, which the trial script builds into `.build/try`.
+            let record = CappedLog(
+                file: Bundle.main.bundleURL.deletingLastPathComponent()
+                    .appendingPathComponent("blocks.log"))
+            let store = LastBlockStore { line in record.append(line) }
+            imageScanner.witness = store
+            self.lastBlocks = store
+            self.screenSaver = ScreenSaverWatch { store.discard() }
+            signal(SIGUSR1) { _ in showRequested = 1 }
+            print("show: ready")
+        }
+        #endif
     }
+
+    #if HOLY_BLOCKER_DEV_BUILD
+    /// Opens the kept block when asked, and closes the window once the block is discarded.
+    func reviewTick() {
+        lastBlocks?.expire()
+        if showRequested != 0 {
+            showRequested = 0
+            if let block = lastBlocks?.current {
+                if !scanLoop.isReviewing {
+                    print(
+                        "image scanning and covering PAUSED while the last block is open, for at"
+                            + " most \(Int(ReviewWindow.openLimit)) s")
+                }
+                scanLoop.setReviewing(true)
+                review.show(block)
+                // Once the window is up the app is listed, and can be left out of the stream.
+                let capture = self.capture
+                Task.detached { try? await capture.refreshExclusion() }
+            } else {
+                print("show: no block is kept")
+            }
+        } else if review.isOpen && lastBlocks?.current == nil {
+            review.close()
+        }
+        review.tick()
+    }
+
+    private func reviewClosed() {
+        lastBlocks?.discard()
+        // The stream may still hold the frame with the window in it.
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.review.isOpen else { return }
+                self.scanLoop.setReviewing(false)
+                print("image scanning and covering resumed")
+            }
+        }
+    }
+    #endif
 
     /// Draws windows and needs no Dock icon/menu bar — must run before the first `OverlayController`
     /// reconcile, since an `NSWindow` created before `NSApplication` exists never appears.
     func start() {
         AppLifecycle.configureAccessoryApp()
         overlay.start()
+        watchScreenState()
+    }
+
+    private var imagePathStatus: String {
+        if scanLoop.isReviewing { return "paused (last block open)" }
+        return switch model?.status {
+        case .on: "on"
+        case .loading: "loading"
+        case .off(let reason): "off (\(reason))"
+        case nil: "off (\(imagePathOff ?? "no model"))"
+        }
+    }
+
+    private func watchScreenState() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        let events: [(NotificationCenter, Notification.Name, ScreenState.Event)] = [
+            (workspace, NSWorkspace.screensDidSleepNotification, .displaySlept),
+            (workspace, NSWorkspace.screensDidWakeNotification, .displayWoke),
+            (workspace, NSWorkspace.sessionDidResignActiveNotification, .sessionResigned),
+            (workspace, NSWorkspace.sessionDidBecomeActiveNotification, .sessionActivated),
+        ]
+        for (center, name, event) in events {
+            let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.apply(event)
+                }
+            }
+            observers.append((center, token))
+        }
+        let token = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scanLoop.displayChanged() }
+        }
+        observers.append((NotificationCenter.default, token))
+    }
+
+    private func apply(_ event: ScreenState.Event) {
+        screenState.receive(event)
+        scanLoop.setEligibility(screenState.eligibility)
     }
 
     /// Ticks the scan loop, then drives the overlay off whatever it decided.
     func scanTick() {
+        // Asked rather than listened for: the lock notification is a distributed one, which any
+        // process of the user can post, and acting on it would let them stop the scanning.
+        // The key is not in any public header.
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        apply(session?["CGSSessionScreenIsLocked"] as? Bool == true ? .screenLocked : .screenUnlocked)
         scanLoop.tick(now: Date())
-        let intent = overlayIntent(forVerdict: scanLoop.lastVerdict)
+        if capture.failure != nil {
+            let capture = self.capture
+            Task.detached { await capture.restartIfStopped(now: Date()) }
+        }
+        var intent = overlayIntent(forVerdict: scanLoop.lastVerdict)
+        if tryImage {
+            intent = coverLimit.shows(wanted: intent != .none, now: Date()) ? .passive : .none
+        }
+        let wasShowing = overlay.isShowing
         overlay.apply(intent: intent)
+        if !wasShowing && overlay.isShowing {
+            let capture = self.capture
+            Task.detached { try? await capture.refreshExclusion() }
+        }
 
         // The overlay is drawn first and the application hidden second, deliberately: the cover is
         // instant and the hide is a round trip to another process. Covering alone is not enough —
         // unfocusing every window drops the cover while the content stays put, and Mission Control
         // composites live previews above it. See `WindowSuppression`.
         if let verdict = scanLoop.lastVerdict {
-            let command = suppressor.apply(
-                action: verdict.action, target: scanner.lastVerdictApplication)
-            if case .hide(let bundleIdentifier) = command { print("hiding: \(bundleIdentifier)") }
+            let target =
+                verdict.source == .image
+                ? imageScanner.lastVerdictApplication : scanner.lastVerdictApplication
+            let command = suppressor.apply(action: verdict.action, target: target)
+            if case .hide(let bundleIdentifier) = command {
+                print(
+                    "hiding: \(bundleIdentifier) (\(verdict.source) layer, score "
+                        + "\(String(format: "%.2f", verdict.score)))")
+            }
         }
 
         reportStateIfChanged(intent: intent)
+        reportImageWork()
+    }
+
+    /// Counts only.
+    private static func describe(_ stats: FrameStats) -> String {
+        "passes \(stats.lastPasses), reused \(stats.lastReused), pending \(stats.lastPending)"
+            + "  total passes \(stats.passes) in \(stats.scans) scans"
+    }
+
+    private func reportImageWork() {
+        guard let stats = imageScanner.stats else { return }
+        if tryImage, stats.drivingLevels != reportedLevels {
+            reportedLevels = stats.drivingLevels
+            if let levels = stats.drivingLevels {
+                let numbers = levels.map { String(format: "%.3f", $0) }.joined(separator: " ")
+                print("image levels (neutral low medium high): \(numbers)")
+            }
+        }
+        // A scan that cost nothing is left to the heartbeat, which shows the total not moving.
+        if stats.scans > reportedScans {
+            reportedScans = stats.scans
+            if stats.lastPasses > 0 { print("image scan: \(Self.describe(stats))") }
+        }
+        if stats.failures > reportedFailures {
+            reportedFailures = stats.failures
+            print(
+                "image: INFERENCE FAILED, \(stats.failures) passes so far: "
+                    + (stats.lastFailure ?? "no reason given"))
+        }
     }
 
     /// Session 6 diagnostic. The render loop is otherwise completely silent — the overlay is its
@@ -333,13 +507,19 @@ final class AgentRenderLoop {
         let key = [
             "frame: " + (frame.isEmpty ? "empty" : "\(frame.width)x\(frame.height)"),
             "ax grant: \(gate.lastSnapshot.map { "\($0.accessibility)" } ?? "unpolled")",
-            "text: \(diagnosticTextLength()) chars",
+            tryImage ? "text: off" : "text: \(diagnosticTextLength()) chars",
             // Status only, never the running count: the count moves on every classification, and
             // keying on it would print two lines a second. The tally goes in the suffix below,
             // beside the capture one, for the same reason.
             "image: \(imagePathStatus)",
+            "capture: \(capture.failure.map { "STOPPED (\($0)), nothing on screen is scanned" } ?? "up")",
             "verdict: "
-                + (verdict.map { "\($0.action) (score \(String(format: "%.2f", $0.score)))" }
+                + (verdict.map {
+                    let score =
+                        $0.source == .image && !imageScanner.lastVerdictScored
+                        ? "unscored" : "score " + String(format: "%.2f", $0.score)
+                    return "\($0.action) (\($0.source) layer, \(score))"
+                }
                     ?? "none"),
             "intent: \(intent)",
             "overlay: " + (overlay.isShowing ? "up" : "down"),
@@ -356,6 +536,10 @@ final class AgentRenderLoop {
                 + "  dropped: \(tally.noImageBuffer) no-buffer / \(tally.noBaseAddress) no-base / \(tally.emptyAfterDepad) depad"
                 + "  geometry: \(tally.lastGeometry)"
                 + "  classified: \(imageScanner.completedClassifications)"
+                + (imageScanner.stats.map { "  last scan: \(Self.describe($0))" } ?? "")
+                + (imageScanner.lastScanDuration.map {
+                    String(format: " (last %.0f ms)", $0 * 1000)
+                } ?? "")
         )
     }
 
@@ -379,9 +563,14 @@ final class AgentRenderLoop {
     func tamperTick() {
         guard let events = try? gate.poll() else { return }
         for event in events { print("tamper: \(event)") }
+        if let snapshot = gate.lastSnapshot {
+            scanLoop.setScreenCaptureAllowed(snapshot.screenRecording == .granted)
+        }
     }
 
     func shutdown() {
+        // `terminate` exits the process, so nothing after `run()` is printed.
+        print("agent stopping")
         overlay.stop()
         Task { try? await capture.stop() }
         NSApplication.shared.terminate(nil)
@@ -392,8 +581,10 @@ final class AgentRenderLoop {
 /// `NSApplication.run()`. See `runAgent`'s doc comment for why this is a separate, non-`async`
 /// function rather than the tail of it.
 @MainActor
-func runRenderLoop(gate: PermissionGate, capture: SCShareableContentCapture) throws {
-    let loop = AgentRenderLoop(gate: gate, capture: capture)
+func runRenderLoop(
+    gate: PermissionGate, capture: SCShareableContentCapture, tryImage: Bool
+) throws {
+    let loop = AgentRenderLoop(gate: gate, capture: capture, tryImage: tryImage)
     loop.start()
 
     // Created before `app.run()` and on the main thread — a timer added off the main run loop
@@ -409,6 +600,9 @@ func runRenderLoop(gate: PermissionGate, capture: SCShareableContentCapture) thr
     // Shutdown watch: `app.run()` below owns the thread, so SIGINT/SIGTERM can only set
     // `stopRequested`; this is what turns that flag into an actual `terminate(nil)`.
     Timer.scheduledTimer(withTimeInterval: agentStopPollSeconds, repeats: true) { timer in
+        #if HOLY_BLOCKER_DEV_BUILD
+        MainActor.assumeIsolated { loop.reviewTick() }
+        #endif
         guard stopRequested != 0 else { return }
         timer.invalidate()
         MainActor.assumeIsolated { loop.shutdown() }
@@ -430,7 +624,7 @@ func runRenderLoop(gate: PermissionGate, capture: SCShareableContentCapture) thr
 /// Deliberately *not* driven by `ScreenCaptureKit`: a binary launched from a shell has no Screen
 /// Recording grant, so a capture-driven verb would fail before reaching the classifier and prove
 /// nothing about it. A frame built in memory exercises the whole path that is actually new here —
-/// the dylib loads, the model loads from disk, Swift hands over a BGRA buffer, ONNX runs, a score
+/// the dylib loads, the model loads from disk, Swift hands over a BGRA buffer, Core ML runs, a score
 /// comes back — with no permission involved at all.
 ///
 /// What it does not check is what the model *says*: a flat colour is not content, and what the
@@ -660,7 +854,7 @@ do {
     case "image-scan":
         guard rest.count >= 3, let sexyThreshold = Float(rest[1]), let explicitThreshold = Float(rest[2])
         else {
-            fail("expected <model.onnx> <sexy-threshold> <explicit-threshold> [size]")
+            fail("expected <model.mlmodelc> <sexy-threshold> <explicit-threshold> [size]")
         }
         runImageScan(
             modelPath: rest[0], sexyThreshold: sexyThreshold, explicitThreshold: explicitThreshold,
@@ -701,21 +895,14 @@ do {
             libraries.append(candidate)
         }
 
-        // The classifier model. `rest[3]` overrides where it is taken from; the default is the
-        // repository's gitignored artifact directory, so a developer who has exported one gets it
-        // in the bundle without a flag. Absent, the daemon runs its text path and reports the
-        // image path as disabled — see `RealImageClassifier.disabled()`.
-        let modelSource =
-            rest.count > 3
-            ? URL(fileURLWithPath: rest[3])
-            : URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                .appendingPathComponent("../../data/models/\(AppBundle.classifierModelName)")
-                .standardizedFileURL
+        // The classifier model, as scripts/bundle.sh stages it in `rest[3]`. Absent, the daemon
+        // runs its text path and reports the image path as off.
         var resources: [URL] = []
-        if FileManager.default.fileExists(atPath: modelSource.path) {
-            resources.append(modelSource)
+        let modelStaging = rest.count > 3 ? URL(fileURLWithPath: rest[3]) : nil
+        if let modelStaging, FileManager.default.fileExists(atPath: modelStaging.path) {
+            resources = try ImageModel.bundleResources(from: modelStaging)
         } else {
-            print("warning: no classifier model at \(modelSource.path) — image scanning disabled")
+            print("warning: no classifier model — image scanning disabled")
         }
 
         try AppBundle.assemble(
@@ -806,11 +993,8 @@ do {
                 arguments: ["run", "/usr/local/bin/mitm-proxy", runningIdentity.stateDirectoryPath],
                 logPath: URL(fileURLWithPath: "/var/log/\(runningIdentity.daemonLogName)"))
         case "agent":
-            // The agent reads HOLY_BLOCKER_IMAGE_THRESHOLD/HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD from
-            // its own process environment, and a LaunchAgent's environment comes from its plist,
-            // not from the shell that generated it — so if the operator has them set when running
-            // this verb, bake them into the plist rather than silently dropping them and shipping
-            // an image-scanning-off job.
+            // A development build reads threshold overrides from its environment, and a
+            // LaunchAgent's environment comes from its plist, so bake in what is set here.
             var agentEnvironment: [String: String] = [:]
             for name in ["HOLY_BLOCKER_IMAGE_THRESHOLD", "HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD"] {
                 if let value = ProcessInfo.processInfo.environment[name] {
@@ -832,7 +1016,11 @@ do {
         print(String(decoding: try job.plist(), as: UTF8.self))
 
     case "agent":
-        try await runAgent()
+        let tryImage = rest == ["--try-image"]
+        guard !tryImage || isDevelopmentBuild else {
+            fail("--try-image needs a development build")
+        }
+        try await runAgent(tryImage: tryImage)
 
 #if HOLY_BLOCKER_DEV_BUILD
     case "dev-kill-switch":

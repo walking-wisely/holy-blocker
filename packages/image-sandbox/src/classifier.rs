@@ -1,84 +1,75 @@
-//! ONNX inference over the exported classifier.
+//! Inference over the exported classifier.
 //!
-//! Behind the `onnx` feature. Without it the crate still compiles and the
-//! sandbox degrades to allowing everything, so a build without an ONNX Runtime
-//! is a functioning build rather than a broken one.
+//! Core ML behind the `coreml` feature on macOS, otherwise ONNX Runtime behind `onnx`. With
+//! neither the crate still compiles and the sandbox allows everything.
 //!
 //! ## The score contract
 //!
-//! **Three classes, not two.** The binary `safe`/`explicit` contract missed a
-//! real failure mode measured live: a model with no middle tier either blocks
-//! ordinary photos it keys on the wrong cue for, or misses suggestive content
-//! it was never trained to name, with no dial in between. `docs/decisions/
-//! classifier-operating-point.md` records the model swap this generalises for.
-//!
-//! - the graph output `logits` has shape `[batch, 3]`;
-//! - index 0 is `safe`, index 1 is `sexy`, index 2 is `explicit`
-//!   (`SAFE_INDEX`/`SEXY_INDEX`/`EXPLICIT_INDEX`, named rather than derived
-//!   from sorted directory names precisely so the order cannot silently
-//!   invert);
-//! - scores are `softmax(logits)`, one probability per class, summing to 1;
-//! - `sandbox.rs` compares the `sexy` and `explicit` probabilities against
-//!   their own thresholds independently — a tile can be simultaneously "not
-//!   explicit enough to block" and "sexy enough to warn".
-//!
-//! Inventing a different reduction here — argmax, a raw logit, index 0 — would
-//! produce numbers that look like probabilities and mean something else.
+//! - the graph output `logits` has shape `[batch, 4]`;
+//! - the outputs are the levels `neutral`, `low`, `medium`, `high`, in that order (`label_names`
+//!   in the `config.json` of Freepik/nsfw_image_detector);
+//! - a score is the softmax probability of a level plus every level above it, the publisher's
+//!   definition: `sexy` is `low` and up, `explicit` is `medium` and up.
 
-/// A classifier verdict for one image. All three are `softmax(logits)` at
-/// their respective index, so `safe_score + sexy_score + explicit_score == 1`.
+/// Cumulative scores for one image. `explicit_score <= sexy_score`, and
+/// `safe_score + sexy_score == 1`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ClassifyResult {
     pub safe_score: f32,
     pub sexy_score: f32,
     pub explicit_score: f32,
+    /// The neutral, low, medium and high probabilities the scores are summed from.
+    pub levels: [f32; CLASS_COUNT],
 }
 
-/// Output index of the `safe` class.
-pub const SAFE_INDEX: usize = 0;
-/// Output index of the `sexy` (suggestive, non-explicit) class.
-pub const SEXY_INDEX: usize = 1;
-/// Output index of the `explicit` class.
-pub const EXPLICIT_INDEX: usize = 2;
+/// Number of levels the model emits.
+pub const CLASS_COUNT: usize = 4;
 
-/// Number of classes the exported head emits.
-pub const CLASS_COUNT: usize = 3;
+/// Where Core ML may run the model. The ONNX backend ignores it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ComputeUnit {
+    NeuralEngine,
+    Gpu,
+    CpuOnly,
+    All,
+}
 
-/// Turn a row of logits into one probability per class.
-///
-/// Pure, so the contract above is testable without a model file. Subtracts the
-/// row maximum before exponentiating, which is the standard guard against
-/// overflow on large logits and changes no result.
 pub fn class_scores(logits: &[f32]) -> ClassifyResult {
     debug_assert_eq!(logits.len(), CLASS_COUNT);
     let max = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-    let exponentiated: Vec<f32> = logits.iter().map(|v| (v - max).exp()).collect();
-    let total: f32 = exponentiated.iter().sum();
+    let weights: Vec<f32> = logits.iter().map(|v| (v - max).exp()).collect();
+    let total: f32 = weights.iter().sum();
+    let [neutral, low, medium, high] = [weights[0], weights[1], weights[2], weights[3]];
     ClassifyResult {
-        safe_score: exponentiated[SAFE_INDEX] / total,
-        sexy_score: exponentiated[SEXY_INDEX] / total,
-        explicit_score: exponentiated[EXPLICIT_INDEX] / total,
+        safe_score: neutral / total,
+        sexy_score: (low + (medium + high)) / total,
+        explicit_score: (medium + high) / total,
+        levels: [neutral / total, low / total, medium / total, high / total],
     }
 }
 
 #[derive(Debug)]
 pub enum ClassifierError {
-    #[cfg(feature = "onnx")]
+    #[cfg(all(feature = "onnx", not(all(feature = "coreml", target_os = "macos"))))]
     Session(ort::Error),
-    /// The graph did not produce the `[batch, 3]` output the contract requires.
+    #[cfg(all(feature = "coreml", target_os = "macos"))]
+    CoreMl(String),
+    /// The graph did not produce the `[batch, 4]` output the contract requires.
     UnexpectedOutput(String),
-    /// Built without the `onnx` feature.
+    /// Built without an inference backend.
     Unavailable,
 }
 
 impl std::fmt::Display for ClassifierError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            #[cfg(feature = "onnx")]
+            #[cfg(all(feature = "onnx", not(all(feature = "coreml", target_os = "macos"))))]
             Self::Session(e) => write!(f, "onnx runtime: {e}"),
+            #[cfg(all(feature = "coreml", target_os = "macos"))]
+            Self::CoreMl(e) => write!(f, "core ml: {e}"),
             Self::UnexpectedOutput(what) => write!(f, "unexpected model output: {what}"),
             Self::Unavailable => {
-                write!(f, "built without the `onnx` feature, so no model can be loaded")
+                write!(f, "built without an inference backend, so no model can be loaded")
             }
         }
     }
@@ -86,7 +77,7 @@ impl std::fmt::Display for ClassifierError {
 
 impl std::error::Error for ClassifierError {}
 
-#[cfg(feature = "onnx")]
+#[cfg(all(feature = "onnx", not(all(feature = "coreml", target_os = "macos"))))]
 mod backend {
     use super::*;
     use std::path::Path;
@@ -105,12 +96,23 @@ mod backend {
     }
 
     impl ImageClassifier {
+        pub fn load_on(
+            model_path: &Path,
+            input_size: u32,
+            _unit: ComputeUnit,
+        ) -> Result<Self, ClassifierError> {
+            Self::load(model_path, input_size)
+        }
+
         pub fn load(model_path: &Path, input_size: u32) -> Result<Self, ClassifierError> {
             let session = ort::session::Session::builder()
                 .map_err(ClassifierError::Session)?
                 .commit_from_file(model_path)
                 .map_err(ClassifierError::Session)?;
-            Ok(Self { session: Mutex::new(session), input_size })
+            let classifier = Self { session: Mutex::new(session), input_size };
+            // Inference errors fail open, so an unusable graph has to be refused here.
+            classifier.classify(&vec![0.0; 3 * (input_size * input_size) as usize])?;
+            Ok(classifier)
         }
 
         /// Run one NCHW tensor of `3 * input_size * input_size` floats.
@@ -135,27 +137,35 @@ mod backend {
             let (_, logits) = outputs[0]
                 .try_extract_tensor::<f32>()
                 .map_err(ClassifierError::Session)?;
-            if logits.len() < CLASS_COUNT {
+            if logits.len() != CLASS_COUNT {
                 return Err(ClassifierError::UnexpectedOutput(format!(
                     "{} values, expected {CLASS_COUNT}",
                     logits.len()
                 )));
             }
-            Ok(class_scores(&logits[..CLASS_COUNT]))
+            Ok(class_scores(logits))
         }
     }
 }
 
-#[cfg(not(feature = "onnx"))]
+#[cfg(not(any(feature = "onnx", all(feature = "coreml", target_os = "macos"))))]
 mod backend {
     use super::*;
     use std::path::Path;
 
-    /// Stub for builds without the `onnx` feature.
+    /// Stub for builds without an inference backend.
     pub struct ImageClassifier;
 
     impl ImageClassifier {
         pub fn load(_model_path: &Path, _input_size: u32) -> Result<Self, ClassifierError> {
+            Err(ClassifierError::Unavailable)
+        }
+
+        pub fn load_on(
+            _model_path: &Path,
+            _input_size: u32,
+            _unit: ComputeUnit,
+        ) -> Result<Self, ClassifierError> {
             Err(ClassifierError::Unavailable)
         }
 
@@ -165,88 +175,79 @@ mod backend {
     }
 }
 
+#[cfg(all(feature = "coreml", target_os = "macos"))]
+#[path = "coreml.rs"]
+mod backend;
+
 pub use backend::ImageClassifier;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn equal_logits_split_the_probability_evenly_across_three_classes() {
-        let result = class_scores(&[0.0, 0.0, 0.0]);
-        assert!((result.safe_score - 1.0 / 3.0).abs() < 1e-6);
-        assert!((result.sexy_score - 1.0 / 3.0).abs() < 1e-6);
-        assert!((result.explicit_score - 1.0 / 3.0).abs() < 1e-6);
+    fn close(a: f32, b: f32) -> bool {
+        (a - b).abs() < 1e-6
     }
 
     #[test]
-    fn a_dominant_explicit_logit_scores_near_one_on_explicit_only() {
-        let result = class_scores(&[0.0, 0.0, 10.0]);
-        assert!(result.explicit_score > 0.999);
-        assert!(result.sexy_score < 0.001);
-        assert!(result.safe_score < 0.001);
+    fn scores_are_the_level_and_every_level_above_it() {
+        let result = class_scores(&[0.0; 4]);
+
+        assert!(close(result.safe_score, 0.25));
+        assert!(close(result.sexy_score, 0.75));
+        assert!(close(result.explicit_score, 0.5));
     }
 
     #[test]
-    fn a_dominant_sexy_logit_scores_near_one_on_sexy_only() {
-        // The tier this contract exists to add: high on sexy without also
-        // reading as explicit.
-        let result = class_scores(&[0.0, 10.0, 0.0]);
+    fn low_alone_is_sexy_and_not_explicit() {
+        let result = class_scores(&[0.0, 20.0, 0.0, 0.0]);
+
         assert!(result.sexy_score > 0.999);
         assert!(result.explicit_score < 0.001);
     }
 
     #[test]
-    fn a_dominant_safe_logit_scores_near_zero_on_the_others() {
-        let result = class_scores(&[10.0, 0.0, 0.0]);
+    fn medium_and_high_are_each_explicit() {
+        for logits in [[0.0, 0.0, 20.0, 0.0], [0.0, 0.0, 0.0, 20.0]] {
+            let result = class_scores(&logits);
+
+            assert!(result.explicit_score > 0.999, "{logits:?}");
+            assert!(result.sexy_score > 0.999, "{logits:?}");
+        }
+    }
+
+    #[test]
+    fn neutral_scores_neither() {
+        let result = class_scores(&[20.0, 0.0, 0.0, 0.0]);
+
         assert!(result.safe_score > 0.999);
         assert!(result.sexy_score < 0.001);
         assert!(result.explicit_score < 0.001);
     }
 
     #[test]
-    fn the_three_scores_always_sum_to_one() {
-        for logits in [[0.0, 1.0, 2.0], [-5.0, 3.0, 0.5], [10.0, -10.0, 0.0]] {
+    fn explicit_never_exceeds_sexy() {
+        for logits in [[0.0, -40.0, 2.0, 3.0], [-9.0, 0.1, 8.0, 8.0], [5.0, 1.0, 0.0, -1.0]] {
             let result = class_scores(&logits);
-            let total = result.safe_score + result.sexy_score + result.explicit_score;
-            assert!((total - 1.0).abs() < 1e-5, "{logits:?} summed to {total}");
-        }
-    }
 
-    #[test]
-    fn class_order_is_safe_then_sexy_then_explicit_not_alphabetical() {
-        // Alphabetical would put "explicit" before "safe" before "sexy". If the
-        // index constants were ever derived that way every verdict would
-        // silently point at the wrong class. Assert the direction, not just
-        // that scores differ.
-        let result = class_scores(&[0.0, 1.0, 2.0]);
-        assert!(result.explicit_score > result.sexy_score);
-        assert!(result.sexy_score > result.safe_score);
+            assert!(result.explicit_score <= result.sexy_score, "{logits:?}");
+            assert!((0.0..=1.0).contains(&result.sexy_score), "{logits:?}");
+        }
     }
 
     #[test]
     fn large_logits_do_not_overflow_to_nan() {
-        let result = class_scores(&[1000.0, 1000.5, 1001.0]);
+        let result = class_scores(&[1000.0, 1000.5, 1001.0, 1001.5]);
+
         assert!(result.safe_score.is_finite());
         assert!(result.sexy_score.is_finite());
-        assert!(result.explicit_score.is_finite());
         assert!(result.explicit_score > result.safe_score);
     }
 
-    #[test]
-    fn every_score_stays_within_the_unit_interval() {
-        for logits in [[-50.0, 0.0, 50.0], [50.0, 0.0, -50.0], [0.0, 0.0, 0.0], [3.5, -2.1, 1.0]] {
-            let result = class_scores(&logits);
-            for score in [result.safe_score, result.sexy_score, result.explicit_score] {
-                assert!((0.0..=1.0).contains(&score), "{logits:?} gave {score}");
-            }
-        }
-    }
-
-    #[cfg(not(feature = "onnx"))]
+    #[cfg(not(any(feature = "onnx", all(feature = "coreml", target_os = "macos"))))]
     #[test]
     fn loading_without_the_feature_reports_unavailable_rather_than_pretending() {
-        let result = ImageClassifier::load(std::path::Path::new("/nonexistent.onnx"), 224);
+        let result = ImageClassifier::load(std::path::Path::new("/nonexistent.onnx"), 448);
 
         assert!(matches!(result, Err(ClassifierError::Unavailable)));
     }

@@ -83,6 +83,7 @@ public enum FrameDeliveryStatus: Equatable, Sendable {
 /// empty the moment the screen stops changing. See `SCStreamFrameInfo.status`.
 public struct FrameCache: Sendable {
     public private(set) var lastComplete: CapturedFrame?
+    public private(set) var isInvalid = false
 
     public init(lastComplete: CapturedFrame? = nil) {
         self.lastComplete = lastComplete
@@ -90,8 +91,49 @@ public struct FrameCache: Sendable {
 
     /// Feed one delivery. Only `.complete` updates what is retained.
     public mutating func receive(_ frame: CapturedFrame, status: FrameDeliveryStatus) {
-        guard status == .complete else { return }
+        guard status == .complete, !isInvalid else { return }
         lastComplete = frame
+    }
+
+    /// Forget the frame of a stream that will not replace it, which would otherwise be read as
+    /// the screen for as long as the process runs.
+    /// A delivery copied while the stream was stopping arrives after this, so none is taken until
+    /// `reopen`.
+    public mutating func invalidate() {
+        lastComplete = nil
+        isInvalid = true
+    }
+
+    public mutating func reopen() {
+        isInvalid = false
+    }
+}
+
+/// Whether the stream is up, and when to try bringing it back.
+public struct CaptureHealth: Sendable {
+    public private(set) var failure: String?
+    private let retryAfter: TimeInterval
+    private var retryAt: Date?
+
+    public init(retryAfter: TimeInterval) {
+        self.retryAfter = retryAfter
+    }
+
+    public mutating func stopped(_ reason: String, recoverable: Bool, now: Date) {
+        failure = reason
+        retryAt = recoverable ? now.addingTimeInterval(retryAfter) : nil
+    }
+
+    public mutating func started() {
+        failure = nil
+        retryAt = nil
+    }
+
+    /// True when an attempt is due, and books the next one.
+    public mutating func claimRetry(now: Date) -> Bool {
+        guard let due = retryAt, now >= due else { return false }
+        retryAt = now.addingTimeInterval(retryAfter)
+        return true
     }
 }
 
@@ -154,6 +196,7 @@ public final class FakeScreenCapture: ScreenCapturing, @unchecked Sendable {
 /// Real capture over `ScreenCaptureKit`. Fails open on every path — no shareable content, no
 /// display, a stream error — by leaving `currentFrame()` at empty rather than throwing.
 public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStreamOutput,
+    SCStreamDelegate,
     @unchecked Sendable
 {
     private static let captureQueueLabel = "com.holyblocker.macdaemon.screencapture"
@@ -161,6 +204,7 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
     private let lock = NSLock()
     private var cache = FrameCache()
     private var stream: SCStream?
+    private var health = CaptureHealth(retryAfter: 5)
     private let captureQueue = DispatchQueue(label: SCShareableContentCapture.captureQueueLabel)
 
     /// Excluded from the filter so the daemon's own overlay is never captured and re-scanned — a
@@ -175,16 +219,36 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
     /// Enumerates shareable content and starts the stream against the first display. Frames after
     /// this call are pushed to `currentFrame()` from `stream(_:didOutputSampleBuffer:of:)`.
     public func start() async throws {
-        let content = try await SCShareableContent.excludingDesktopWindows(
-            false, onScreenWindowsOnly: true)
-        guard let display = content.displays.first else { return }
+        try await start(finding: currentFilter)
+    }
 
-        let excludedApplications = content.applications.filter {
-            $0.bundleIdentifier == ownBundleIdentifier
+    func start(finding: () async throws -> (SCDisplay, SCContentFilter)?) async throws {
+        guard let (display, filter) = try await finding() else {
+            withLock {
+                cache.invalidate()
+                health.stopped("no display", recoverable: true, now: Date())
+            }
+            return
         }
-        let filter = SCContentFilter(
-            display: display, excludingApplications: excludedApplications, exceptingWindows: [])
 
+        // Pixel dimensions, not points: `SCDisplay.width`/`.height` are points, which on a 2x
+        // Retina display would capture at half resolution. Fall back to them only if the mode is
+        // unavailable.
+        // See https://developer.apple.com/documentation/coregraphics/cgdisplaymode/pixelwidth.
+        let mode = CGDisplayCopyDisplayMode(display.displayID)
+        let configuration = Self.configuration(
+            width: mode?.pixelWidth ?? display.width, height: mode?.pixelHeight ?? display.height)
+
+        let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
+        try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: captureQueue)
+        withLock { cache.reopen() }
+        try await stream.startCapture()
+        self.stream = stream
+        // The stream may already have stopped again, and that reason stands.
+        withLock { if !cache.isInvalid { health.started() } }
+    }
+
+    static func configuration(width: Int, height: Int) -> SCStreamConfiguration {
         let configuration = SCStreamConfiguration()
         // Not a default worth trusting: on macOS 26.5 an unset `pixelFormat` delivers biplanar
         // 420v (YCbCr, 2 planes), not packed BGRA. `PixelBufferCopy.depad` assumes 4 bytes per
@@ -192,29 +256,61 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
         // looks exactly like a missing permission. Ask for BGRA explicitly.
         // See https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/pixelformat.
         configuration.pixelFormat = kCVPixelFormatType_32BGRA
-        // Pixel dimensions, not points: SCStreamConfiguration defaults to point dimensions, which
-        // on a Retina display is half the real resolution and yields a blurry downscale. A wrong
-        // aspect ratio here also silently changes what packages/image-sandbox's
-        // resize-then-centre-crop sees — the same class of error its parity fixture caught on the
-        // Rust side. See SCStreamConfiguration docs.
-        // `SCDisplay.width`/`.height` are themselves **points**, so setting them here does not
-        // avoid the point-vs-pixel trap — it just moves it. On a 2x Retina display that captures
-        // at half resolution. `CGDisplayMode.pixelWidth`/`.pixelHeight` are the backing store's
-        // real pixel dimensions; fall back to points only if the mode is unavailable.
-        // See https://developer.apple.com/documentation/coregraphics/cgdisplaymode/pixelwidth.
-        if let mode = CGDisplayCopyDisplayMode(display.displayID) {
-            configuration.width = mode.pixelWidth
-            configuration.height = mode.pixelHeight
-        } else {
-            configuration.width = display.width
-            configuration.height = display.height
-        }
+        configuration.width = width
+        configuration.height = height
         configuration.scalesToFit = false
+        // The cursor is drawn by default, and every move of it would cost a model pass.
+        // See https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/showscursor.
+        configuration.showsCursor = false
+        return configuration
+    }
 
-        let stream = SCStream(filter: filter, configuration: configuration, delegate: nil)
-        try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: captureQueue)
-        try await stream.startCapture()
-        self.stream = stream
+    /// Why no frame is coming, if the stream has stopped.
+    public var failure: String? { withLock { health.failure } }
+
+    /// Starts a new stream in place of a stopped one, when an attempt is due. Never prompts.
+    public func restartIfStopped(now: Date) async {
+        guard withLock({ health.claimRetry(now: now) }), CGPreflightScreenCaptureAccess() else {
+            return
+        }
+        // A failure here leaves the reason in place and another attempt booked.
+        try? await start()
+    }
+
+    public func stream(_ stream: SCStream, didStopWithError error: any Error) {
+        let error = error as NSError
+        withLock {
+            cache.invalidate()
+            health.stopped(
+                "\(error.domain) \(error.code)",
+                recoverable: error.code != SCStreamError.Code.userStopped.rawValue, now: Date())
+        }
+    }
+
+    private func withLock<T>(_ body: () -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
+    }
+
+    /// A process is listed, and so can be excluded, only once it has a window, which the daemon
+    /// has not when the stream starts. Call this after the overlay goes up.
+    public func refreshExclusion() async throws {
+        guard let stream, let (_, filter) = try await currentFilter() else { return }
+        try await stream.updateContentFilter(filter)
+    }
+
+    private func currentFilter() async throws -> (SCDisplay, SCContentFilter)? {
+        let content = try await SCShareableContent.excludingDesktopWindows(
+            false, onScreenWindowsOnly: true)
+        guard let display = content.displays.first else { return nil }
+
+        let excludedApplications = content.applications.filter {
+            $0.bundleIdentifier == ownBundleIdentifier
+        }
+        let filter = SCContentFilter(
+            display: display, excludingApplications: excludedApplications, exceptingWindows: [])
+        return (display, filter)
     }
 
     public func stop() async throws {

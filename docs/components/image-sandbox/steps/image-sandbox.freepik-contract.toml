@@ -1,0 +1,6 @@
+id = "image-sandbox.freepik-contract"
+title = "four-level output as two cumulative scores, and 448 px preprocessing"
+status = "done"
+evidence = "classifier unit tests, tests/output_contract.rs, tests/tile_parity.rs against the publisher transform"
+acceptance = "code"
+verify = "cargo test --manifest-path packages/image-sandbox/Cargo.toml"

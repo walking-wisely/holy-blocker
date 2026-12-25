@@ -1,0 +1,6 @@
+id = "machine-learning.export-freepik"
+title = "build the Core ML model from the pinned Freepik revision"
+status = "done"
+evidence = "export.py run on an M5: max probability difference 0.00054; image-sandbox tests/coreml.rs passed against its output"
+acceptance = "observation"
+verify = "uv run --locked pytest from machine-learning/bench, then one conversion with its parity check"

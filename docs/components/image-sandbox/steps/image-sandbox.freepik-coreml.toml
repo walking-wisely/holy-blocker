@@ -1,0 +1,7 @@
+id = "image-sandbox.freepik-coreml"
+title = "Core ML backend behind a coreml feature"
+status = "done"
+evidence = "cargo test --features coreml: tests/coreml.rs passed on an M5, macOS 27.2.1, against the converted fp16 package"
+acceptance = "observation"
+verify = "cargo test --features coreml from packages/image-sandbox with the converted model present"
+depends_on = ["image-sandbox.freepik-contract"]

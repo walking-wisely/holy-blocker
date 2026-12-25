@@ -34,6 +34,18 @@ rounds. It holds one model at a time: before each timed window it loads the mode
 run time with loading has not been measured. Run it on an otherwise idle Mac. `latency.json` is
 saved after each window, and a variant that fails is listed there while the others carry on.
 
+## The model the macOS daemon ships
+
+```sh
+uv run --locked python export.py
+```
+
+It fetches the pinned revision, checks every file hash, converts `fp16-fused`, fails if any level's
+probability differs from PyTorch by more than 0.01 on the synthetic input, and writes
+`model.mlpackage`, `model.json` and both MIT notices to `data/models/freepik-nsfw/`, which git
+ignores. `native-modules/mac-daemon/scripts/bundle.sh` takes it from there.
+`--seed-from` takes a directory that already holds the pinned files instead of downloading them.
+
 ## Power
 
 Both stages need `fp16-fused` and `fp16-ane` converted with the current bench source, and compare

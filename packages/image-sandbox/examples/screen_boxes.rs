@@ -78,6 +78,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let mut calls = 0;
         Gate::new(GateConfig {
             whole_frame_interval: Duration::from_secs(30),
+            pass_budget: usize::MAX,
             ..GateConfig::default()
         })
         .scan(
@@ -86,12 +87,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             &preprocess,
             &find,
             &|_| false,
+            &|_| false,
             &mut |_| {
                 calls += 1;
                 Some(ClassifyResult {
                     safe_score: 1.0,
                     sexy_score: 0.0,
                     explicit_score: 0.0,
+                    levels: [1.0, 0.0, 0.0, 0.0],
                 })
             },
         );

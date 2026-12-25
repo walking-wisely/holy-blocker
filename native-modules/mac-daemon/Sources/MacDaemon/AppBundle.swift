@@ -154,14 +154,6 @@ public enum AppBundle {
         "libtext_policy_ffi.dylib", "libimage_sandbox_ffi.dylib",
     ]
 
-    /// The classifier model, looked up under `Contents/Resources` at runtime.
-    ///
-    /// A single well-known name rather than a configurable path: the model is sealed by the
-    /// bundle's signature, and a path the daemon reads from somewhere else would be a file anyone
-    /// could swap for one that scores everything zero — the whole point of putting it inside a
-    /// signed bundle. See docs/components/mac-daemon/plan.md, module 18.
-    public static let classifierModelName = "baseline-v0.onnx"
-
     public static func layout(root: URL, identity: BundleIdentity) -> BundleLayout {
         let contents = root.appendingPathComponent("Contents")
         let macOS = contents.appendingPathComponent("MacOS")
@@ -196,7 +188,7 @@ public enum AppBundle {
     /// still works before `scripts/build-ffi.sh` has ever run — the resulting bundle launches only
     /// as far as the first FFI call, which is a better failure than refusing to assemble.
     ///
-    /// `resources` are copied into `Contents/Resources` — today, the ONNX classifier model. It
+    /// `resources` are copied into `Contents/Resources` — the classifier model among them. It
     /// defaults to empty for the same reason: `data/models/` is gitignored, so a fresh checkout has
     /// no artifact, and a daemon with no model must still assemble and run its text path. Resources
     /// are *sealed* by the signature but are not code, so unlike `libraries` they need no separate

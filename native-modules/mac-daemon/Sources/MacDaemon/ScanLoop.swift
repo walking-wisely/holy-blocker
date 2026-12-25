@@ -128,11 +128,14 @@ public final class ScanLoop {
     /// Driven by the OCR cadence. `AccessibilityScanner` in production — the cadence is named for
     /// OCR because that is what the Windows daemon runs there and what module 19 will add here, but
     /// the AX walk shares it: both are the expensive, text-shaped tier.
-    private let textScanner: Scanner
+    private let textScanner: Scanner?
     private let config: ScanLoopConfig
 
     private var mode: ProtectionMode
     private var eligibility: SurfaceEligibility
+    private var screenCaptureAllowed = true
+    private var hadFrame = false
+    public private(set) var isReviewing = false
 
     /// Set by `signalEvent`, cleared once the debounce window has elapsed with no further event —
     /// trailing-edge debounce, so only the last event in a burst resolves.
@@ -142,12 +145,19 @@ public final class ScanLoop {
     private var lastOCRScanAt: Date?
     private var lastOCRFingerprint: FrameFingerprint?
 
-    /// The most recent verdict produced by any cadence, worst-action-wins across ties within a
-    /// tick. Convenience for callers that just want "what's the state right now".
-    public private(set) var lastVerdict: ScanVerdict?
+    private var imageVerdict: ScanVerdict?
+    private var textVerdict: ScanVerdict?
 
+    /// The worse of the two paths' latest verdicts, so that a clean result from one does not lift
+    /// what the other found.
+    public var lastVerdict: ScanVerdict? {
+        [imageVerdict, textVerdict].compactMap { $0 }
+            .max { severity($0.action) < severity($1.action) }
+    }
+
+    /// `textScanner` is nil when only the image path runs.
     public init(
-        capture: ScreenCapturing, imageScanner: Scanner, textScanner: Scanner,
+        capture: ScreenCapturing, imageScanner: Scanner, textScanner: Scanner?,
         config: ScanLoopConfig = ScanLoopConfig(),
         mode: ProtectionMode = .full, eligibility: SurfaceEligibility = .eligible
     ) {
@@ -178,7 +188,32 @@ public final class ScanLoop {
     }
 
     public func setEligibility(_ eligibility: SurfaceEligibility) {
+        if self.eligibility.isEligible && !eligibility.isEligible { resetImagePath() }
         self.eligibility = eligibility
+    }
+
+    /// Whether the Screen Recording grant is held. Without it the stream keeps handing back its
+    /// last frame, so the image path stops; the text path does not read frames and carries on.
+    public func setScreenCaptureAllowed(_ allowed: Bool) {
+        if screenCaptureAllowed && !allowed { resetImagePath() }
+        screenCaptureAllowed = allowed
+    }
+
+    /// While a kept block is on screen the image path neither scans nor covers, since its own
+    /// window would be the next thing it blocked.
+    public func setReviewing(_ reviewing: Bool) {
+        guard reviewing != isReviewing else { return }
+        isReviewing = reviewing
+        if reviewing { imageVerdict = nil } else { resetImagePath() }
+    }
+
+    public func displayChanged() {
+        resetImagePath()
+    }
+
+    private func resetImagePath() {
+        imageScanner.reset()
+        imageVerdict = nil
     }
 
     /// Register a fast-wakeup event from `EventHooks` (foreground change, window move/resize,
@@ -197,9 +232,13 @@ public final class ScanLoop {
         guard eligibility.isEligible else { return [] }
 
         // An empty frame means no capture (no Screen Recording grant at launch, or a stream that has
-        // not delivered yet). A grant revoked mid-run keeps returning the last frame instead. The image scanner needs pixels and is skipped; the text scanner reads the
-        // AX tree, not the frame, and keeps running.
+        // not delivered yet). The image scanner needs pixels and is skipped; the text scanner reads
+        // the AX tree, not the frame, and keeps running.
         let frame = capture.currentFrame()
+        // A stream that stops takes its frame with it, and the verdict on it no longer stands
+        // for anything on screen.
+        if hadFrame && frame.isEmpty { resetImagePath() }
+        hadFrame = !frame.isEmpty
 
         // Resolve any pending debounced event exactly once, on the first tick at or after the
         // quiet window — this is the "immediately after a foreground change" trigger for OCR.
@@ -211,22 +250,22 @@ public final class ScanLoop {
 
         var verdicts: [ScanVerdict] = []
 
-        if !frame.isEmpty, shouldRunImageClassifier(now: now) {
+        if screenCaptureAllowed, !isReviewing, !frame.isEmpty, shouldRunImageClassifier(now: now) {
             lastImageScanAt = now
-            let verdict = imageScanner.scan(frame)
-            verdicts.append(applyProtectionMode(mode, to: verdict))
+            let verdict = applyProtectionMode(mode, to: imageScanner.scan(frame))
+            imageVerdict = verdict
+            verdicts.append(verdict)
         }
 
         let fingerprint = FrameFingerprint.make(from: frame)
-        if shouldRunOCR(now: now, fingerprint: fingerprint, forcedByEvent: eventResolvedThisTick) {
+        if let textScanner,
+            shouldRunOCR(now: now, fingerprint: fingerprint, forcedByEvent: eventResolvedThisTick)
+        {
             lastOCRScanAt = now
             lastOCRFingerprint = fingerprint
-            let verdict = textScanner.scan(frame)
-            verdicts.append(applyProtectionMode(mode, to: verdict))
-        }
-
-        if let worst = verdicts.max(by: { severity($0.action) < severity($1.action) }) {
-            lastVerdict = worst
+            let verdict = applyProtectionMode(mode, to: textScanner.scan(frame))
+            textVerdict = verdict
+            verdicts.append(verdict)
         }
 
         return verdicts
