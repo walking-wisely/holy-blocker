@@ -41,12 +41,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         let started = Instant::now();
         let found = find(&frame).ok_or("a generated screen could not be analysed")?;
         millis.push(started.elapsed().as_secs_f64() * 1000.0);
-        let ratio = preprocess.input_size as f32 / preprocess.min_dimension as f32;
+        let (input, floor) = (preprocess.input_size, preprocess.min_dimension);
         let textured = found
             .into_iter()
             .filter(|&b| !is_flat(&frame, b, range))
             .collect();
-        let boxes: Vec<_> = share_crops(textured, frame.dimensions(), ratio)
+        let boxes: Vec<_> = share_crops(textured, frame.dimensions(), input, floor)
             .into_iter()
             .flat_map(admissible_parts)
             .collect();
