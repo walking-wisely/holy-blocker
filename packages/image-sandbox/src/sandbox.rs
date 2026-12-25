@@ -23,11 +23,7 @@ use crate::regions::find;
 
 /// What the proxy should do with an image response body.
 ///
-/// Three tiers, not two: `Warn` is the `sexy` band the classifier contract
-/// added (`classifier.rs`) — content the model reads as suggestive but not
-/// explicit. A probability *can* carry a warn band once the model itself has
-/// three classes to draw the line between; a two-class model genuinely
-/// couldn't.
+/// `Warn` is content that reaches the `sexy` score without reaching `explicit` (`classifier.rs`).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ImageVerdict {
     Allow,

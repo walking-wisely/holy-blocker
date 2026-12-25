@@ -1,4 +1,4 @@
-//! A model that does not emit the three-class contract must be refused at load.
+//! A model that does not emit the four-level contract must be refused at load.
 //!
 //! The graphs are built here, so these tests need no model artifact.
 
@@ -46,7 +46,7 @@ fn node(op: &str, inputs: &[&str], output: &str) -> Vec<u8> {
     out
 }
 
-/// `image` [1,3,224,224] -> channel means -> `logits` [1,classes].
+/// `image` [1,3,448,448] -> channel means -> `logits` [1,classes].
 fn model_with_outputs(classes: u64) -> Vec<u8> {
     let weights = [
         int(1, 3),
@@ -62,7 +62,7 @@ fn model_with_outputs(classes: u64) -> Vec<u8> {
         bytes(1, &node("MatMul", &["flat", "weights"], "logits")),
         bytes(2, b"contract"),
         bytes(5, &weights),
-        bytes(11, &value_info("image", &[1, 3, 224, 224])),
+        bytes(11, &value_info("image", &[1, 3, 448, 448])),
         bytes(12, &value_info("logits", &[1, classes])),
     ]
     .concat();
@@ -75,24 +75,24 @@ fn load(classes: u64) -> Result<(), String> {
         std::process::id()
     ));
     std::fs::write(&path, model_with_outputs(classes)).unwrap();
-    let loaded = ImageClassifier::load(&path, 224);
+    let loaded = ImageClassifier::load(&path, 448);
     std::fs::remove_file(&path).ok();
     loaded.map(drop).map_err(|error| error.to_string())
 }
 
 #[test]
-fn a_three_class_model_loads() {
-    assert_eq!(load(3), Ok(()));
+fn a_four_level_model_loads() {
+    assert_eq!(load(4), Ok(()));
 }
 
 #[test]
-fn a_two_class_model_is_refused_at_load() {
-    let error = load(2).expect_err("a two-class model cannot produce a verdict");
-    assert!(error.contains("2 values, expected 3"), "{error}");
+fn a_model_with_fewer_outputs_is_refused_at_load() {
+    let error = load(3).expect_err("a three-class model cannot produce a verdict");
+    assert!(error.contains("3 values, expected 4"), "{error}");
 }
 
 #[test]
-fn a_model_with_extra_classes_is_refused_rather_than_truncated() {
-    let error = load(5).expect_err("the class order of a five-class head is unknown");
-    assert!(error.contains("5 values, expected 3"), "{error}");
+fn a_model_with_extra_outputs_is_refused_rather_than_truncated() {
+    let error = load(5).expect_err("the level order of a five-output head is unknown");
+    assert!(error.contains("5 values, expected 4"), "{error}");
 }

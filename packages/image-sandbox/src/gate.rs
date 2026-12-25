@@ -290,7 +290,7 @@ mod tests {
 
     /// Too far apart to share a crop.
     fn halves(_: &RgbImage) -> Option<Vec<Rect>> {
-        Some(vec![Rect::new(0, 0, 200, 200), Rect::new(440, 0, 200, 200)])
+        Some(vec![Rect::new(0, 0, 100, 100), Rect::new(500, 60, 100, 100)])
     }
 
     struct Fake {
