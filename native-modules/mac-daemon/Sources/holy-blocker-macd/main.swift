@@ -315,9 +315,10 @@ final class AgentRenderLoop {
         #if HOLY_BLOCKER_DEV_BUILD
         if tryImage {
             // Beside the app, which the trial script builds into `.build/try`.
-            let record = Bundle.main.bundleURL.deletingLastPathComponent()
-                .appendingPathComponent("blocks.log")
-            let store = LastBlockStore { line in appendLine(line, to: record) }
+            let record = CappedLog(
+                file: Bundle.main.bundleURL.deletingLastPathComponent()
+                    .appendingPathComponent("blocks.log"))
+            let store = LastBlockStore { line in record.append(line) }
             imageScanner.witness = store
             self.lastBlocks = store
             signal(SIGUSR1) { _ in showRequested = 1 }
@@ -571,19 +572,6 @@ final class AgentRenderLoop {
         NSApplication.shared.terminate(nil)
     }
 }
-
-#if HOLY_BLOCKER_DEV_BUILD
-func appendLine(_ line: String, to file: URL) {
-    let data = Data((line + "\n").utf8)
-    guard let handle = try? FileHandle(forWritingTo: file) else {
-        try? data.write(to: file)
-        return
-    }
-    defer { try? handle.close() }
-    _ = try? handle.seekToEnd()
-    try? handle.write(contentsOf: data)
-}
-#endif
 
 /// Wires the scan/reconcile, tamper-watch and shutdown timers and hands the thread to
 /// `NSApplication.run()`. See `runAgent`'s doc comment for why this is a separate, non-`async`

@@ -73,4 +73,27 @@ public final class LastBlockStore: ScanWitness, @unchecked Sendable {
         recordedBox = nil
     }
 }
+
+/// A log that is emptied when opened, and again rather than grow past `limit` bytes.
+public struct CappedLog: Sendable {
+    public static let defaultLimit = 256 * 1024
+
+    private let file: URL
+    private let limit: Int
+
+    public init(file: URL, limit: Int = CappedLog.defaultLimit) {
+        self.file = file
+        self.limit = limit
+        try? Data().write(to: file)
+    }
+
+    public func append(_ line: String) {
+        let data = Data((line + "\n").utf8)
+        guard let handle = try? FileHandle(forWritingTo: file) else { return }
+        defer { try? handle.close() }
+        guard let size = try? handle.seekToEnd() else { return }
+        if Int(size) + data.count > limit { try? handle.truncate(atOffset: 0) }
+        try? handle.write(contentsOf: data)
+    }
+}
 #endif

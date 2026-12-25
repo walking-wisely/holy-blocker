@@ -200,4 +200,33 @@ private final class Clock: @unchecked Sendable {
 
     #expect(kept.current == nil)
 }
+
+private func temporaryLog() throws -> URL {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return directory.appendingPathComponent("blocks.log")
+}
+
+@Test func theBlockLogStartsEmpty() throws {
+    let file = try temporaryLog()
+    try "from the last trial\n".write(to: file, atomically: true, encoding: .utf8)
+
+    let log = CappedLog(file: file, limit: 100)
+    log.append("one")
+
+    #expect(try String(contentsOf: file, encoding: .utf8) == "one\n")
+}
+
+@Test func theBlockLogStartsOverRatherThanPassItsLimit() throws {
+    let file = try temporaryLog()
+    let log = CappedLog(file: file, limit: 8)
+
+    log.append("abc")
+    log.append("def")
+    #expect(try String(contentsOf: file, encoding: .utf8) == "abc\ndef\n")
+    log.append("ghi")
+
+    #expect(try String(contentsOf: file, encoding: .utf8) == "ghi\n")
+}
 #endif
