@@ -550,7 +550,7 @@ from this package's `pyproject.toml`, which leaves torch unpinned.
 `MLComputePlan` is a prediction. Parity across backends, latency and power are not measured here.
 
 **Observed** in
-[run `20261225T163002Z-796edc4`](../../../machine-learning/bench/results/20261225T163002Z-796edc4/summary.md):
+[run `20261225T163607Z-da414f2`](../../../machine-learning/bench/results/20261225T163607Z-da414f2/summary.md):
 all four variants convert. The plan puts every non-constant operation of both fp16 variants on the
 accelerator under `CPU_AND_GPU` and `CPU_AND_NE`, and of both fp32 variants on the GPU. It reports no
 non-constant fp32 operation as supported on the Neural Engine.

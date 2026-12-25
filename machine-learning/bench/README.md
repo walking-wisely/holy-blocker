@@ -56,7 +56,8 @@ and seed all match, and records which run converted it.
 Core ML writes new identifiers into each `.mlpackage`, so `package_sha256` differs between two
 conversions of the same model. On the same machine, OS and lock, these should match across runs:
 `revision` and file hashes, `status`, `mil_ops`, `const_count`, `parity`, and each plan's
-`operations`. Timings, run ids and `package_sha256` need not.
+`operations`. In `cost_weight`, expect floating-point noise (about 1e-17 was observed), so compare it
+with a tolerance. Timings, run ids and `package_sha256` need not match.
 
 ## Reading the results
 

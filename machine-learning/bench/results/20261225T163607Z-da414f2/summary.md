@@ -1,8 +1,10 @@
-# Bench run 20261225T163002Z-796edc4
+# Bench run 20261225T163607Z-da414f2
 
 Generated from the raw JSON files in this folder.
 
-- code: `796edc4466940a54f51c2ed2b31f2c3ea4e82a92`
+- code: `da414f25e20b303aebd08c2d5860151b3a871d10`
+- bench source sha256: `fec02d42057978ce11a2f711c6d62addf3daecb4d48e6c3e0301439772fd3ccb`
+- versions: torch 2.7.0, coremltools 9.0, numpy 2.3.5, Python 3.13.15, uv 0.12.5
 - machine: Apple M5, macOS 27.2.1 (26B131), Xcode 27.3 (27C47)
 - power: Battery Power, low power mode False
 - model: Freepik/nsfw_image_detector @ `15b85477e4fd2000db76ae9aae0f89a72f95e2e3`
@@ -12,10 +14,10 @@ Generated from the raw JSON files in this folder.
 
 | variant | status | max prob diff | max logit diff | converted in run |
 |---|---|---|---|---|
-| fp16-decomposed | converted | 5.42e-04 | 1.11e-01 | 20261225T163002Z-796edc4 |
-| fp16-fused | converted | 5.42e-04 | 1.11e-01 | 20261225T163002Z-796edc4 |
-| fp32-decomposed | converted | 4.42e-09 | 1.31e-06 | 20261225T163002Z-796edc4 |
-| fp32-fused | converted | 4.42e-09 | 1.31e-06 | 20261225T163002Z-796edc4 |
+| fp16-decomposed | converted | 5.42e-04 | 1.11e-01 | 20261225T163607Z-da414f2 |
+| fp16-fused | converted | 5.42e-04 | 1.11e-01 | 20261225T163607Z-da414f2 |
+| fp32-decomposed | converted | 4.42e-09 | 1.31e-06 | 20261225T163607Z-da414f2 |
+| fp32-fused | converted | 4.42e-09 | 1.31e-06 | 20261225T163607Z-da414f2 |
 
 Differences are against PyTorch CPU fp32 on one seeded synthetic input, with Core ML on CPU_ONLY. They say nothing about GPU or Neural Engine numerics.
 
@@ -45,9 +47,11 @@ Workarounds applied:
 
 ## Operation placement
 
-`MLComputePlan` is a prediction of where Core ML would run each operation, not an observation of what ran. Cost is its estimated relative weight, not a time.
+`MLComputePlan` is a prediction of where Core ML would run each operation, not an observation of what ran. Cost is its estimated relative weight, not a time. The table counts every non-constant operation.
 
-| variant | compute units | ops | preferred on accelerator | off, but supported | off, unsupported | no prediction | unattributed |
+Cost weights are not comparable between fused and decomposed variants: `scaled_dot_product_attention` is weighted 0.55% to 2.87% across these plans, and the same attention written as `matmul` and `softmax` 18.64% to 50.57%. The fused weight appears to under-count the work.
+
+| variant | compute units | non-constant ops | preferred on accelerator | off, but supported | off, unsupported | no prediction | unattributed |
 |---|---|---|---|---|---|---|---|
 | fp16-decomposed | CPU_AND_GPU | 585 | 585 (100.00%) | 0 (0.00%) | 0 (0.00%) | 0 (0.00%) | 0 |
 | fp16-decomposed | CPU_AND_NE | 585 | 585 (100.00%) | 0 (0.00%) | 0 (0.00%) | 0 (0.00%) | 0 |
