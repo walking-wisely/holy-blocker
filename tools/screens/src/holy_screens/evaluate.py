@@ -6,6 +6,8 @@ COVER_THRESHOLD = 0.9
 IOU_THRESHOLD = 0.5
 FALSE_BOX_PICTURE_SHARE = 0.5
 REGION_SHARE = 0.25
+# The classifier sees a box with its short side at 224 px, and was measured down to 96 px.
+RESOLVED_RATIO = 224 / 96
 
 SIZE_BUCKETS = (("tiny", 64), ("small", 160), ("medium", 384), ("large", float("inf")))
 
@@ -18,7 +20,8 @@ def size_bucket(box) -> str:
 
 def evaluate(truths: dict, predictions: dict, cover=COVER_THRESHOLD, min_iou=IOU_THRESHOLD) -> dict:
     """`covered` is the share of pictures whose visible area the predictions contain;
-    `found` requires one box that matches the picture by IoU.
+    `found` requires one box that matches the picture by IoU; `resolved` requires one box
+    that covers it without shrinking it below the classifier's size floor.
     """
     if truths.keys() != predictions.keys():
         missing = sorted(truths.keys() - predictions.keys())[:5]
@@ -48,6 +51,11 @@ def evaluate(truths: dict, predictions: dict, cover=COVER_THRESHOLD, min_iou=IOU
             hit = {
                 "covered": covered_area(visible, boxes) >= cover * sum(map(area, visible)),
                 "found": any(iou(b, tuple(picture["box"])) >= min_iou for b in boxes),
+                "resolved": any(
+                    min(b[2:]) <= RESOLVED_RATIO * min(picture["box"][2:])
+                    and covered_area(visible, [b]) >= cover * sum(map(area, visible))
+                    for b in boxes
+                ),
                 "size": size_bucket(picture["box"]),
                 "tags": picture["tags"],
                 "layout": truth["layout"],
@@ -104,6 +112,7 @@ def _recall(hits: list[dict]) -> dict:
     return {
         "covered": sum(h["covered"] for h in hits) / count if count else None,
         "found": sum(h["found"] for h in hits) / count if count else None,
+        "resolved": sum(h["resolved"] for h in hits) / count if count else None,
         "pictures": count,
     }
 

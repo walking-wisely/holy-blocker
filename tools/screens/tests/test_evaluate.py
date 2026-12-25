@@ -33,7 +33,7 @@ def test_size_bucket_uses_the_short_side(box, bucket):
 def test_exact_predictions_give_full_recall_and_no_false_boxes():
     truth = {"a": screen(pictures=[(0, 0, 100, 100), (500, 500, 400, 400)])}
     report = evaluate(truth, {"a": [[0, 0, 100, 100], [500, 500, 400, 400]]})
-    assert report["recall"] == {"covered": 1.0, "found": 1.0, "pictures": 2}
+    assert report["recall"] == {"covered": 1.0, "found": 1.0, "resolved": 1.0, "pictures": 2}
     assert report["false_boxes"]["total"] == 0
     assert report["area"]["sent_over_picture"] == 1.0
 
@@ -69,7 +69,7 @@ def test_false_boxes_are_attributed_to_text_chrome_or_flat():
         "flat": 1,
         "on_picture_free_screens": 3,
     }
-    assert report["recall"] == {"covered": None, "found": None, "pictures": 0}
+    assert report["recall"] == {"covered": None, "found": None, "resolved": None, "pictures": 0}
     assert report["area"]["sent_over_picture"] is None
 
 
@@ -97,3 +97,11 @@ def test_the_box_of_a_mostly_hidden_picture_is_not_false():
     truth["a"]["pictures"][0]["visible"] = [[0, 0, 100, 10], [0, 10, 10, 90]]
     report = evaluate(truth, {"a": [[0, 0, 100, 100]]})
     assert report["false_boxes"]["total"] == 0
+
+
+def test_a_picture_is_resolved_only_by_a_box_not_much_larger_than_it():
+    truth = {"a": screen(pictures=[(0, 0, 90, 90), (500, 500, 500, 500)])}
+    report = evaluate(truth, {"a": [[0, 0, 1000, 1000]]})
+    assert report["recall"]["resolved"] == 0.5
+    assert report["recall_by_size"]["small"]["resolved"] == 0.0
+    assert report["recall_by_size"]["large"]["resolved"] == 1.0

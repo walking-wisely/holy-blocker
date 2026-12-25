@@ -2,7 +2,8 @@
 
 Labelled synthetic screenshots for testing a picture-rectangle finder: does it box the pictures on a
 screen and leave text, interface chrome and flat backgrounds alone. Content plays no part; the
-photos are benign. The finder itself is not here.
+photos are benign. The finder itself is not here: it is `packages/image-sandbox`, whose boxes come from
+`cargo run --release --example screen_boxes -- <screens dir> predictions.json`, run in that package.
 
 ## Commands
 
@@ -48,13 +49,14 @@ for every screen.
 | ------------------------ | ------------------------------------------------------------------------------------ |
 | `recall.covered`         | share of pictures with at least 90% of the visible part inside the predictions       |
 | `recall.found`           | share of pictures matched by one box at IoU 0.5 or more                              |
+| `recall.resolved`        | share at least 90% inside one box whose short side is at most 224/96 of theirs        |
 | `recall_by_size`         | by short side: `tiny` under 64 px, `small` under 160, `medium` under 384, `large`    |
 | `screen_recall`          | mean and worst screen, by `covered`                                                  |
 | `false_boxes`            | boxes less than half on pictures and matching none, split by what they are mostly on |
 | `area.sent_over_picture` | predicted area divided by visible picture area                                       |
 
 Predicting the truth boxes exactly gives a `sent_over_picture` above 1, because the box of a partly
-hidden picture also holds what hides it. One box over the whole screen scores full `covered` recall, so read it beside `found` and the area.
+hidden picture also holds what hides it. One box over the whole screen scores full `covered` recall, so read it beside `found`, `resolved` and the area.
 
 ## Checks and limits
 

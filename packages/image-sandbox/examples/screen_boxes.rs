@@ -1,0 +1,109 @@
+//! Runs the region finder over generated screens and writes the boxes the classifier would be
+//! given, for `holy-screens evaluate`.
+//!
+//! `cargo run --release --example screen_boxes -- <screens dir> <predictions.json>`
+
+use std::error::Error;
+use std::fmt::Write as _;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use image_sandbox::gate::is_flat;
+use image_sandbox::regions::{admissible_parts, find};
+use image_sandbox::{ClassifyResult, Gate, GateConfig, PreprocessConfig, preprocess_tiles};
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let mut args = std::env::args_os().skip(1).map(PathBuf::from);
+    let (Some(screens), Some(out)) = (args.next(), args.next()) else {
+        return Err("usage: screen_boxes <screens dir> <predictions.json>".into());
+    };
+
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(screens)?
+        .map(|entry| entry.map(|e| e.path()))
+        .collect::<Result<_, _>>()?;
+    paths.retain(|p| p.extension().is_some_and(|e| e == "png"));
+    paths.sort();
+
+    let preprocess = PreprocessConfig::default();
+    let range = GateConfig::default().flat_block_range;
+    let mut predictions = String::from("{");
+    let (mut today, mut gated, mut boxes_total) = (Vec::new(), Vec::new(), Vec::new());
+    let mut millis = Vec::new();
+    for path in &paths {
+        let frame = image::open(path)?.into_rgb8();
+
+        let started = Instant::now();
+        let found = find(&frame).ok_or("a generated screen could not be analysed")?;
+        millis.push(started.elapsed().as_secs_f64() * 1000.0);
+        let boxes: Vec<_> = found
+            .into_iter()
+            .flat_map(admissible_parts)
+            .filter(|&b| !is_flat(&frame, b, range))
+            .collect();
+
+        let id = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .ok_or("bad name")?;
+        let list: Vec<String> = boxes
+            .iter()
+            .map(|b| format!("[{},{},{},{}]", b.x, b.y, b.width, b.height))
+            .collect();
+        let separator = if predictions.len() > 1 { "," } else { "" };
+        write!(predictions, "{separator}\n\"{id}\":[{}]", list.join(","))?;
+
+        let whole =
+            preprocess_tiles(&image::DynamicImage::ImageRgb8(frame.clone()), &preprocess)?.len();
+        let mut calls = 0;
+        Gate::new(GateConfig {
+            whole_frame_interval: Duration::from_secs(30),
+            ..GateConfig::default()
+        })
+        .scan(
+            &frame,
+            Instant::now(),
+            &preprocess,
+            &find,
+            &|_| false,
+            &mut |_| {
+                calls += 1;
+                Some(ClassifyResult {
+                    safe_score: 1.0,
+                    sexy_score: 0.0,
+                    explicit_score: 0.0,
+                })
+            },
+        );
+        today.push(whole);
+        gated.push(calls - whole);
+        boxes_total.push(boxes.len());
+    }
+    predictions.push_str("\n}\n");
+    std::fs::write(out, predictions)?;
+
+    println!("screens {}", paths.len());
+    summary("passes per changed screen, fixed tiles", &today);
+    summary("passes per changed screen, found regions", &gated);
+    summary("boxes per screen", &boxes_total);
+    millis.sort_by(f64::total_cmp);
+    println!(
+        "finder ms: median {:.1}, p95 {:.1}, max {:.1}",
+        millis[millis.len() / 2],
+        millis[millis.len() * 95 / 100],
+        millis[millis.len() - 1]
+    );
+    Ok(())
+}
+
+fn summary(label: &str, values: &[usize]) {
+    let mut sorted = values.to_vec();
+    sorted.sort_unstable();
+    let total: usize = sorted.iter().sum();
+    println!(
+        "{label}: total {total}, mean {:.2}, median {}, p95 {}, max {}",
+        total as f64 / sorted.len() as f64,
+        sorted[sorted.len() / 2],
+        sorted[sorted.len() * 95 / 100],
+        sorted[sorted.len() - 1]
+    );
+}
