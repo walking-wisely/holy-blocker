@@ -584,6 +584,44 @@ Run 2026-12-25 on an Apple M5, macOS 27.2.1, coremltools 9.0, torch 2.7.0.
 | libIOReport exposes DRAM byte counters on this M5                 | list its channels                                             | none found; `PMP` / `DCS BW` holds 32-bucket bandwidth histograms for `AGX`, `ANE0` and `AMCC`                                                         | **FALSE**                                                      |
 | A unit's histogram samples at the memory controller's rate        | sample counts over 1 s, mostly idle                           | `AMCC` 4801, `AGX` 918, `ANE0` 0; under load not observed                                                                                              | **FALSE** when idle                                            |
 
+### `bench/android/` — LiteRT conversion and device bench
+
+```
+machine-learning/bench/android/
+```
+
+The same model on Android. `android.py` has four stages: `fetch` (weights and LiteRT 2.5.0 binaries,
+sha256), `convert` (litert-torch 0.12.0, fp32 and fp16 weights, parity on the LiteRT CPU
+interpreter), `host` (PyTorch CPU against LiteRT CPU on the Mac) and `run` (`benchmark_model` and
+`run_model` on a device named by serial: CPU, GPU at both precisions, NPU where a runtime exists).
+The environment is locked separately. Commands, phone settings and the battery method are in
+[its README](../../../machine-learning/bench/android/README.md).
+
+An emulator run records no timing. It stands for model load, delegate refusals and process memory,
+on an OpenGL delegate where a phone normally uses OpenCL.
+
+#### Reference documents
+
+- [litert-torch](https://github.com/google-ai-edge/litert-torch)
+- [LiteRT benchmark tool](https://developers.google.com/edge/litert/next/benchmark)
+- [LiteRT NPU acceleration](https://developers.google.com/edge/litert/next/npu)
+- [benchmark_model and run_model sources, v2.5.0](https://github.com/google-ai-edge/LiteRT/tree/v2.5.0/litert/tools)
+
+#### Assumption audit
+
+Run 2026-12-25 on an Apple M5, litert-torch 0.12.0, LiteRT 2.5.0, torch 2.12.1, and an Android 16
+arm64 emulator.
+
+| Claim | Falsifier | Observed | Verdict |
+| --- | --- | --- | --- |
+| litert-torch converts the model from the `torch.nn.Module` | `litert_torch.convert` on the pinned weights | all variants convert | **TRUE** |
+| `benchmark_model` 2.5.0 runs from `adb shell` without an app | push and run on the emulator | runs on CPU and GPU | **TRUE** on the emulator |
+| The GPU delegate takes the model as converted | partition report of `fp16-fused` | 91 of 1299 nodes; rank-5 RoPE and attention shapes refused | **FALSE** |
+| Without rank-5 tensors it takes the whole model | partition report of `fp16-rank4` | 1156 of 1156 nodes | **TRUE** on the emulator |
+| A delegated model returns the CPU's output | `run_model` output against PyTorch | NaN at fp16 GPU precision | **FALSE** on the emulator, not observed on a phone |
+| TensorFlow's GPU compatibility analyzer predicts the refusals | `Analyzer(gpu_compatibility=True)` 2.22.1 on `fp32-fused` | reports compatible | **FALSE** |
+| `benchmark_model` reports peak memory | its memory block | "Peak memory usage not available"; `run_model` prints `VmHWM` | **FALSE** |
+
 ## Implementation order
 
 ## Implementation order
@@ -605,6 +643,8 @@ Run 2026-12-25 on an Apple M5, macOS 27.2.1, coremltools 9.0, torch 2.7.0.
 8. `bench/` — attention one head at a time in Apple's layout, as an `fp16-ane` variant, with time and
    memory traffic per variant.
   <!-- step: machine-learning.bench-ane -->
+9. `bench/android/` — LiteRT conversion and Android device bench.
+  <!-- step: machine-learning.bench-android -->
 
 ## Notes for whoever builds this
 

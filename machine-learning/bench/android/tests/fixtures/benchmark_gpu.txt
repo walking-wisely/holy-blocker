@@ -1,0 +1,77 @@
+INFO: STARTING!
+INFO: Log parameter values verbosely: [0]
+INFO: Min num runs: [2]
+INFO: Min warmup runs: [1]
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x0, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [benchmark_litert_model.cc:336] Loading model from: fp16-fused.tflite
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+INFO: [ml_drift_cl_gl_accelerator.cc:119] OpenCL not supported on this platform. Using OpenGL instead.
+I0000 00:00:1798225456.487534    4008 delegate_opengl.cc:409] Benchmark mode is enabled.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+ERROR: Following operations are not supported by GPU delegate:
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_0/timm.models.eva.EvaAttention_attn;12
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_0/timm.models.eva.EvaAttention_attn;23
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_1/timm.models.eva.EvaAttention_attn;17
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_1/timm.models.eva.EvaAttention_attn;7
+DEQUANTIZE: 
+91 operations will run on the GPU, and the remaining 1208 operations will run on the CPU.
+VERBOSE: Replacing 91 out of 1299 node(s) with delegate (LITERT_OPENGL) node, yielding 3 partitions for subgraph 0 (main).
+I0000 00:00:1798225456.523812    4008 delegate_kernel.cc:1244] Initializing OpenGL-based API from graph.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 1164 out of 1209 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 0 (main).
+INFO: [benchmark_litert_model.cc:413] 
+==== Delegate partition report (primary subgraph) ====
+Execution plan (58 entries):
+Partitions: 14 delegate partition(s) covering 1255 node(s); 44 fallback node(s) in 11 island(s)
+Boundary traffic (CPU <-> delegate):
+  partition 0: plan[0] TfLiteXNNPackDelegate (124 node(s)) in=2408448 B out=6291456 B to_delegate=316956672 B
+  partition 1: plan[5] TfLiteXNNPackDelegate (10 node(s)) in=6291456 B out=0 B to_delegate=6291456 B
+  partition 2: plan[6] LITERT_OPENGL (91 node(s)) in=0 B out=0 B to_delegate=18886656 B
+  partition 3: plan[7] TfLiteXNNPackDelegate (93 node(s)) in=0 B out=6291456 B to_delegate=12595200 B
+  partition 4: plan[12] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 5: plan[17] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 6: plan[22] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 7: plan[27] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 8: plan[32] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 9: plan[37] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 10: plan[42] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 11: plan[47] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 12: plan[52] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 13: plan[57] TfLiteXNNPackDelegate (82 node(s)) in=6291456 B out=16 B
+  total: in=71614464 B out=69206032 B all=140820496 B (delegate->delegate: 468086784 B)
+PARTITION_REPORT partitions=14 delegated_nodes=1255 fallback_nodes=44 boundary_bytes=140820496 inter_partition_bytes=468086784 dynamic_boundary_tensors=0
+INFO: The input model file size (MB): 175.216
+INFO: Initialized session in 281.449ms.
+INFO: Running benchmark for at least 1 iterations and at least 0.5 seconds but terminate if exceeding 150 seconds.
+INFO: count=1 curr=6404299 p5=6404299 median=6404299 p95=6404299
+
+INFO: Running benchmark for at least 2 iterations and at least 1 seconds but terminate if exceeding 150 seconds.
+INFO: count=2 first=3702272 curr=3721909 min=3702272 max=3721909 avg=3.71209e+06 std=9818 p5=3702272 median=3721909 p95=3721909
+
+INFO: [benchmark_litert_model.h:89] 
+========== BENCHMARK RESULTS ==========
+INFO: [benchmark_litert_model.h:92] Signature name:       serving_default
+INFO: [benchmark_litert_model.h:94] Model initialization: 281.45 ms
+INFO: [benchmark_litert_model.h:96] Warmup (first):       6404.30 ms
+INFO: [benchmark_litert_model.h:98] Warmup (avg):         6404.30 ms (1 runs)
+INFO: [benchmark_litert_model.h:100] Inference (avg):      3712.09 ms (2 runs)
+INFO: [benchmark_litert_model.h:104] Inference (min):      3702.27 ms
+INFO: [benchmark_litert_model.h:106] Inference (max):      3721.91 ms
+INFO: [benchmark_litert_model.h:108] Inference (std):      9.82
+INFO: [benchmark_litert_model.h:115] Throughput:           0.62 MB/s
+INFO: [benchmark_litert_model.h:124] 
+Memory Usage:
+INFO: [benchmark_litert_model.h:126] Init footprint:       626.10 MB
+INFO: [benchmark_litert_model.h:128] Overall footprint:    727.66 MB
+INFO: [benchmark_litert_model.h:135] Peak memory usage not available. (peak_mem_mb <= 0)
+INFO: [benchmark_litert_model.h:138] ======================================
+
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x0, name=LiteRT GPU
