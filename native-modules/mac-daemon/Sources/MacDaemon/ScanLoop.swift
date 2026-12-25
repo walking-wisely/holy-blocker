@@ -135,6 +135,7 @@ public final class ScanLoop {
     private var eligibility: SurfaceEligibility
     private var screenCaptureAllowed = true
     private var hadFrame = false
+    private var reviewing = false
 
     /// Set by `signalEvent`, cleared once the debounce window has elapsed with no further event —
     /// trailing-edge debounce, so only the last event in a burst resolves.
@@ -198,6 +199,14 @@ public final class ScanLoop {
         screenCaptureAllowed = allowed
     }
 
+    /// While a kept block is on screen the image path neither scans nor covers, since its own
+    /// window would be the next thing it blocked.
+    public func setReviewing(_ reviewing: Bool) {
+        guard reviewing != self.reviewing else { return }
+        self.reviewing = reviewing
+        if reviewing { imageVerdict = nil } else { resetImagePath() }
+    }
+
     public func displayChanged() {
         resetImagePath()
     }
@@ -241,7 +250,7 @@ public final class ScanLoop {
 
         var verdicts: [ScanVerdict] = []
 
-        if screenCaptureAllowed, !frame.isEmpty, shouldRunImageClassifier(now: now) {
+        if screenCaptureAllowed, !reviewing, !frame.isEmpty, shouldRunImageClassifier(now: now) {
             lastImageScanAt = now
             let verdict = applyProtectionMode(mode, to: imageScanner.scan(frame))
             imageVerdict = verdict

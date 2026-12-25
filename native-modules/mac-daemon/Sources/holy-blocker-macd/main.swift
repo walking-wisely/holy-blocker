@@ -39,7 +39,8 @@ let usage = """
       run <proxy-binary> <proxy-dir>    supervise the proxy: launch, wait, route, restore on exit
       agent                             Layer 2: watch for permission loss (LaunchAgent entry)
       agent --try-image                 development build only: the image path alone, under a
-                                        cover that lets clicks through and lifts after 8 s
+                                        cover that lets clicks through and lifts after 8 s;
+                                        SIGUSR1 shows the frame of the latest block
 
     Proxy changes need no root for an admin user — only the default state directory does.
 
@@ -93,6 +94,11 @@ let proxyPort = Int(ProcessInfo.processInfo.environment["HOLY_BLOCKER_PROXY_PORT
 
 /// Set from a signal handler, so it must stay a plain flag with no allocation behind it.
 nonisolated(unsafe) var stopRequested: sig_atomic_t = 0
+
+#if HOLY_BLOCKER_DEV_BUILD
+/// `try-image.sh show` asks with SIGUSR1.
+nonisolated(unsafe) var showRequested: sig_atomic_t = 0
+#endif
 
 /// Supervises the proxy until interrupted, then puts the machine back.
 func runSupervisor(binary: URL, workingDirectory: URL) throws {
@@ -240,6 +246,10 @@ final class AgentRenderLoop {
     private let imagePathOff: String?
     private let model: DeferredImageClassifier?
     private var screenState = ScreenState()
+    #if HOLY_BLOCKER_DEV_BUILD
+    private var lastBlocks: LastBlockStore?
+    private lazy var review = ReviewWindow { [weak self] in self?.reviewClosed() }
+    #endif
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private let overlay: OverlayController
     private let suppressor: WindowSuppressor
@@ -302,7 +312,50 @@ final class AgentRenderLoop {
         self.scanLoop = ScanLoop(
             capture: capture, imageScanner: imageScanner, textScanner: tryImage ? nil : scanner)
         self.overlay = OverlayController()
+        #if HOLY_BLOCKER_DEV_BUILD
+        if tryImage {
+            // Beside the app, which the trial script builds into `.build/try`.
+            let record = Bundle.main.bundleURL.deletingLastPathComponent()
+                .appendingPathComponent("blocks.log")
+            let store = LastBlockStore { line in appendLine(line, to: record) }
+            imageScanner.witness = store
+            self.lastBlocks = store
+            signal(SIGUSR1) { _ in showRequested = 1 }
+            print("show: ready")
+        }
+        #endif
     }
+
+    #if HOLY_BLOCKER_DEV_BUILD
+    /// Opens the kept block when asked, and closes the window once the block is discarded.
+    func reviewTick() {
+        if showRequested != 0 {
+            showRequested = 0
+            if let block = lastBlocks?.current {
+                scanLoop.setReviewing(true)
+                review.show(block)
+                // Once the window is up the app is listed, and can be left out of the stream.
+                let capture = self.capture
+                Task.detached { try? await capture.refreshExclusion() }
+            } else {
+                print("show: no block is kept")
+            }
+        } else if review.isOpen && lastBlocks?.current == nil {
+            review.close()
+        }
+    }
+
+    private func reviewClosed() {
+        lastBlocks?.discard()
+        // The stream may still hold the frame with the window in it.
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.review.isOpen else { return }
+                self.scanLoop.setReviewing(false)
+            }
+        }
+    }
+    #endif
 
     /// Draws windows and needs no Dock icon/menu bar — must run before the first `OverlayController`
     /// reconcile, since an `NSWindow` created before `NSApplication` exists never appears.
@@ -510,6 +563,19 @@ final class AgentRenderLoop {
     }
 }
 
+#if HOLY_BLOCKER_DEV_BUILD
+func appendLine(_ line: String, to file: URL) {
+    let data = Data((line + "\n").utf8)
+    guard let handle = try? FileHandle(forWritingTo: file) else {
+        try? data.write(to: file)
+        return
+    }
+    defer { try? handle.close() }
+    _ = try? handle.seekToEnd()
+    try? handle.write(contentsOf: data)
+}
+#endif
+
 /// Wires the scan/reconcile, tamper-watch and shutdown timers and hands the thread to
 /// `NSApplication.run()`. See `runAgent`'s doc comment for why this is a separate, non-`async`
 /// function rather than the tail of it.
@@ -533,6 +599,9 @@ func runRenderLoop(
     // Shutdown watch: `app.run()` below owns the thread, so SIGINT/SIGTERM can only set
     // `stopRequested`; this is what turns that flag into an actual `terminate(nil)`.
     Timer.scheduledTimer(withTimeInterval: agentStopPollSeconds, repeats: true) { timer in
+        #if HOLY_BLOCKER_DEV_BUILD
+        MainActor.assumeIsolated { loop.reviewTick() }
+        #endif
         guard stopRequested != 0 else { return }
         timer.invalidate()
         MainActor.assumeIsolated { loop.shutdown() }

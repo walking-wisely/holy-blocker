@@ -61,6 +61,8 @@ pub struct Scan {
     pub flat: usize,
     /// Regions on this frame that still wait for a pass.
     pub pending: usize,
+    /// The crop the highest `explicit` score came from.
+    pub explicit_rect: Option<Rect>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -164,6 +166,7 @@ impl Gate {
             reused: 0,
             flat: 0,
             pending: 0,
+            explicit_rect: None,
         };
         if admissible(width, height, preprocess).is_err() {
             return pass;
@@ -201,7 +204,7 @@ impl Gate {
                 Some(scores) => {
                     pass.reused += 1;
                     self.cache.insert(key, scores);
-                    pass.include(scores);
+                    pass.include(scores, region);
                     if positive(scores) {
                         self.hold(region, key, scores);
                     }
@@ -238,7 +241,7 @@ impl Gate {
             }
             if held.changed_since.is_none() {
                 used.insert(held.key);
-                pass.include(held.scores);
+                pass.include(held.scores, held.rect);
             }
             self.held.push(held);
         }
@@ -261,7 +264,7 @@ impl Gate {
             }
         }
         for held in &self.held {
-            pass.include(held.scores);
+            pass.include(held.scores, held.rect);
         }
 
         let whole_cost = if due || self.known(frame_key).is_none() {
@@ -289,7 +292,7 @@ impl Gate {
                     pass.scored += 1;
                     self.positives.retain(|(key, _)| *key != frame_key);
                     self.cache.insert(frame_key, scores);
-                    pass.include(scores);
+                    pass.include(scores, whole);
                     self.last_whole = Some(now);
                     Some(scores)
                 }
@@ -298,7 +301,7 @@ impl Gate {
                     let earlier = self.known(frame_key);
                     if let Some(scores) = earlier {
                         self.cache.insert(frame_key, scores);
-                        pass.include(scores);
+                        pass.include(scores, whole);
                     }
                     earlier
                 }
@@ -431,13 +434,16 @@ impl Gate {
                 scores
             }
         };
-        pass.include(scores);
+        pass.include(scores, rect);
         Some(scores)
     }
 }
 
 impl Scan {
-    fn include(&mut self, scores: Scores) {
+    fn include(&mut self, scores: Scores, rect: Rect) {
+        if self.scores.is_none_or(|max| scores.explicit > max.explicit) {
+            self.explicit_rect = Some(rect);
+        }
         self.scores = Some(self.scores.map_or(scores, |max| max.max(scores)));
     }
 }
@@ -990,6 +996,26 @@ mod tests {
         let (scan, calls) = gate.scan(&frame, &boxes);
 
         assert_eq!((explicit(scan), calls, scan.pending), (0.9, 0, 7));
+    }
+
+    #[test]
+    fn a_scan_says_where_its_highest_explicit_score_was() {
+        let boxes = spots();
+        let mut frame = page(&boxes);
+        paint_explicit(&mut frame, boxes[5]);
+        let mut gate = Budgeted::new();
+
+        let first = (0..4)
+            .map(|_| gate.scan(&frame, &boxes).0)
+            .find(|&scan| explicit(scan) >= 0.5)
+            .expect("reached");
+        let again = gate.scan(&frame, &boxes).0;
+
+        for scan in [first, again] {
+            let rect = scan.explicit_rect.expect("a place");
+            assert!(rect.x <= boxes[5].x && rect.x + rect.width >= boxes[5].x + boxes[5].width);
+            assert!(rect.width < frame.width(), "{rect:?}");
+        }
     }
 
     #[test]

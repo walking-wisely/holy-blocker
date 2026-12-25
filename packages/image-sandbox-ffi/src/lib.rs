@@ -109,9 +109,20 @@ pub enum ImageOutcome {
     Block { score: f32 },
 }
 
+/// A rectangle in frame pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct FrameBox {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
 /// Counts for the daemon's log. See `ImageSandbox::screen_stats`.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FrameStats {
+    /// The crop behind the latest frame's block, in frame pixels.
+    pub blocked_box: Option<FrameBox>,
     /// Neutral, low, medium and high, for the latest frame's warn or block.
     pub driving_levels: Option<Vec<f32>>,
     pub scans: u64,
@@ -249,6 +260,12 @@ impl ImageGuard {
     pub fn screen_stats(&self) -> FrameStats {
         let stats = self.sandbox.screen_stats();
         FrameStats {
+            blocked_box: stats.blocked_box.map(|rect| FrameBox {
+                x: rect.x,
+                y: rect.y,
+                width: rect.width,
+                height: rect.height,
+            }),
             driving_levels: stats.driving_levels.map(Vec::from),
             scans: stats.scans,
             passes: stats.passes,

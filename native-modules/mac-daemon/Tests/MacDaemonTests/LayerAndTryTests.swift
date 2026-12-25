@@ -114,3 +114,18 @@ private func loop(_ image: Fixed, _ text: Fixed?) -> ScanLoop {
     }
     #expect(protected.isSuperset(of: SuppressionPolicy.defaultProtected))
 }
+
+@Test func whileABlockIsBeingReviewedNothingIsScannedOrCovered() {
+    let image = Fixed(.image, .block)
+    let scanLoop = loop(image, nil)
+    scanLoop.tick(now: at(10))
+
+    scanLoop.setReviewing(true)
+    let verdicts = scanLoop.tick(now: at(20))
+
+    #expect(verdicts.isEmpty)
+    #expect(scanLoop.lastVerdict == nil)
+
+    scanLoop.setReviewing(false)
+    #expect(scanLoop.tick(now: at(30)).count == 1)
+}

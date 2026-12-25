@@ -216,6 +216,13 @@ public struct InlineClassificationDispatcher: ClassificationDispatching {
     }
 }
 
+/// Told of each classification that counts, and to forget what it kept when the screen is
+/// forgotten. Only a development trial installs one.
+public protocol ScanWitness: Sendable {
+    func observe(frame: CapturedFrame, outcome: ImageOutcome, stats: FrameStats?)
+    func discard()
+}
+
 // MARK: - Loading off the main thread
 
 /// Loads the real classifier on the dispatcher, since the first load takes seconds. Until it is
@@ -377,9 +384,11 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
             return _lastDuration
         }
 
-        func reset() {
+        /// `then` runs under the lock, so that nothing accepted before the reset can follow it.
+        func reset(then: () -> Void) {
             lock.lock()
             defer { lock.unlock() }
+            then()
             _verdict = ImageScanner.allowVerdict
             _lastStartedAt = nil
             _scored = false
@@ -403,7 +412,7 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
 
         func finish(
             with verdict: ScanVerdict, scored: Bool, application: String?, generation: Int,
-            duration: TimeInterval
+            duration: TimeInterval, accepted: () -> Void
         ) {
             lock.lock()
             defer { lock.unlock() }
@@ -414,6 +423,7 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
             _verdict = verdict
             _scored = scored
             _application = application
+            accepted()
         }
     }
 
@@ -445,6 +455,9 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
     /// False when the current verdict rests on no model output, whatever its score field says.
     public var lastVerdictScored: Bool { state.scored }
 
+    /// Set on the main thread before the first scan.
+    public var witness: ScanWitness?
+
     /// The classifier's counts.
     public var stats: FrameStats? { classifier.screenStats() }
 
@@ -454,7 +467,8 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
     /// The classifier is told on the classification queue, so this never waits for a scan in
     /// flight.
     public func reset() {
-        state.reset()
+        let witness = self.witness
+        state.reset { witness?.discard() }
         let classifier = self.classifier
         dispatcher.dispatch { classifier.resetScreen() }
     }
@@ -483,6 +497,8 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         let height = frame.height
 
         let application = foreground()
+        let witness = self.witness
+        let captured = frame.captured
         dispatcher.dispatch {
             let clock = ContinuousClock()
             let begun = clock.now
@@ -490,7 +506,13 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
             state.finish(
                 with: ImageMapping.scanVerdict(for: outcome), scored: outcome != .allow(score: nil),
                 application: application,
-                generation: generation, duration: (clock.now - begun) / .seconds(1))
+                generation: generation, duration: (clock.now - begun) / .seconds(1),
+                accepted: {
+                    witness?.observe(
+                        frame: CapturedFrame(
+                            pixels: pixels, width: width, height: height, captured: captured),
+                        outcome: outcome, stats: classifier.screenStats())
+                })
         }
 
         return state.verdict

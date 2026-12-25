@@ -19,7 +19,7 @@ use crate::classifier::{ClassifierError, ClassifyResult, ImageClassifier};
 use crate::gate::{Gate, GateConfig, Scan};
 use crate::preprocess::{PreprocessConfig, preprocess_tiles};
 use crate::raw::{PixelLayout, image_from_raw};
-use crate::regions::find;
+use crate::regions::{Rect, find};
 
 /// What the proxy should do with an image response body.
 ///
@@ -100,6 +100,8 @@ pub struct SandboxConfig {
 /// anything about what was on screen.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ScreenStats {
+    /// The crop behind the latest frame's block, in frame pixels.
+    pub blocked_box: Option<Rect>,
     /// The neutral, low, medium and high probabilities of the crop behind the latest frame's
     /// warn or block.
     pub driving_levels: Option<[f32; 4]>,
@@ -282,7 +284,14 @@ impl ImageSandbox {
             ImageVerdict::Warn { .. } => Some(scores.sexy_levels),
             ImageVerdict::Allow => None,
         });
-        self.stats.lock().unwrap_or_else(PoisonError::into_inner).driving_levels = driving_levels;
+        let blocked_box = scan
+            .explicit_rect
+            .filter(|_| matches!(scored.verdict, ImageVerdict::Block { .. }));
+        {
+            let mut stats = self.stats.lock().unwrap_or_else(PoisonError::into_inner);
+            stats.driving_levels = driving_levels;
+            stats.blocked_box = blocked_box;
+        }
         scored
     }
 
@@ -495,6 +504,13 @@ mod tests {
             sandbox.screen_stats().driving_levels
         };
 
+        let place = |explicit| {
+            let sandbox = ImageSandbox { config: config(0.3, 0.5), ..ImageSandbox::disabled() };
+            sandbox.scan_screen(&textured(), &mut answer(explicit, explicit));
+            sandbox.screen_stats().blocked_box
+        };
+        assert_eq!(place(0.9), Some(Rect::new(0, 0, 200, 200)));
+        assert_eq!(place(0.4), None);
         assert_eq!(kept(0.95, 0.9), Some(levels));
         assert_eq!(kept(0.4, 0.1), Some(levels));
         assert_eq!(kept(0.1, 0.1), None);
@@ -513,6 +529,7 @@ mod tests {
             reused: 0,
             flat: 0,
             pending: 0,
+            explicit_rect: None,
         };
 
         assert_eq!(sandbox.screen_verdict(scan(0.1)), ScoredVerdict::unscored_allow());

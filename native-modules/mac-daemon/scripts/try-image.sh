@@ -5,6 +5,7 @@
 #
 #   scripts/try-image.sh [--rebuild]
 #   scripts/try-image.sh stop
+#   scripts/try-image.sh show    window with the frame of the latest block, held in memory only
 #
 # A rebuild changes an ad-hoc signature, and macOS then asks for Screen Recording again.
 set -euo pipefail
@@ -25,6 +26,16 @@ stop() {
 
 if [[ "${1:-}" == "stop" ]]; then
     stop
+    exit 0
+fi
+
+if [[ "${1:-}" == "show" ]]; then
+    # An agent built without this would be killed by the signal.
+    if ! pgrep -f "$PATTERN" >/dev/null || ! grep -qx 'show: ready' "$LOG"; then
+        echo "try-image.sh: no running agent that can show; restart with: $0 --rebuild" >&2
+        exit 1
+    fi
+    pkill -USR1 -f "$PATTERN"
     exit 0
 fi
 
