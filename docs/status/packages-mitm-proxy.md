@@ -11,3 +11,5 @@ Plain HTTP forwarding + TLS state/cert generation + CONNECT handler + HTTP/1.1 t
 **Keyword rule done.** `ScanHooks::keyword_rules` holds a `net_shield::KeywordRules` behind an `RwLock`; `host_is_blocked` consults it after the list, so every place the list is checked also refuses a host carrying a confirmed app-name token. `--keyword-file <path>` (one token per line) loads tokens at startup and `ScanHooks::set_keywords` replaces them at runtime. IP literals are not matched, the check ignores `ProtectionMode`, and a name that cannot be normalized is refused while any keyword is set. A token change needs a proxy restart until the daemon calls `set_keywords`; an established tunnel is not re-evaluated. Tokens are never logged. Nothing in the mac daemon writes the file yet (`mac-daemon.custom-app-domains`).
 
 `aws-lc-rs` is the only crypto provider in the shipped build, for both TLS legs and certificate signing, so key exchange uses the hybrid post-quantum group `X25519MLKEM768` when the peer supports it.
+
+`--image-model` needs a four-level, 448 px ONNX model, and none has been exported, so the proxy's image path has no usable artifact.

@@ -835,6 +835,9 @@ benign screen: the agent reports image scanning on, a scan logs a score and its 
 forced threshold of 0 raises the overlay. It shows the wiring, not detection: no explicit image is
 used. Update [coverage.md](../../engineering/coverage.md) with what was observed.
 
+Before the scenario exists, `scripts/try-image.sh` runs the development build with the image path
+alone, for a person to watch. It installs nothing and does not count as this step.
+
 Proved by layer: score mapping, geometry and the pass budget by unit tests; the Core ML backend against
 the converted model by an integration test on a Mac; the wiring by this scenario.
 

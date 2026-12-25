@@ -4,7 +4,7 @@ Language: Rust
 
 **Screen frames are gated** (`gate.rs`, `regions.rs`): only picture-like rectangles are classified, an unchanged or flat one is skipped, and the whole frame is still classified on an interval. Measured on generated screens only — [the figures](../components/image-sandbox/plan.md#measured). Never run on a real captured frame.
 
-**No usable model: image classification allows everything.** The contract is three classes and the only local artifact (`data/models/baseline-v0.onnx`) emits two, so `ImageClassifier::load` refuses it and callers fall back to `disabled()`. The `tests/inference.rs` tests fail on a machine that has that artifact, for the same reason. The end-to-end observations below predate the three-class contract.
+**The model is Freepik/nsfw_image_detector at 448 px**, four levels folded into `sexy` and `explicit`, run through Core ML (`coreml` feature, macOS) or ONNX Runtime. The Core ML path passes `tests/coreml.rs` on an M5 and needs macOS 15. No ONNX export of this model exists, so ONNX callers have no usable artifact and fall back to `disabled()`. A scan stops at 6 passes and carries the rest over. Thresholds are a provisional 0.5, not measured, and no real screen has been classified. The text below about 224 px, the centre crop, its parity fixtures and measured thresholds describes the replaced model.
 
 > **Recovery note.** The `CLAUDE.md` row for this package was saved truncated at 2000 characters (a literal `(line truncated to 2000 chars)` marker) by #61. The text above is the surviving post-#61 part; everything after 2000 characters is lost and must be re-derived from the PR #61 diff. The b09dfaa version below it is complete but older.
 
