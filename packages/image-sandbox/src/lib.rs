@@ -19,7 +19,7 @@ pub mod sandbox;
 pub use classifier::{
     ClassifierError, ClassifyResult, ComputeUnit, ImageClassifier, class_scores,
 };
-pub use gate::{Gate, GateConfig, Scan, Scores};
+pub use gate::{Gate, GateConfig, PASS_BUDGET, Scan, Scores};
 pub use preprocess::{
     PreprocessConfig, PreprocessError, preprocess_tiles, tile_starts,
 };

@@ -78,6 +78,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let mut calls = 0;
         Gate::new(GateConfig {
             whole_frame_interval: Duration::from_secs(30),
+            pass_budget: usize::MAX,
             ..GateConfig::default()
         })
         .scan(
@@ -85,6 +86,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             Instant::now(),
             &preprocess,
             &find,
+            &|_| false,
             &|_| false,
             &mut |_| {
                 calls += 1;

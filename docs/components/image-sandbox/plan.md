@@ -348,10 +348,30 @@ Decision: [freepik-image-model](../../decisions/freepik-image-model.md). Order a
   The converted model needs macOS 15, one release above the daemon's minimum, so on macOS 14 it
   fails to load and image scanning is off.
   <!-- step: image-sandbox.freepik-coreml -->
-- **Pass budget.** Needs scan gating (`docs/decisions/scan-gating.md`) on the base branch. A scan
-  runs at most a fixed number of passes, largest regions first; queued regions have no score and are
-  taken by later scans. The budget is set from a timed run on the target Mac.
+- ~~**Pass budget.** A scan stops at a fixed number of model passes and returns as soon as a newly
+  scored region crosses the block threshold.~~ **Done.** `PASS_BUDGET` is 6, from 500 ms between
+  scans at about 74 ms a pass. Over the budget, the whole frame is scored first and the remaining
+  regions are queued, largest first, for the following scans. Nothing joins the queue until it is
+  empty, so changing content cannot keep a region that is in it from being reached; content that
+  appears while a round runs waits for the next one. A positive region keeps counting while its
+  pixels stay, even if the finder boxes it differently. While regions wait, a clean frame is
+  reported without a score. A round takes about the pending passes divided by the budget less the
+  whole-frame passes, in scans: about 23 scans, 12 s, for the roughly 70 passes a full screen can
+  produce. A picture that keeps changing every few hundred milliseconds is scored as it was when
+  its turn came, and can change again before the next.
   <!-- step: image-sandbox.pass-budget -->
+
+### Assumption audit, Freepik model
+
+| Claim | Observed | Verdict |
+| ----- | -------- | ------- |
+| The pinned weights and config have the recorded SHA-256 | `shasum` of the downloaded files matches | holds |
+| Labels are neutral, low, medium, high; input is squash-resized, bicubic, CLIP normalised | `config.json` at the pinned revision | holds |
+| Core ML accepts the Float32 array the crate builds, for a model with Float16 inputs | a prediction from Swift | holds |
+| A pass costs tens of milliseconds on the Neural Engine | about 73 to 79 ms a tile on an M5; first load 6.8 s | holds on that machine only |
+| The converted model loads on the daemon's minimum macOS 14 | the compiled model requires macOS 15.0 | **false** |
+| The `image` crate resizes as Pillow does | parity fixtures | false in one call, true one axis at a time |
+| Signing the bundle seals the compiled model and manifest | `codesign --verify` fails after one byte is appended to the manifest | holds |
 
 Reference documents: [MLModel](https://developer.apple.com/documentation/coreml/mlmodel),
 [MLComputeUnits](https://developer.apple.com/documentation/coreml/mlcomputeunits),
@@ -615,8 +635,9 @@ intended to ship, assumed to keep the same 96 px floor.
 | Passes per changed screen: p95, max     | 4, 4             | 43, 286    | 4, 4             | 22, 86     |
 
 Seed 1 gives 95.4% resolved at mean 9.2 passes (224) and 97.2% at 4.4 (448). An unchanged screen
-costs no pass between whole-frame passes. A changed one still costs more than the fixed tiles, and
-nothing bounds it. A cap that classifies the whole frame instead trades that for misses:
+costs no pass between whole-frame passes. A changed one still costs more than the fixed tiles; the
+pass budget spreads that over several scans. A cap that classified the whole frame instead would
+have traded it for misses:
 
 | Seed 3, 448          | 8     | 16    | 32    | 64    | 128 and none |
 | -------------------- | ----- | ----- | ----- | ----- | ------------ |

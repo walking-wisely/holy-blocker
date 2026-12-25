@@ -213,6 +213,7 @@ impl ImageSandbox {
                 scores.explicit >= self.config.explicit_threshold
                     || scores.sexy >= self.config.sexy_threshold
             },
+            &|scores| scores.explicit >= self.config.explicit_threshold,
             &mut |tile| {
                 classifier
                     .classify(tile)
@@ -226,6 +227,7 @@ impl ImageSandbox {
             scored = scan.scored,
             reused = scan.reused,
             flat = scan.flat,
+            pending = scan.pending,
             "screen scan"
         );
         self.screen_verdict(scan)
@@ -399,6 +401,7 @@ mod tests {
             scored: 1,
             reused: 0,
             flat: 0,
+            pending: 0,
         };
 
         assert_eq!(sandbox.screen_verdict(scan(0.1)), ScoredVerdict::unscored_allow());

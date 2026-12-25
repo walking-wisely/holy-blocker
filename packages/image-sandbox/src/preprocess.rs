@@ -99,18 +99,23 @@ pub fn admissible(width: u32, height: u32, config: &PreprocessConfig) -> Result<
 }
 
 /// The long side is rounded as the parity fixture rounds it.
-fn resize_shorter_side(image: &DynamicImage, target: u32) -> DynamicImage {
-    let (width, height) = (image.width(), image.height());
+fn scaled_size(width: u32, height: u32, target: u32) -> (u32, u32) {
     let (new_width, new_height) = if width <= height {
         (target, ((target as f32) * height as f32 / width as f32).round() as u32)
     } else {
         (((target as f32) * width as f32 / height as f32).round() as u32, target)
     };
+    (new_width.max(1), new_height.max(1))
+}
+
+fn resize_shorter_side(image: &DynamicImage, target: u32) -> DynamicImage {
+    let (width, height) = (image.width(), image.height());
+    let (new_width, new_height) = scaled_size(width, height, target);
     // Bicubic with a = -0.5, widened when downscaling. One axis at a time, horizontal first, so
     // the overshoot is clipped to 8 bits between the passes as Pillow clips it.
     image
-        .resize_exact(new_width.max(1), height, FilterType::CatmullRom)
-        .resize_exact(new_width.max(1), new_height.max(1), FilterType::CatmullRom)
+        .resize_exact(new_width, height, FilterType::CatmullRom)
+        .resize_exact(new_width, new_height, FilterType::CatmullRom)
 }
 
 /// Normalise one already-cropped view into an NCHW f32 buffer.
@@ -146,6 +151,17 @@ pub fn tile_starts(extent: u32, size: u32, stride: u32) -> Vec<u32> {
     starts
 }
 
+fn tile_stride(size: u32) -> u32 {
+    ((size as f32 * TILE_STRIDE_FRACTION) as u32).max(1)
+}
+
+/// How many tiles an image of this size is cut into, without resizing it.
+pub fn tile_count(width: u32, height: u32, config: &PreprocessConfig) -> usize {
+    let size = config.input_size;
+    let (width, height) = scaled_size(width.max(1), height.max(1), size);
+    tile_starts(width.max(height), size, tile_stride(size)).len()
+}
+
 /// Decoded image -> one NCHW tensor per tile.
 ///
 /// The shorter side is resized to `input_size`, then `input_size` windows slide along the longer
@@ -160,7 +176,7 @@ pub fn preprocess_tiles(
 
     let size = config.input_size;
     let resized = resize_shorter_side(image, size);
-    let stride = ((size as f32 * TILE_STRIDE_FRACTION) as u32).max(1);
+    let stride = tile_stride(size);
 
     let (width, height) = (resized.width(), resized.height());
     let boxes: Vec<(u32, u32)> = if width >= height {
@@ -325,6 +341,17 @@ mod tests {
     #[test]
     fn a_display_sized_frame_is_three_tiles() {
         assert_eq!(tiles(&solid(1512, 982, [40, 80, 120])).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn the_counted_tiles_are_the_ones_cut() {
+        for (width, height) in [(100, 100), (1512, 982), (300, 900), (800, 100), (449, 448)] {
+            let cut = tiles(&solid(width, height, [1, 2, 3])).unwrap().len();
+
+            let counted = tile_count(width, height, &PreprocessConfig::default());
+
+            assert_eq!(counted, cut, "{width}x{height}");
+        }
     }
 
     #[test]
