@@ -12,9 +12,14 @@
 //! "filter everything", which is the right direction for something sitting in
 //! the path of all browser traffic.
 
+use std::sync::{Mutex, PoisonError};
+use std::time::Instant;
+
 use crate::classifier::{ClassifyResult, ImageClassifier};
+use crate::gate::{Gate, GateConfig, Scan};
 use crate::preprocess::{PreprocessConfig, preprocess_tiles};
 use crate::raw::{PixelLayout, image_from_raw};
+use crate::regions::find;
 
 /// What the proxy should do with an image response body.
 ///
@@ -98,6 +103,8 @@ pub struct SandboxConfig {
 pub struct ImageSandbox {
     classifier: Option<ImageClassifier>,
     config: SandboxConfig,
+    /// Screen frames only: each network image is classified once already.
+    gate: Mutex<Gate>,
 }
 
 impl ImageSandbox {
@@ -116,11 +123,26 @@ impl ImageSandbox {
                 sexy_threshold: 0.0,
                 preprocess: PreprocessConfig::default(),
             },
+            gate: Mutex::new(Gate::new(GateConfig::default())),
         }
     }
 
     pub fn new(classifier: ImageClassifier, config: SandboxConfig) -> Self {
-        Self { classifier: Some(classifier), config }
+        Self {
+            classifier: Some(classifier),
+            config,
+            gate: Mutex::new(Gate::new(GateConfig::default())),
+        }
+    }
+
+    pub fn with_gate_config(mut self, gate: GateConfig) -> Self {
+        self.gate = Mutex::new(Gate::new(gate));
+        self
+    }
+
+    /// Forget what was on screen, for a change of display.
+    pub fn reset_screen(&self) {
+        self.gate.lock().unwrap_or_else(PoisonError::into_inner).reset();
     }
 
     pub fn config(&self) -> &SandboxConfig {
@@ -161,6 +183,8 @@ impl ImageSandbox {
     /// is still the right geometry for that shape, which is why this path
     /// reuses it rather than the centre crop.
     /// Returns the score alongside the verdict — see [`ScoredVerdict`].
+    ///
+    /// Regions answered for on an earlier frame are not classified again — see [`Gate`].
     pub fn check_raw(
         &self,
         pixels: &[u8],
@@ -168,9 +192,9 @@ impl ImageSandbox {
         height: u32,
         layout: PixelLayout,
     ) -> ScoredVerdict {
-        if self.classifier.is_none() {
+        let Some(classifier) = &self.classifier else {
             return ScoredVerdict::unscored_allow();
-        }
+        };
 
         let image = match image_from_raw(pixels, width, height, layout) {
             Ok(image) => image,
@@ -184,7 +208,44 @@ impl ImageSandbox {
             }
         };
 
-        self.check_image(&image)
+        let scan = self.gate.lock().unwrap_or_else(PoisonError::into_inner).scan(
+            &image.into_rgb8(),
+            Instant::now(),
+            &self.config.preprocess,
+            &find,
+            &|scores| {
+                scores.explicit >= self.config.explicit_threshold
+                    || scores.sexy >= self.config.sexy_threshold
+            },
+            &mut |tile| {
+                classifier
+                    .classify(tile)
+                    .inspect_err(|error| {
+                        tracing::warn!("image classification failed, allowing: {error}");
+                    })
+                    .ok()
+            },
+        );
+        tracing::debug!(
+            scored = scan.scored,
+            reused = scan.reused,
+            flat = scan.flat,
+            "screen scan"
+        );
+        self.screen_verdict(scan)
+    }
+
+    /// A region that failed leaves a block or warn from another standing, but no clean score.
+    fn screen_verdict(&self, scan: Scan) -> ScoredVerdict {
+        let Some(scores) = scan.scores else {
+            return ScoredVerdict::unscored_allow();
+        };
+        match self.decide(scores.sexy, scores.explicit) {
+            ScoredVerdict { verdict: ImageVerdict::Allow, .. } if !scan.complete => {
+                ScoredVerdict::unscored_allow()
+            }
+            scored => scored,
+        }
     }
 
     /// The shared half: tile, score every tile, reduce per class, threshold.
@@ -227,6 +288,10 @@ impl ImageSandbox {
         let explicit_score = reduce_tile_scores(&explicit_scores);
         let sexy_score = reduce_tile_scores(&sexy_scores);
 
+        self.decide(sexy_score, explicit_score)
+    }
+
+    fn decide(&self, sexy_score: f32, explicit_score: f32) -> ScoredVerdict {
         // `explicit` is checked first: the highest-`sexy` tile need not be the
         // highest-`explicit` tile once each class is reduced independently, so
         // an image can clear both bars at once, and block must win whenever it
@@ -254,6 +319,7 @@ impl ImageSandbox {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gate::Scores;
 
     fn config(sexy_threshold: f32, explicit_threshold: f32) -> SandboxConfig {
         SandboxConfig { explicit_threshold, sexy_threshold, preprocess: PreprocessConfig::default() }
@@ -323,6 +389,24 @@ mod tests {
         // guard on that ordering, not a claim about the values.
         let sandbox = ImageSandbox::disabled();
         assert_eq!(sandbox.check(&[]), ImageVerdict::Allow);
+    }
+
+    #[test]
+    fn a_screen_scan_with_a_failed_region_reports_no_clean_score() {
+        let sandbox = ImageSandbox {
+            config: config(0.3, 0.5),
+            ..ImageSandbox::disabled()
+        };
+        let scan = |explicit| Scan {
+            scores: Some(Scores { sexy: 0.0, explicit }),
+            complete: false,
+            scored: 1,
+            reused: 0,
+            flat: 0,
+        };
+
+        assert_eq!(sandbox.screen_verdict(scan(0.1)), ScoredVerdict::unscored_allow());
+        assert_eq!(sandbox.screen_verdict(scan(0.9)).verdict, ImageVerdict::Block { score: 0.9 });
     }
 
     #[test]

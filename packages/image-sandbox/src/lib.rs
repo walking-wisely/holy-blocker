@@ -31,13 +31,17 @@
 //!   yield a coarse heatmap — the localisation the screen-capture path needs.
 
 pub mod classifier;
+pub mod gate;
 pub mod preprocess;
 pub mod raw;
+pub mod regions;
 pub mod sandbox;
 
 pub use classifier::{ClassifierError, ClassifyResult, ImageClassifier, class_scores};
+pub use gate::{Gate, GateConfig, Scan, Scores};
 pub use preprocess::{
     PreprocessConfig, PreprocessError, preprocess, preprocess_tiles, tile_starts,
 };
 pub use raw::{PixelLayout, RawFrameError, image_from_raw};
+pub use regions::Rect;
 pub use sandbox::{ImageSandbox, ImageVerdict, SandboxConfig, ScoredVerdict, reduce_tile_scores};

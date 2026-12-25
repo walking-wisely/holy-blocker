@@ -535,10 +535,7 @@ behavior itself is capped by the same no-corpus constraint recorded in
 Decision: [scan-gating](../../decisions/scan-gating.md). It applies to the raw-frame path only; the
 proxy path classifies each image once already.
 
-1. **`gate.rs`: unchanged regions.** Split a frame into regions, remember each region's score with a
-   hash of all its source pixels, and classify only regions whose hash changed. Verdict is the
-   maximum over current regions. Includes the periodic whole-frame pass, the reset conditions and the
-   scored and skipped counts. Proved by unit tests with a counting fake classifier.
+1. ~~**`gate.rs`: unchanged regions.** Split a frame into regions, remember each region's score with a hash of all its source pixels, and classify only regions whose hash changed. Verdict is the maximum over current regions. Includes the periodic whole-frame pass, the reset conditions and the scored and skipped counts. Proved by unit tests with a counting fake classifier.~~ **Done.**
    <!-- step: image-sandbox.gate-unchanged -->
 2. **Flat regions.** Do not classify a region whose every block is near-uniform. Unit tests include
    a small picture on a plain background.
@@ -561,10 +558,58 @@ proxy path classifies each image once already.
    ([scan-gating](../../decisions/scan-gating.md#measuring-misses)).
    <!-- step: image-sandbox.debug-frame-capture -->
 
+### Measured
+
+[`tools/screens`](../../../tools/screens/README.md), 480 screens per seed at capture resolution.
+Constants were chosen on seed 1; seeds 3 and 4 were generated afterwards. _Resolved_: at least 90%
+of the picture is in a crop that does not shrink it below 96 px at the model input, or in several for
+a picture too long for one. A picture already under 96 px on screen only counts as resolved by
+being enlarged, which adds no detail, so it is reported apart and not claimed as readable. 448 px is
+the input of the model intended to ship, assumed to keep the same floor. The fixed-tile columns come
+from `screen_boxes --fixed-tiles`.
+
+| Seed 4                                         | Fixed tiles, 224 | Gated, 224   | Fixed tiles, 448 | Gated, 448   |
+| ---------------------------------------------- | ---------------- | ------------ | ---------------- | ------------ |
+| Passes per changed screen: median, mean        | 3, 2.9           | 3, 6.5       | 3, 2.9           | 3, 3.6       |
+| Passes per changed screen: p95, max            | 4, 4             | 23, 175      | 4, 4             | 11, 50       |
+| Resolved, 96 px and up (1965 pictures)         | 2.5%             | 93.8%        | 16.3%            | 92.0%        |
+| Under 96 px, enlarged to it (1506)             | 0%               | 19.2%        | 0%               | 21.8%        |
+| Resolved by short side: under 64, under 160 px | 0%, 0%           | 11.5%, 59.3% | 0%, 1.0%         | 10.6%, 59.5% |
+| Resolved by short side: under 384, larger      | 2.8%, 12.7%      | 98.9%, 99.5% | 20.3%, 64.5%     | 99.6%, 99.5% |
+
+| Gated                       | Seed 1, 224 | Seed 1, 448 | Seed 3, 224 | Seed 3, 448 |
+| --------------------------- | ----------- | ----------- | ----------- | ----------- |
+| Mean, max passes            | 6.9, 164    | 3.8, 38     | 6.9, 104    | 3.8, 36     |
+| Resolved, 96 px and up      | 94.1%       | 96.8%       | 89.8%       | 94.1%       |
+| Under 96 px, enlarged to it | 24.3%       | 19.8%       | 16.8%       | 16.1%       |
+
+An unchanged screen costs no pass between whole-frame passes. Passes are bounded by the screen's
+area: where the small crops in one cell of the model input's size would need more than one pass, the
+cell is scored once. On a 2880x1800 screen of equal boxes, at any size tried, that is at most 252
+passes at 224 and 60 at 448. The price is small pictures on crowded screens, which are then seen as
+they are or slightly shrunk, not enlarged.
+
+Weakest: galleries of small thumbnails and windows over a picture wallpaper. A dim picture used as a
+page background can be missed altogether.
+
+Crop and cell size follow the model input. The finder and flat constants are in frame pixels and do
+not. The 96 px floor was measured on the current checkpoint at 224 and has to be measured again for
+another model, as do the thresholds.
+
 Assumptions not yet observed: that a motionless screen on the target machine really stops delivering
 new frames (a blinking cursor or clock changes a region, not the whole frame), and that classic
 detection finds pictures on real screens often enough. Step 4 tests the second on synthetic screens
 only.
+
+### Assumption audit
+
+| Claim                                                                           | Falsifier                                              | Observed                                                         | Verdict                                         |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------- |
+| The daemon hands over frames at the display's pixel size                        | read `ScreenCapture.swift`                             | `configuration.width = mode.pixelWidth`                          | holds                                           |
+| Every daemon frame reaches `check_raw`                                          | `grep check_raw packages/image-sandbox-ffi/src/lib.rs` | `classify_frame` calls it                                        | holds                                           |
+| No new frame arrives while the display is unchanged                             | `grep SCFrameStatusIdle` in the SDK's `SCStream.h`     | "new frame was not generated because the display did not change" | holds in the header; not observed running       |
+| Hashing every pixel of a 3024x1964 RGB frame is small beside the 500 ms cadence | release build, `RandomState` hasher over 17.8 MB       | 7 ms (Apple silicon dev machine)                                 | holds                                           |
+| Classic detection finds pictures and little else                                | [`tools/screens`](../../../tools/screens/README.md)    | measured by the recall step                                      | synthetic screens only; unverified on real ones |
 
 ## What this does not cover
 

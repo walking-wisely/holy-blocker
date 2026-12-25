@@ -6,6 +6,9 @@ COVER_THRESHOLD = 0.9
 IOU_THRESHOLD = 0.5
 FALSE_BOX_PICTURE_SHARE = 0.5
 REGION_SHARE = 0.25
+# The classifier sees a box with its short side at its input size; 96 px is the measured floor.
+INPUT_SIZE = 224
+SIZE_FLOOR = 96
 
 SIZE_BUCKETS = (("tiny", 64), ("small", 160), ("medium", 384), ("large", float("inf")))
 
@@ -16,9 +19,17 @@ def size_bucket(box) -> str:
     return next(name for name, limit in SIZE_BUCKETS if short < limit)
 
 
-def evaluate(truths: dict, predictions: dict, cover=COVER_THRESHOLD, min_iou=IOU_THRESHOLD) -> dict:
+def evaluate(
+    truths: dict,
+    predictions: dict,
+    cover=COVER_THRESHOLD,
+    min_iou=IOU_THRESHOLD,
+    input_size=INPUT_SIZE,
+) -> dict:
     """`covered` is the share of pictures whose visible area the predictions contain;
-    `found` requires one box that matches the picture by IoU.
+    `found` requires one box that matches the picture by IoU; `resolved` requires one box
+    that covers it without shrinking it below the classifier's size floor, or several such
+    boxes for a picture too long to fit one.
     """
     if truths.keys() != predictions.keys():
         missing = sorted(truths.keys() - predictions.keys())[:5]
@@ -48,7 +59,10 @@ def evaluate(truths: dict, predictions: dict, cover=COVER_THRESHOLD, min_iou=IOU
             hit = {
                 "covered": covered_area(visible, boxes) >= cover * sum(map(area, visible)),
                 "found": any(iou(b, tuple(picture["box"])) >= min_iou for b in boxes),
+                "resolved": _resolved(picture["box"], visible, boxes, cover, input_size),
                 "size": size_bucket(picture["box"]),
+                # A picture under the floor can only be enlarged, which adds no detail.
+                "floor": "floor_and_up" if min(picture["box"][2:]) >= SIZE_FLOOR else "under_floor",
                 "tags": picture["tags"],
                 "layout": truth["layout"],
             }
@@ -78,6 +92,7 @@ def evaluate(truths: dict, predictions: dict, cover=COVER_THRESHOLD, min_iou=IOU
     return {
         "screens": len(truths),
         "recall": _recall(hits),
+        "resolved_by_floor": _grouped(hits, lambda h: [h["floor"]]),
         "recall_by_size": _grouped(hits, lambda h: [h["size"]]),
         "recall_by_tag": _grouped(hits, lambda h: h["tags"]),
         "recall_by_layout": _grouped(hits, lambda h: [h["layout"]]),
@@ -95,6 +110,15 @@ def evaluate(truths: dict, predictions: dict, cover=COVER_THRESHOLD, min_iou=IOU
     }
 
 
+def _resolved(box, visible, boxes, cover, input_size) -> bool:
+    short, long = sorted(box[2:])
+    views = [b for b in boxes if min(b[2:]) * SIZE_FLOOR <= input_size * short]
+    needed = cover * sum(map(area, visible))
+    if long * SIZE_FLOOR <= input_size * short:
+        return any(covered_area(visible, [view]) >= needed for view in views)
+    return bool(views) and covered_area(visible, views) >= needed
+
+
 def _share(box, regions) -> float:
     return covered_area([box], [tuple(r) for r in regions]) / area(box)
 
@@ -104,6 +128,7 @@ def _recall(hits: list[dict]) -> dict:
     return {
         "covered": sum(h["covered"] for h in hits) / count if count else None,
         "found": sum(h["found"] for h in hits) / count if count else None,
+        "resolved": sum(h["resolved"] for h in hits) / count if count else None,
         "pictures": count,
     }
 
