@@ -50,6 +50,7 @@ for every screen.
 | `recall.covered`         | share of pictures with at least 90% of the visible part inside the predictions                                                      |
 | `recall.found`           | share of pictures matched by one box at IoU 0.5 or more                                                                             |
 | `recall.resolved`        | share at least 90% inside one box whose short side is at most `--input-size`/96 of theirs; a picture longer than that takes several |
+| `resolved_by_floor`      | the same figures for pictures with a short side of 96 px or more on screen, and below                                               |
 | `recall_by_size`         | by short side: `tiny` under 64 px, `small` under 160, `medium` under 384, `large`                                                   |
 | `screen_recall`          | mean and worst screen, by `covered`                                                                                                 |
 | `false_boxes`            | boxes less than half on pictures and matching none, split by what they are mostly on                                                |

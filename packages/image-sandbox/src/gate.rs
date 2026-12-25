@@ -1,6 +1,6 @@
 //! Keeps the classifier off screen regions it has already answered for.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::time::{Duration, Instant};
 
@@ -57,12 +57,18 @@ struct Key {
     pixels: u64,
 }
 
+/// Positive scores kept after their pixels leave the screen.
+const REMEMBERED_POSITIVES: usize = 1024;
+
 /// Holds scores in memory only, keyed by a hash of every source pixel of a region.
 pub struct Gate {
     config: GateConfig,
     hasher: RandomState,
     geometry: Option<(u32, u32)>,
     cache: HashMap<Key, Scores>,
+    /// Scores that would act, oldest first. Only the whole-frame pass may have seen one, so
+    /// forgetting it would lift a block when the same pixels return.
+    positives: VecDeque<(Key, Scores)>,
     /// Frame hash, the crops found in it and how many of its boxes were flat.
     found: Option<(Key, Vec<Rect>, usize)>,
     last_whole: Option<Instant>,
@@ -76,6 +82,7 @@ impl Gate {
             hasher: RandomState::new(),
             geometry: None,
             cache: HashMap::new(),
+            positives: VecDeque::new(),
             found: None,
             last_whole: None,
             whole_positive: false,
@@ -85,6 +92,7 @@ impl Gate {
     pub fn reset(&mut self) {
         self.geometry = None;
         self.cache.clear();
+        self.positives.clear();
         self.found = None;
         self.last_whole = None;
         self.whole_positive = false;
@@ -142,8 +150,9 @@ impl Gate {
             .is_none_or(|last| now.duration_since(last) >= self.config.whole_frame_interval);
         if due {
             self.cache.remove(&frame_key);
+            self.positives.retain(|(key, _)| *key != frame_key);
         }
-        let ran_whole = due || self.whole_positive || self.cache.contains_key(&frame_key);
+        let ran_whole = due || self.whole_positive || self.known(frame_key).is_some();
         if ran_whole
             && let Some(scores) =
                 self.score(frame, whole, frame_key, preprocess, classify, &mut pass)
@@ -163,8 +172,24 @@ impl Gate {
             used.insert(key);
             self.score(frame, region, key, preprocess, classify, &mut pass);
         }
-        self.cache.retain(|key, _| used.contains(key));
+        for (key, scores) in std::mem::take(&mut self.cache) {
+            if used.contains(&key) {
+                self.cache.insert(key, scores);
+            } else if positive(scores) && !self.positives.iter().any(|(k, _)| *k == key) {
+                if self.positives.len() == REMEMBERED_POSITIVES {
+                    self.positives.pop_front();
+                }
+                self.positives.push_back((key, scores));
+            }
+        }
         pass
+    }
+
+    fn known(&self, key: Key) -> Option<Scores> {
+        self.cache.get(&key).copied().or_else(|| {
+            let remembered = self.positives.iter().find(|(k, _)| *k == key);
+            remembered.map(|&(_, scores)| scores)
+        })
     }
 
     fn key(&self, frame: &RgbImage, rect: Rect) -> Key {
@@ -191,9 +216,10 @@ impl Gate {
         classify: &mut dyn FnMut(&[f32]) -> Option<ClassifyResult>,
         pass: &mut Scan,
     ) -> Option<Scores> {
-        let scores = match self.cache.get(&key) {
-            Some(&scores) => {
+        let scores = match self.known(key) {
+            Some(scores) => {
                 pass.reused += 1;
+                self.cache.insert(key, scores);
                 scores
             }
             None => {
@@ -546,5 +572,37 @@ mod tests {
         let (scan, calls) = fake.scan_with(&frame, 0, &pair);
 
         assert_eq!((scan.scored, calls), (2, 3 + 1));
+    }
+
+    #[test]
+    fn a_positive_frame_is_still_positive_when_it_comes_back() {
+        let nothing = |_: &RgbImage| Some(Vec::new());
+        let first = noise(WIDTH, HEIGHT);
+        let mut other = first.clone();
+        other.get_pixel_mut(0, 0).0[0] ^= 1;
+        let mut fake = Fake::new();
+        fake.explicit = 0.9;
+        fake.scan_with(&first, 0, &nothing);
+        fake.explicit = 0.1;
+        fake.scan_with(&other, 1, &nothing);
+
+        let (back, calls) = fake.scan_with(&first, 2, &nothing);
+
+        assert_eq!((calls, back.scores.unwrap().explicit), (0, 0.9));
+    }
+
+    #[test]
+    fn a_positive_region_is_not_scored_again_when_it_comes_back() {
+        let frame = noise(WIDTH, HEIGHT);
+        let mut other = frame.clone();
+        other.get_pixel_mut(100, 100).0[0] ^= 1;
+        let mut fake = Fake::new();
+        fake.explicit = 0.9;
+        fake.scan(&frame, 0);
+        fake.scan(&other, 1);
+
+        let (_, calls) = fake.scan(&frame, 2);
+
+        assert_eq!(calls, 0);
     }
 }

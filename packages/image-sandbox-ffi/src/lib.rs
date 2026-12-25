@@ -91,12 +91,12 @@ pub fn model_input_size() -> u32 {
 /// at a call site.
 ///
 /// **`Allow` carries an optional score, and the option is load-bearing.**
-/// `None` means nothing was classified at all — no model, an unreadable buffer,
-/// a frame below the size floor, an inference fault. `Some(0.02)` means the
-/// model ran and saw nothing. Collapsing those to a single "allow" would make a
-/// silently broken image path indistinguishable from a clean screen, which is
-/// exactly the failure the macOS daemon's first live pass spent a session on
-/// with its capture path.
+/// `None` means no score stands for this frame: no model, an unreadable buffer,
+/// a frame below the size floor, an inference fault, or no region to score
+/// because the frame held no picture-like rectangle or only flat ones, between
+/// whole-frame passes. So `None` does not by itself tell a broken image path
+/// from an ordinary screen of text. `Some(0.02)` means the model ran on these
+/// pixels, now or earlier, and saw nothing.
 ///
 /// **`Warn` is the `sexy` tier** — content the model reads as suggestive but
 /// not explicit. Unlike `Allow` its score is never optional: `Warn` is only
@@ -211,8 +211,7 @@ impl ImageGuard {
     /// Never fails. Every internal error path — a short buffer, a frame below
     /// the size floor, an inference fault — returns `Allow` with **no score**,
     /// because none of them is evidence about what is on screen and none of
-    /// them produced a number. A caller that logs the score can tell those
-    /// apart from a frame the model actually looked at.
+    /// them produced a number. A frame with nothing to score returns the same.
     pub fn classify_frame(
         &self,
         pixels: Vec<u8>,
