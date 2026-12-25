@@ -126,8 +126,8 @@ impl Gate {
                 let found = boxes.len();
                 boxes.retain(|&b| !is_flat(frame, b, self.config.flat_block_range));
                 let flat = found - boxes.len();
-                let ratio = preprocess.input_size as f32 / preprocess.min_dimension as f32;
-                let regions: Vec<Rect> = share_crops(boxes, (width, height), ratio)
+                let (input, floor) = (preprocess.input_size, preprocess.min_dimension);
+                let regions: Vec<Rect> = share_crops(boxes, (width, height), input, floor)
                     .into_iter()
                     .flat_map(admissible_parts)
                     .collect();

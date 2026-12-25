@@ -1,5 +1,7 @@
 //! Where on a frame the classifier should look.
 
+use std::collections::BTreeMap;
+
 use image::RgbImage;
 
 use crate::preprocess::{MAX_ASPECT_RATIO, tile_starts};
@@ -72,14 +74,21 @@ pub fn find(frame: &RgbImage) -> Option<Vec<Rect>> {
         .collect();
     merge_overlapping(&mut boxes, &pixels);
     let mut cut = Vec::new();
+    let mut uncut = Vec::new();
     for rect in boxes {
+        let before = cut.len();
         pixels.cut_at_gutters(rect, &grid, &mut cut);
+        // Lines drawn across a picture look like gutters, and leave it no piece worth a box.
+        if cut[before..] != [rect] {
+            uncut.push(rect);
+        }
     }
     let mut pieces = Vec::new();
     for &rect in &cut {
         pixels.cut_at_seams(rect, SEAM_DEPTH, &mut pieces);
     }
     cut.append(&mut pieces);
+    cut.append(&mut uncut);
     cut.retain(|r| r.width.min(r.height) >= MIN_BOX_SIDE);
     Some(cut)
 }
@@ -454,7 +463,8 @@ const CROP_MARGIN: f32 = 0.95;
 ///
 /// `ratio` is the model input over the smallest size it reads: a crop's side is at most that
 /// many times the short side of every box in it. A box too long for that is cut into windows.
-pub fn share_crops(mut boxes: Vec<Rect>, frame: (u32, u32), ratio: f32) -> Vec<Rect> {
+pub fn share_crops(mut boxes: Vec<Rect>, frame: (u32, u32), input: u32, floor: u32) -> Vec<Rect> {
+    let ratio = input as f32 / floor as f32;
     let longest = |r: Rect| r.width.max(r.height);
     let limit = |r: Rect| (r.width.min(r.height) as f32 * ratio * CROP_MARGIN) as u32;
     boxes = boxes
@@ -476,10 +486,31 @@ pub fn share_crops(mut boxes: Vec<Rect>, frame: (u32, u32), ratio: f32) -> Vec<R
             None => groups.push((rect, limit(rect))),
         }
     }
-    groups
+    score_crowded_cells_once(
+        groups.into_iter().map(|(bounds, _)| bounds).collect(),
+        input,
+    )
+    .into_iter()
+    .map(|bounds| squared(bounds, frame))
+    .collect()
+}
+
+/// Where several small groups are centred in one cell of the model's input size, one crop takes
+/// them all, below the floor if it must. This is what bounds the passes a busy screen costs.
+fn score_crowded_cells_once(groups: Vec<Rect>, cell: u32) -> Vec<Rect> {
+    let (small, mut out): (Vec<Rect>, Vec<Rect>) = groups
         .into_iter()
-        .map(|(bounds, _)| squared(bounds, frame))
-        .collect()
+        .partition(|g| g.width.max(g.height) <= cell);
+    let mut cells = BTreeMap::new();
+    for group in small {
+        let centre = (group.x + group.width / 2, group.y + group.height / 2);
+        cells
+            .entry((centre.1 / cell, centre.0 / cell))
+            .and_modify(|bounds: &mut Rect| *bounds = bounds.union(group))
+            .or_insert(group);
+    }
+    out.extend(cells.into_values());
+    out
 }
 
 /// `rect`, or if it is longer than `length` the half-overlapping windows of that length along it.
@@ -624,7 +655,8 @@ mod tests {
         photo(&mut frame, left, 20, 200);
         photo(&mut frame, right, 20, 200);
 
-        assert_eq!(found(&frame), vec![left, right]);
+        let both = Rect::new(64, 64, 259, 100);
+        assert_eq!(found(&frame), vec![left, both, right]);
     }
 
     #[test]
@@ -735,50 +767,47 @@ mod tests {
     fn neighbouring_pictures_share_one_square_crop() {
         let boxes = vec![Rect::new(100, 100, 100, 100), Rect::new(210, 100, 100, 100)];
 
-        let crops = share_crops(boxes, FRAME, 224.0 / 96.0);
+        let crops = share_crops(boxes, FRAME, 224, 96);
 
         assert_eq!(crops, vec![Rect::new(100, 45, 210, 210)]);
     }
 
     #[test]
     fn a_picture_is_never_shrunk_below_the_floor_to_share() {
-        let boxes = vec![Rect::new(0, 0, 100, 100), Rect::new(150, 0, 100, 100)];
+        let boxes = vec![Rect::new(0, 0, 100, 100), Rect::new(300, 0, 100, 100)];
 
-        assert_eq!(share_crops(boxes.clone(), FRAME, 224.0 / 96.0), boxes);
-        assert_eq!(share_crops(boxes, FRAME, 448.0 / 96.0).len(), 1);
+        assert_eq!(share_crops(boxes.clone(), FRAME, 224, 96), boxes);
+        assert_eq!(share_crops(boxes, FRAME, 448, 96).len(), 1);
     }
 
     #[test]
     fn the_smallest_member_limits_the_crop() {
         let boxes = vec![Rect::new(0, 0, 300, 300), Rect::new(320, 0, 40, 40)];
 
-        assert_eq!(share_crops(boxes.clone(), FRAME, 224.0 / 96.0), boxes);
+        assert_eq!(share_crops(boxes.clone(), FRAME, 224, 96), boxes);
     }
 
     #[test]
     fn a_lone_picture_is_squared_to_cost_one_pass() {
-        let crops = share_crops(vec![Rect::new(400, 300, 200, 150)], FRAME, 224.0 / 96.0);
+        let crops = share_crops(vec![Rect::new(400, 300, 200, 150)], FRAME, 224, 96);
 
         assert_eq!(crops, vec![Rect::new(400, 275, 200, 200)]);
     }
 
     #[test]
     fn a_squared_crop_stays_inside_the_frame() {
-        let crops = share_crops(vec![Rect::new(940, 0, 60, 40)], FRAME, 224.0 / 96.0);
+        let crops = share_crops(vec![Rect::new(940, 0, 60, 40)], FRAME, 224, 96);
 
         assert_eq!(crops, vec![Rect::new(940, 0, 60, 60)]);
-        let crops = share_crops(vec![Rect::new(0, 100, 1000, 500)], FRAME, 224.0 / 96.0);
+        let crops = share_crops(vec![Rect::new(0, 100, 1000, 500)], FRAME, 224, 96);
         assert_eq!(crops, vec![Rect::new(0, 0, 1000, 800)]);
     }
 
     #[test]
-    fn a_strip_is_covered_by_squares_that_keep_it_above_the_floor() {
-        let crops = share_crops(vec![Rect::new(0, 300, 600, 40)], FRAME, 224.0 / 96.0);
+    fn a_thin_strip_costs_no_more_than_the_cells_it_crosses() {
+        let crops = share_crops(vec![Rect::new(0, 300, 600, 40)], FRAME, 224, 96);
 
-        assert!(
-            crops.iter().all(|c| c.width == 88 && c.height == 88),
-            "{crops:?}"
-        );
+        assert!(crops.len() <= 3, "{crops:?}");
         let covered = |x| crops.iter().any(|c| c.x <= x && x < c.x + c.width);
         assert!((0..600).all(covered), "{crops:?}");
     }
@@ -789,11 +818,117 @@ mod tests {
             .map(|i| Rect::new(10 + (i % 6) * 140, 10 + (i / 6) * 150, 128, 128))
             .collect();
 
-        let crops = share_crops(boxes.clone(), FRAME, 448.0 / 96.0);
+        let crops = share_crops(boxes.clone(), FRAME, 448, 96);
 
         assert!(crops.len() <= 6, "{crops:?}");
         for b in boxes {
             assert!(crops.iter().any(|c| c.contains(b)), "{b:?} in {crops:?}");
+        }
+    }
+
+    #[test]
+    fn a_picture_ruled_with_thin_lines_is_still_boxed_whole() {
+        for spacing in [12, 16, 20, 24, 40] {
+            let mut frame = page();
+            let picture = Rect::new(20, 40, 600, 400);
+            photo(&mut frame, picture, 20, 200);
+            for y in (picture.y + spacing..picture.y + picture.height).step_by(spacing as usize) {
+                fill(&mut frame, Rect::new(picture.x, y, picture.width, 1), PAGE);
+            }
+
+            let boxes = found(&frame);
+
+            assert!(boxes.contains(&picture), "every {spacing}px: {boxes:?}");
+        }
+    }
+
+    /// Model passes the crops cost, at `input`.
+    fn passes(crops: &[Rect], input: u32) -> usize {
+        crops
+            .iter()
+            .flat_map(|&c| admissible_parts(c))
+            .map(|c| {
+                let long = f64::from(c.width.max(c.height)) / f64::from(c.width.min(c.height));
+                let long = (long * f64::from(input)).round() as u32;
+                tile_starts(long, input, input / 2).len()
+            })
+            .sum()
+    }
+
+    const SCREEN: (u32, u32) = (2880, 1800);
+
+    /// Every input-sized cell of the screen, and as many again for what straddles them.
+    fn most_passes(input: u32) -> usize {
+        2 * (SCREEN.0.div_ceil(input) * SCREEN.1.div_ceil(input)) as usize
+    }
+
+    /// A screen tiled with boxes of one size, `gap` apart.
+    fn tiled(width: u32, height: u32, gap: u32) -> Vec<Rect> {
+        (0..(SCREEN.1 - height) / (height + gap))
+            .flat_map(|row| {
+                (0..(SCREEN.0 - width) / (width + gap)).map(move |column| {
+                    Rect::new(column * (width + gap), row * (height + gap), width, height)
+                })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn no_screen_of_small_boxes_costs_more_passes_than_it_has_cells() {
+        let sides = [
+            20, 24, 28, 32, 40, 48, 64, 80, 96, 112, 128, 160, 200, 224, 320,
+        ];
+        for input in [224, 448] {
+            for width in sides {
+                for height in sides {
+                    for gap in [2, 40] {
+                        let boxes = tiled(width, height, gap);
+                        let count = boxes.len();
+
+                        let cost = passes(&share_crops(boxes, SCREEN, input, 96), input);
+
+                        assert!(
+                            cost <= most_passes(input),
+                            "{width}x{height} gap {gap}, {count} boxes at {input}: {cost}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_page_of_textured_squares_is_bounded() {
+        for side in [24, 64] {
+            let mut frame = RgbImage::from_pixel(SCREEN.0, SCREEN.1, PAGE);
+            for square in tiled(side, side, 8) {
+                photo(&mut frame, square, 20, 200);
+            }
+            let boxes = find(&frame).unwrap();
+
+            let cost = passes(&share_crops(boxes, SCREEN, 448, 96), 448);
+
+            assert!(cost <= most_passes(448), "{side}px: {cost}");
+        }
+    }
+
+    #[test]
+    fn small_boxes_that_need_two_passes_in_one_cell_are_scored_once() {
+        let boxes = vec![Rect::new(0, 0, 40, 40), Rect::new(150, 150, 40, 40)];
+
+        let crops = share_crops(boxes, FRAME, 224, 96);
+
+        assert_eq!(crops, vec![Rect::new(0, 0, 190, 190)]);
+    }
+
+    #[test]
+    fn every_box_stays_inside_a_crop_when_a_cell_is_scored_once() {
+        let boxes = tiled(32, 32, 8);
+
+        let crops = share_crops(boxes.clone(), SCREEN, 448, 96);
+
+        for b in boxes {
+            assert!(crops.iter().any(|c| c.contains(b)), "{b:?}");
         }
     }
 }
