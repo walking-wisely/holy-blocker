@@ -1,0 +1,5 @@
+{
+ "revision": "15b85477e4fd2000db76ae9aae0f89a72f95e2e3",
+ "sha256": {"config.json": "39f53e86cc4868e0e11396b523c906f376621f54c1025ffc9ee2ee840542a41b", "model.safetensors": "024a9d4818fae2656403bf626c9f8c9e7789c2da274749fbebb1060d8fdaa7ab"},
+ "origin": {"config.json": "seeded from a local copy", "model.safetensors": "seeded from a local copy"}
+}

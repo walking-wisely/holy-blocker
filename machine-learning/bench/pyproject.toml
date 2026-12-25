@@ -1,0 +1,23 @@
+[project]
+name = "holy-blocker-bench"
+version = "0.1.0"
+requires-python = "==3.13.*"
+dependencies = [
+    "coremltools==9.0",
+    "numpy==2.3.5",
+    "safetensors",
+    "timm",
+    "torch==2.7.0",
+    "torchvision==0.22.0",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
