@@ -1,0 +1,7 @@
+id = "image-sandbox.freepik-coreml"
+title = "Core ML backend behind a coreml feature"
+status = "pending"
+evidence = ""
+acceptance = "observation"
+verify = "cargo test --features coreml from packages/image-sandbox with the converted model present"
+depends_on = ["image-sandbox.freepik-contract"]
