@@ -247,11 +247,6 @@ final class AgentRenderLoop {
     private var reportedFailures: UInt64 = 0
     private var coverLimit = CoverLimit(covered: 8, released: 8)
 
-    /// Never hidden while trying the image path, so that the agent can still be stopped.
-    private static let terminals: Set<String> = [
-        "com.apple.Terminal", "com.googlecode.iterm2", "com.microsoft.VSCode",
-    ]
-
     /// Diagnostic state — see `reportStateIfChanged`.
     private let diagnosticProbe = SystemAXProbe()
     private var lastReportedState: String?
@@ -261,9 +256,8 @@ final class AgentRenderLoop {
 
     init(gate: PermissionGate, capture: SCShareableContentCapture, tryImage: Bool) {
         self.tryImage = tryImage
-        var policy = SuppressionPolicy()
-        if tryImage { policy.protectedBundleIdentifiers.formUnion(Self.terminals) }
-        self.suppressor = WindowSuppressor(policy: policy)
+        self.suppressor = WindowSuppressor(
+            policy: tryImage ? .forTryingTheImagePath() : SuppressionPolicy())
         self.gate = gate
         self.capture = capture
         let scanner = AccessibilityScanner(probe: SystemAXProbe(), policy: RealPolicyEngine())

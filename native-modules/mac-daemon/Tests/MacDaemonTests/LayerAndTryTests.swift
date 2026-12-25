@@ -102,3 +102,15 @@ private func loop(_ image: Fixed, _ text: Fixed?) -> ScanLoop {
     let shown8 = limit.shows(wanted: true, now: at(13))
     #expect(shown8)
 }
+
+@Test func tryingTheImagePathNeverHidesATerminal() {
+    let protected = SuppressionPolicy.forTryingTheImagePath().protectedBundleIdentifiers
+
+    for terminal in [
+        "com.apple.Terminal", "com.googlecode.iterm2", "com.microsoft.VSCode",
+        "com.mitchellh.ghostty",
+    ] {
+        #expect(protected.contains(terminal), "\(terminal)")
+    }
+    #expect(protected.isSuperset(of: SuppressionPolicy.defaultProtected))
+}

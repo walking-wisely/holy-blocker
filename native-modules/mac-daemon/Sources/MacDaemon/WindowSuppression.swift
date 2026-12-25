@@ -49,6 +49,15 @@ public struct SuppressionPolicy: Sendable {
         self.protectedBundleIdentifiers = protectedBundleIdentifiers
         self.cooldown = cooldown
     }
+
+    /// Terminals are kept on screen too, so that an agent started from one can still be stopped.
+    public static func forTryingTheImagePath() -> SuppressionPolicy {
+        SuppressionPolicy(
+            protectedBundleIdentifiers: defaultProtected.union([
+                "com.apple.Terminal", "com.googlecode.iterm2", "com.microsoft.VSCode",
+                "com.mitchellh.ghostty",
+            ]))
+    }
 }
 
 /// Pure: what to do about `target` given a verdict and what was already done to it.
