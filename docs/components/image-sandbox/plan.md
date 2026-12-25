@@ -561,34 +561,40 @@ proxy path classifies each image once already.
 ### Measured
 
 [`tools/screens`](../../../tools/screens/README.md), 480 screens per seed at capture resolution.
-Constants were chosen on seed 1; seed 3 was generated afterwards. _Covered_: at least 90% of the
-picture is inside crops. _Resolved_: covered without shrinking the picture below 96 px at the model
-input, by one crop, or by several for a picture too long for one. 448 px is the input of the model
-intended to ship, assumed to keep the same 96 px floor.
+Constants were chosen on seed 1; seeds 3 and 4 were generated afterwards. _Resolved_: at least 90%
+of the picture is in a crop that does not shrink it below 96 px at the model input, or in several for
+a picture too long for one. A picture already under 96 px on screen only counts as resolved by
+being enlarged, which adds no detail, so it is reported apart and not claimed as readable. 448 px is
+the input of the model intended to ship, assumed to keep the same floor. The fixed-tile columns come
+from `screen_boxes --fixed-tiles`.
 
-| Seed 3                                  | Fixed tiles, 224 | Crops, 224 | Fixed tiles, 448 | Crops, 448 |
-| --------------------------------------- | ---------------- | ---------- | ---------------- | ---------- |
-| Covered                                 | 100%             | 99.6%      | 100%             | 99.6%      |
-| Resolved                                | 1.5%             | 95.2%      | 8.9%             | 97.0%      |
-| Passes per changed screen: median, mean | 3, 2.9           | 3, 9.8     | 3, 2.9           | 2, 4.7     |
-| Passes per changed screen: p95, max     | 4, 4             | 43, 286    | 4, 4             | 22, 86     |
+| Seed 4                                         | Fixed tiles, 224 | Gated, 224   | Fixed tiles, 448 | Gated, 448   |
+| ---------------------------------------------- | ---------------- | ------------ | ---------------- | ------------ |
+| Passes per changed screen: median, mean        | 3, 2.9           | 3, 6.5       | 3, 2.9           | 3, 3.6       |
+| Passes per changed screen: p95, max            | 4, 4             | 23, 175      | 4, 4             | 11, 50       |
+| Resolved, 96 px and up (1965 pictures)         | 2.5%             | 93.8%        | 16.3%            | 92.0%        |
+| Under 96 px, enlarged to it (1506)             | 0%               | 19.2%        | 0%               | 21.8%        |
+| Resolved by short side: under 64, under 160 px | 0%, 0%           | 11.5%, 59.3% | 0%, 1.0%         | 10.6%, 59.5% |
+| Resolved by short side: under 384, larger      | 2.8%, 12.7%      | 98.9%, 99.5% | 20.3%, 64.5%     | 99.6%, 99.5% |
 
-Seed 1 gives 95.4% resolved at mean 9.2 passes (224) and 97.2% at 4.4 (448). An unchanged screen
-costs no pass between whole-frame passes. A changed one still costs more than the fixed tiles, and
-nothing bounds it. A cap that classifies the whole frame instead trades that for misses:
+| Gated                       | Seed 1, 224 | Seed 1, 448 | Seed 3, 224 | Seed 3, 448 |
+| --------------------------- | ----------- | ----------- | ----------- | ----------- |
+| Mean, max passes            | 6.9, 164    | 3.8, 38     | 6.9, 104    | 3.8, 36     |
+| Resolved, 96 px and up      | 94.1%       | 96.8%       | 89.8%       | 94.1%       |
+| Under 96 px, enlarged to it | 24.3%       | 19.8%       | 16.8%       | 16.1%       |
 
-| Seed 3, 448          | 8     | 16    | 32    | 64    | 128 and none |
-| -------------------- | ----- | ----- | ----- | ----- | ------------ |
-| Screens over the cap | 61    | 35    | 10    | 3     | 0            |
-| Mean passes          | 2.2   | 2.8   | 3.8   | 4.3   | 4.7          |
-| Resolved             | 32.8% | 46.2% | 61.6% | 70.0% | 97.0%        |
+An unchanged screen costs no pass between whole-frame passes. Passes are bounded by the screen's
+area: where the small crops in one cell of the model input's size would need more than one pass, the
+cell is scored once. On a 2880x1800 screen of equal boxes, at any size tried, that is at most 252
+passes at 224 and 60 at 448. The price is small pictures on crowded screens, which are then seen as
+they are or slightly shrunk, not enlarged.
 
-Weakest: windows over a picture wallpaper (desktop layout, 64% resolved at 224 and 68% at 448). A
-dim picture used as a page background can be missed altogether.
+Weakest: galleries of small thumbnails and windows over a picture wallpaper. A dim picture used as a
+page background can be missed altogether.
 
-The crop size follows the model input, as input over 96 px less a 5% margin. The finder and flat
-constants are in frame pixels and do not. The 96 px floor was measured on the current checkpoint at
-224 and has to be measured again for another model, as do the thresholds.
+Crop and cell size follow the model input. The finder and flat constants are in frame pixels and do
+not. The 96 px floor was measured on the current checkpoint at 224 and has to be measured again for
+another model, as do the thresholds.
 
 Assumptions not yet observed: that a motionless screen on the target machine really stops delivering
 new frames (a blinking cursor or clock changes a region, not the whole frame), and that classic

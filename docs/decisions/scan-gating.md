@@ -51,6 +51,8 @@ chose to do now, and no release claims it until a block has been observed.
 - "Flat" is judged block by block. A single variance figure for a whole region would hide a small
   picture on a plain background.
 - A small region is enlarged and classified, not dropped for being under the size floor.
+  Where small regions crowd one cell of the model input's size, the cell is scored once instead,
+  without enlarging them, so that a busy screen cannot demand unbounded passes.
 - No skip depends on which application is in front or on a fixed screen position.
 - Logs record how many regions were scored and skipped, never their content. A skipped region is not
   recorded as a score of zero.
