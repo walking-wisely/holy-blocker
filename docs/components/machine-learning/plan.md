@@ -547,7 +547,13 @@ folder with a manifest and raw JSON; the summary is generated from those files. 
 [the bench README](../../../machine-learning/bench/README.md). The environment is locked separately
 from this package's `pyproject.toml`, which leaves torch unpinned.
 
-`MLComputePlan` is a prediction. Parity across backends, latency and power are not measured here.
+A fourth stage, `latency`, times `predict` per variant and compute unit, compares probabilities with
+the PyTorch fp32 reference, and estimates DRAM traffic per predict from the private libIOReport
+bandwidth histograms. It has not been run end to end. Two further stages, run only by name, measure
+power: `power` (chip rails through `powermetrics`) and `battery` (whole machine). Findings and next
+steps are in [inference-optimization.md](inference-optimization.md).
+
+`MLComputePlan` is a prediction.
 
 **Observed** in
 [run `20261225T163607Z-da414f2`](../../../machine-learning/bench/results/20261225T163607Z-da414f2/summary.md):
@@ -575,6 +581,8 @@ Run 2026-12-25 on an Apple M5, macOS 27.2.1, coremltools 9.0, torch 2.7.0.
 | `MLComputePlan` reports devices and cost per operation on this OS | plan of a three-op model                                      | preferred, supported and weight for each op; none for `const`                                                                                          | **TRUE**                                                       |
 | `compute_units` restricts what the plan reports                   | same model, both units                                        | `CPU_AND_GPU` never lists the Neural Engine, `CPU_AND_NE` never the GPU                                                                                | **TRUE**                                                       |
 | Plan operations can be traced back to torch modules               | join plan output names with the converter's MIL program       | 585 of 585 names match, with module class scopes                                                                                                       | **TRUE**, through the private `_mil_program`                   |
+| libIOReport exposes DRAM byte counters on this M5                 | list its channels                                             | none found; `PMP` / `DCS BW` holds 32-bucket bandwidth histograms for `AGX`, `ANE0` and `AMCC`                                                         | **FALSE**                                                      |
+| A unit's histogram samples at the memory controller's rate        | sample counts over 1 s, mostly idle                           | `AMCC` 4801, `AGX` 918, `ANE0` 0; under load not observed                                                                                              | **FALSE** when idle                                            |
 
 ## Implementation order
 
@@ -594,6 +602,9 @@ Run 2026-12-25 on an Apple M5, macOS 27.2.1, coremltools 9.0, torch 2.7.0.
   <!-- step: machine-learning.export-tflite -->
 7. ~~`bench/` — Core ML conversion and operation placement for Freepik/nsfw_image_detector.~~ **Done.**
   <!-- step: machine-learning.bench-ops -->
+8. `bench/` — attention one head at a time in Apple's layout, as an `fp16-ane` variant, with time and
+   memory traffic per variant.
+  <!-- step: machine-learning.bench-ane -->
 
 ## Notes for whoever builds this
 

@@ -9,6 +9,7 @@ import coremltools as ct
 import numpy as np
 import torch
 
+from .ane_attention import use_ane_attention
 from .cache import record_converted
 from .config import (
     ARCHITECTURE,
@@ -36,6 +37,8 @@ def load_torch(cache: Path, attention: str) -> torch.nn.Module:
     for module in model.modules():
         if hasattr(module, "fused_attn"):
             module.fused_attn = attention == "fused"
+    if attention == "ane":
+        use_ane_attention(model)
     return model.eval()
 
 
