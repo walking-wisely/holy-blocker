@@ -25,4 +25,4 @@ pub use preprocess::{
 };
 pub use raw::{PixelLayout, RawFrameError, image_from_raw};
 pub use regions::Rect;
-pub use sandbox::{ImageSandbox, ImageVerdict, SandboxConfig, ScoredVerdict, reduce_tile_scores};
+pub use sandbox::{ImageSandbox, ImageVerdict, SandboxConfig, ScoredVerdict, ScreenStats, reduce_tile_scores};

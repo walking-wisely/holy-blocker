@@ -36,6 +36,8 @@ public protocol ImageClassifying: Sendable {
     func classify(pixels: [UInt8], width: Int, height: Int) -> ImageOutcome
     /// Drop the scores remembered for regions of the screen.
     func resetScreen()
+    /// Counts for the log, nil with no model behind them. Never waits for a classification.
+    func screenStats() -> FrameStats?
 }
 
 /// The real classifier, over UniFFI.
@@ -101,6 +103,10 @@ public final class RealImageClassifier: ImageClassifying, @unchecked Sendable {
         defer { lock.unlock() }
         guardHandle.resetScreen()
     }
+
+    public func screenStats() -> FrameStats? {
+        guardHandle.screenStats()
+    }
 }
 
 /// Test double for `ImageClassifying`, in the library so integration harnesses can use it too —
@@ -110,6 +116,23 @@ public final class FakeImageClassifier: ImageClassifying, @unchecked Sendable {
     private var _outcome: ImageOutcome
     private var _classifications: [(width: Int, height: Int, byteCount: Int)] = []
     private var _screenResets = 0
+
+    private var _stats: FrameStats?
+
+    public var stats: FrameStats? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _stats
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            _stats = newValue
+        }
+    }
+
+    public func screenStats() -> FrameStats? { stats }
 
     public var screenResets: Int {
         lock.lock()
@@ -245,6 +268,10 @@ public final class DeferredImageClassifier: ImageClassifying, @unchecked Sendabl
     public func resetScreen() {
         current?.resetScreen()
     }
+
+    public func screenStats() -> FrameStats? {
+        current?.screenStats()
+    }
 }
 
 // MARK: - Mapping the Rust outcome onto this daemon's vocabulary
@@ -318,6 +345,13 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         private var _generation = 0
         private var _lastDuration: TimeInterval?
         private var _application: String?
+        private var _scored = false
+
+        var scored: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return _scored
+        }
 
         var application: String? {
             lock.lock()
@@ -348,6 +382,7 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
             defer { lock.unlock() }
             _verdict = ImageScanner.allowVerdict
             _lastStartedAt = nil
+            _scored = false
             _generation += 1
         }
 
@@ -367,7 +402,7 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         }
 
         func finish(
-            with verdict: ScanVerdict, application: String?, generation: Int,
+            with verdict: ScanVerdict, scored: Bool, application: String?, generation: Int,
             duration: TimeInterval
         ) {
             lock.lock()
@@ -377,6 +412,7 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
             _lastDuration = duration
             guard generation == _generation else { return }
             _verdict = verdict
+            _scored = scored
             _application = application
         }
     }
@@ -405,6 +441,12 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
     /// The application in front when the frame behind the current verdict was taken. The verdict
     /// is of the whole screen, so the picture may belong to another one.
     public var lastVerdictApplication: String? { state.application }
+
+    /// False when the current verdict rests on no model output, whatever its score field says.
+    public var lastVerdictScored: Bool { state.scored }
+
+    /// The classifier's counts.
+    public var stats: FrameStats? { classifier.screenStats() }
 
     /// How long the last completed classification took.
     public var lastScanDuration: TimeInterval? { state.lastDuration }
@@ -446,7 +488,7 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
             let begun = clock.now
             let outcome = classifier.classify(pixels: pixels, width: width, height: height)
             state.finish(
-                with: ImageMapping.scanVerdict(for: outcome),
+                with: ImageMapping.scanVerdict(for: outcome), scored: outcome != .allow(score: nil),
                 application: application,
                 generation: generation, duration: (clock.now - begun) / .seconds(1))
         }

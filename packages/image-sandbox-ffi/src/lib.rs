@@ -109,6 +109,13 @@ pub enum ImageOutcome {
     Block { score: f32 },
 }
 
+/// Counts for the daemon's log. See `ImageSandbox::screen_stats`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FrameStats {
+    pub failures: u64,
+    pub last_failure: Option<String>,
+}
+
 impl From<ScoredVerdict> for ImageOutcome {
     fn from(value: ScoredVerdict) -> Self {
         match value.verdict {
@@ -228,6 +235,16 @@ impl ImageGuard {
     /// screen to answer for: a lock, a sleep, a lost grant, another display.
     pub fn reset_screen(&self) {
         self.sandbox.reset_screen();
+    }
+
+    /// What `classify_frame` cannot say: an inference fault returns the same `Allow` as a
+    /// screen with nothing to score. Does not wait for a classification in flight.
+    pub fn screen_stats(&self) -> FrameStats {
+        let stats = self.sandbox.screen_stats();
+        FrameStats {
+            failures: stats.failures,
+            last_failure: stats.last_failure,
+        }
     }
 
     /// The explicit-tier threshold this guard is operating at, so the caller

@@ -244,6 +244,7 @@ final class AgentRenderLoop {
     private let overlay: OverlayController
     private let suppressor: WindowSuppressor
     private let tryImage: Bool
+    private var reportedFailures: UInt64 = 0
     private var coverLimit = CoverLimit(covered: 8, released: 8)
 
     /// Never hidden while trying the image path, so that the agent can still be stopped.
@@ -393,6 +394,17 @@ final class AgentRenderLoop {
         }
 
         reportStateIfChanged(intent: intent)
+        reportImageWork()
+    }
+
+    private func reportImageWork() {
+        guard let stats = imageScanner.stats else { return }
+        if stats.failures > reportedFailures {
+            reportedFailures = stats.failures
+            print(
+                "image: INFERENCE FAILED, \(stats.failures) passes so far: "
+                    + (stats.lastFailure ?? "no reason given"))
+        }
     }
 
     /// Session 6 diagnostic. The render loop is otherwise completely silent — the overlay is its
@@ -422,7 +434,10 @@ final class AgentRenderLoop {
             "capture: \(capture.failure.map { "STOPPED (\($0)), nothing on screen is scanned" } ?? "up")",
             "verdict: "
                 + (verdict.map {
-                    "\($0.action) (\($0.source) layer, score \(String(format: "%.2f", $0.score)))"
+                    let score =
+                        $0.source == .image && !imageScanner.lastVerdictScored
+                        ? "unscored" : "score " + String(format: "%.2f", $0.score)
+                    return "\($0.action) (\($0.source) layer, \(score))"
                 }
                     ?? "none"),
             "intent: \(intent)",

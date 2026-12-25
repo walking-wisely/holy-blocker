@@ -15,7 +15,7 @@
 use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
-use crate::classifier::{ClassifyResult, ImageClassifier};
+use crate::classifier::{ClassifierError, ClassifyResult, ImageClassifier};
 use crate::gate::{Gate, GateConfig, Scan};
 use crate::preprocess::{PreprocessConfig, preprocess_tiles};
 use crate::raw::{PixelLayout, image_from_raw};
@@ -96,11 +96,21 @@ pub struct SandboxConfig {
     pub preprocess: PreprocessConfig,
 }
 
+/// What the screen path has done, for a caller to log. Counts and the model's error, never
+/// anything about what was on screen.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ScreenStats {
+    /// Model passes that returned an error, since the sandbox was built.
+    pub failures: u64,
+    pub last_failure: Option<String>,
+}
+
 pub struct ImageSandbox {
     classifier: Option<ImageClassifier>,
     config: SandboxConfig,
     /// Screen frames only: each network image is classified once already.
     gate: Mutex<Gate>,
+    stats: Mutex<ScreenStats>,
 }
 
 impl ImageSandbox {
@@ -120,6 +130,7 @@ impl ImageSandbox {
                 preprocess: PreprocessConfig::default(),
             },
             gate: Mutex::new(Gate::new(GateConfig::default())),
+            stats: Mutex::default(),
         }
     }
 
@@ -128,6 +139,7 @@ impl ImageSandbox {
             classifier: Some(classifier),
             config,
             gate: Mutex::new(Gate::new(GateConfig::default())),
+            stats: Mutex::default(),
         }
     }
 
@@ -204,8 +216,20 @@ impl ImageSandbox {
             }
         };
 
+        self.scan_screen(&image.into_rgb8(), &mut |tile| classifier.classify(tile))
+    }
+
+    pub fn screen_stats(&self) -> ScreenStats {
+        self.stats.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn scan_screen(
+        &self,
+        image: &image::RgbImage,
+        classify: &mut dyn FnMut(&[f32]) -> Result<ClassifyResult, ClassifierError>,
+    ) -> ScoredVerdict {
         let scan = self.gate.lock().unwrap_or_else(PoisonError::into_inner).scan(
-            &image.into_rgb8(),
+            image,
             Instant::now(),
             &self.config.preprocess,
             &find,
@@ -215,10 +239,12 @@ impl ImageSandbox {
             },
             &|scores| scores.explicit >= self.config.explicit_threshold,
             &mut |tile| {
-                classifier
-                    .classify(tile)
+                classify(tile)
                     .inspect_err(|error| {
                         tracing::warn!("image classification failed, allowing: {error}");
+                        let mut stats = self.stats.lock().unwrap_or_else(PoisonError::into_inner);
+                        stats.failures += 1;
+                        stats.last_failure = Some(error.to_string());
                     })
                     .ok()
             },
@@ -387,6 +413,35 @@ mod tests {
         // guard on that ordering, not a claim about the values.
         let sandbox = ImageSandbox::disabled();
         assert_eq!(sandbox.check(&[]), ImageVerdict::Allow);
+    }
+
+    fn textured() -> image::RgbImage {
+        image::RgbImage::from_fn(200, 200, |x, y| {
+            image::Rgb([(x * 7 + y * 13) as u8, (x * 3) as u8, (y * 5) as u8])
+        })
+    }
+
+    #[test]
+    fn a_failed_inference_on_the_screen_is_counted_and_kept() {
+        let sandbox = ImageSandbox { config: config(0.3, 0.5), ..ImageSandbox::disabled() };
+
+        let scored = sandbox.scan_screen(&textured(), &mut |_| Err(ClassifierError::Unavailable));
+
+        assert_eq!(scored, ScoredVerdict::unscored_allow());
+        let stats = sandbox.screen_stats();
+        assert!(stats.failures > 0);
+        assert_eq!(stats.last_failure, Some(ClassifierError::Unavailable.to_string()));
+    }
+
+    #[test]
+    fn a_screen_scan_that_answers_counts_no_failure() {
+        let sandbox = ImageSandbox { config: config(0.3, 0.5), ..ImageSandbox::disabled() };
+
+        sandbox.scan_screen(&textured(), &mut |_| {
+            Ok(ClassifyResult { safe_score: 1.0, sexy_score: 0.0, explicit_score: 0.0 })
+        });
+
+        assert_eq!(sandbox.screen_stats(), ScreenStats::default());
     }
 
     #[test]
