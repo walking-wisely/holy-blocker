@@ -17,7 +17,7 @@ uv run --locked pytest                  # no model or network needed
 uv run --locked python bench.py all     # fetch, convert, ops
 ```
 
-One stage at a time, with `--variant` repeatable (default: all four):
+One stage at a time, with `--variant` repeatable (default: all five):
 
 ```sh
 uv run --locked python bench.py fetch

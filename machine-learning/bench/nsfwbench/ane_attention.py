@@ -38,6 +38,8 @@ def _forward(self, x, rope=None, attn_mask=None, is_causal=False):
 
 def use_ane_attention(model: torch.nn.Module) -> int:
     modules = [m for m in model.modules() if isinstance(m, EvaAttention)]
+    if not modules:
+        raise ValueError("no EvaAttention module to rewrite")
     for module in modules:
         plain = all(isinstance(n, torch.nn.Identity) for n in (module.q_norm, module.k_norm))
         if module.qkv is not None or module.gate is not None or not plain:
