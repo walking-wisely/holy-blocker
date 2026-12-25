@@ -1,6 +1,6 @@
 id = "image-sandbox.gate-unchanged"
 title = "gate — do not reclassify unchanged regions"
-status = "pending"
-evidence = ""
+status = "done"
+evidence = "commit a9dfd0d: src/gate.rs, unit tests"
 acceptance = "code"
 verify = "cargo test --manifest-path packages/image-sandbox/Cargo.toml"

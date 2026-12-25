@@ -535,21 +535,13 @@ behavior itself is capped by the same no-corpus constraint recorded in
 Decision: [scan-gating](../../decisions/scan-gating.md). It applies to the raw-frame path only; the
 proxy path classifies each image once already.
 
-1. **`gate.rs`: unchanged regions.** Split a frame into regions, remember each region's score with a
-   hash of all its source pixels, and classify only regions whose hash changed. Verdict is the
-   maximum over current regions. Includes the periodic whole-frame pass, the reset conditions and the
-   scored and skipped counts. Proved by unit tests with a counting fake classifier.
+1. ~~**`gate.rs`: unchanged regions.** Split a frame into regions, remember each region's score with a hash of all its source pixels, and classify only regions whose hash changed. Verdict is the maximum over current regions. Includes the periodic whole-frame pass, the reset conditions and the scored and skipped counts. Proved by unit tests with a counting fake classifier.~~ **Done.**
    <!-- step: image-sandbox.gate-unchanged -->
-2. **Flat regions.** Do not classify a region whose every block is near-uniform. Unit tests include
-   a small picture on a plain background.
+2. ~~**Flat regions.** Do not classify a region whose every block is near-uniform. Unit tests include a small picture on a plain background.~~ **Done.**
    <!-- step: image-sandbox.gate-flat -->
-3. **`regions.rs`: picture rectangles.** Find picture-like rectangles with edge and rectangle
-   detection, classify their crops in place of fixed tiles, enlarge small crops, and fall back to the
-   whole frame on failure. Unit tests use generated frames.
+3. ~~**`regions.rs`: picture rectangles.** Find picture-like rectangles with edge and rectangle detection, classify their crops in place of fixed tiles, enlarge small crops, and fall back to the whole frame on failure. Unit tests use generated frames.~~ **Done.**
    <!-- step: image-sandbox.gate-regions -->
-4. **Miss rate and scan count.** On the generated screens of
-   [`tools/screens`](../../../tools/screens/README.md), report how many pictures reach the
-   classifier, by worst case and mean, with the number of model passes before and after the gates.
+4. ~~**Miss rate and scan count.** On the generated screens of [`tools/screens`](../../../tools/screens/README.md), report how many pictures reach the classifier, by worst case and mean, with the number of model passes before and after the gates.~~ **Done.**
    <!-- step: image-sandbox.gate-recall -->
 5. **Demo.** A macOS e2e scenario: a still screen stops costing model passes, a picture that appears
    is classified, and the log shows scored and skipped counts.
@@ -561,6 +553,37 @@ proxy path classifies each image once already.
    ([scan-gating](../../decisions/scan-gating.md#measuring-misses)).
    <!-- step: image-sandbox.debug-frame-capture -->
 
+### Measured
+
+[`tools/screens`](../../../tools/screens/README.md), 480 screens per seed at capture resolution. The
+finder's constants were tuned on seed 1; seed 2 was generated afterwards and confirms. _Covered_: at
+least 90% of the picture is inside boxes. _Resolved_: one box covers it without shrinking it below
+the 96 px size floor.
+
+|                                                           | Seed 1                | Seed 2               |
+| --------------------------------------------------------- | --------------------- | -------------------- |
+| Pictures                                                  | 3597                  | 4327                 |
+| Covered                                                   | 99.3%                 | 99.1%                |
+| Resolved                                                  | 96.9%                 | 97.6%                |
+| Resolved, fixed whole-frame tiles                         | 1.5%                  | 1.3%                 |
+| Resolved, tiny (short side under 64 px)                   | 93.9%                 | 93.8%                |
+| Resolved, small (under 160 px)                            | 97.3%                 | 98.4%                |
+| Resolved, medium (under 384 px)                           | 99.2%                 | 98.8%                |
+| Resolved, large                                           | 98.5%                 | 97.2%                |
+| False boxes (on text / chrome / flat)                     | 517 (224 / 173 / 120) | 464 (220 / 165 / 79) |
+| Passes per changed screen: median, mean, max              | 6, 27.4, 950          | 6, 30.7, 1475        |
+| Passes per changed screen, fixed tiles: median, mean, max | 3, 2.9, 4             | 3, 2.9, 4            |
+| Finder time: median, max                                  | 5 ms, 72 ms           | 7 ms, 71 ms          |
+
+An unchanged screen costs no pass between whole-frame passes. A changed one costs more than the
+fixed tiles did, because each picture is now classified at a size the model can read, and nothing
+bounds the count: a screen of many small textured squares costs one pass or more for each.
+
+Weakest, by resolved: partly hidden pictures (78% and 90%), pictures clipped by the screen edge
+(88% and 87%), and windows over a picture wallpaper (desktop layout, 74% and 83%). A dim picture
+used as a page background can be cut into pieces at the lines of the cards on it, and on one seed 2
+screen none of it was boxed.
+
 Assumptions not yet observed: that a motionless screen on the target machine really stops delivering
 new frames (a blinking cursor or clock changes a region, not the whole frame), and that classic
 detection finds pictures on real screens often enough. Step 4 tests the second on synthetic screens
@@ -568,13 +591,13 @@ only.
 
 ### Assumption audit
 
-| Claim | Falsifier | Observed | Verdict |
-|---|---|---|---|
-| The daemon hands over frames at the display's pixel size | read `ScreenCapture.swift` | `configuration.width = mode.pixelWidth` | holds |
-| Every daemon frame reaches `check_raw` | `grep check_raw packages/image-sandbox-ffi/src/lib.rs` | `classify_frame` calls it | holds |
-| No new frame arrives while the display is unchanged | `grep SCFrameStatusIdle` in the SDK's `SCStream.h` | "new frame was not generated because the display did not change" | holds in the header; not observed running |
-| Hashing every pixel of a 3024x1964 RGB frame is small beside the 500 ms cadence | release build, `RandomState` hasher over 17.8 MB | 7 ms (Apple silicon dev machine) | holds |
-| Classic detection finds pictures and little else | [`tools/screens`](../../../tools/screens/README.md) | measured by the recall step | synthetic screens only; unverified on real ones |
+| Claim                                                                           | Falsifier                                              | Observed                                                         | Verdict                                         |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------- |
+| The daemon hands over frames at the display's pixel size                        | read `ScreenCapture.swift`                             | `configuration.width = mode.pixelWidth`                          | holds                                           |
+| Every daemon frame reaches `check_raw`                                          | `grep check_raw packages/image-sandbox-ffi/src/lib.rs` | `classify_frame` calls it                                        | holds                                           |
+| No new frame arrives while the display is unchanged                             | `grep SCFrameStatusIdle` in the SDK's `SCStream.h`     | "new frame was not generated because the display did not change" | holds in the header; not observed running       |
+| Hashing every pixel of a 3024x1964 RGB frame is small beside the 500 ms cadence | release build, `RandomState` hasher over 17.8 MB       | 7 ms (Apple silicon dev machine)                                 | holds                                           |
+| Classic detection finds pictures and little else                                | [`tools/screens`](../../../tools/screens/README.md)    | measured by the recall step                                      | synthetic screens only; unverified on real ones |
 
 ## What this does not cover
 
