@@ -66,5 +66,7 @@ with a tolerance. Timings, run ids and `package_sha256` need not match.
 - `MLComputePlan` predicts placement. It does not observe what ran.
 - Parity is one seeded synthetic input on CPU_ONLY, a sanity check for the conversion. It is not an
   accuracy measurement, and no image data is involved.
+- Use one run per cache directory at a time, do not edit bench source during a run, and delete
+  `.cache` when moving a checkout to another Mac: the reuse check does not cover these.
 
 A new stage is a function taking a `Run`, added to `STAGES` in `bench.py`.

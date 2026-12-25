@@ -1,6 +1,6 @@
 id = "machine-learning.bench-ops"
 title = "bench — Core ML conversion and operation placement for Freepik/nsfw_image_detector"
-status = "done"
+status = "at-pr"
 evidence = "commit da414f2; machine-learning/bench/results/20261225T163607Z-da414f2"
 acceptance = "observation"
 verify = "cd machine-learning/bench && uv run --locked pytest -q"
