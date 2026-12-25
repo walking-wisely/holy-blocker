@@ -27,6 +27,25 @@ private final class Blocking: MacDaemon.Scanner {
     #expect(cache.lastComplete == nil)
 }
 
+@Test func aFrameCopiedWhileTheStreamStoppedIsNotPutBack() {
+    var cache = FrameCache()
+    cache.invalidate()
+
+    cache.receive(frame, status: .complete)
+
+    #expect(cache.lastComplete == nil)
+}
+
+@Test func aNewStreamFillsTheCacheAgain() {
+    var cache = FrameCache()
+    cache.invalidate()
+
+    cache.reopen()
+    cache.receive(frame, status: .complete)
+
+    #expect(cache.lastComplete == frame)
+}
+
 @Test func losingTheFrameResetsTheImagePathOnce() {
     let capture = FakeScreenCapture(frame: frame)
     let image = Blocking()

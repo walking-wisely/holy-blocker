@@ -83,6 +83,7 @@ public enum FrameDeliveryStatus: Equatable, Sendable {
 /// empty the moment the screen stops changing. See `SCStreamFrameInfo.status`.
 public struct FrameCache: Sendable {
     public private(set) var lastComplete: CapturedFrame?
+    public private(set) var isInvalid = false
 
     public init(lastComplete: CapturedFrame? = nil) {
         self.lastComplete = lastComplete
@@ -90,14 +91,21 @@ public struct FrameCache: Sendable {
 
     /// Feed one delivery. Only `.complete` updates what is retained.
     public mutating func receive(_ frame: CapturedFrame, status: FrameDeliveryStatus) {
-        guard status == .complete else { return }
+        guard status == .complete, !isInvalid else { return }
         lastComplete = frame
     }
 
     /// Forget the frame of a stream that will not replace it, which would otherwise be read as
     /// the screen for as long as the process runs.
+    /// A delivery copied while the stream was stopping arrives after this, so none is taken until
+    /// `reopen`.
     public mutating func invalidate() {
         lastComplete = nil
+        isInvalid = true
+    }
+
+    public mutating func reopen() {
+        isInvalid = false
     }
 }
 
