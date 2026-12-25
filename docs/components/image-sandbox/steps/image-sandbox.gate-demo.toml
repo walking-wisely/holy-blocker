@@ -1,0 +1,7 @@
+id = "image-sandbox.gate-demo"
+title = "macOS demo: gated scanning end to end"
+status = "pending"
+evidence = ""
+depends_on = ["image-sandbox.gate-recall"]
+acceptance = "observation"
+verify = "./scripts/test.sh from native-modules/mac-daemon"

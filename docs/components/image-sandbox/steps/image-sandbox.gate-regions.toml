@@ -1,0 +1,7 @@
+id = "image-sandbox.gate-regions"
+title = "regions — classify picture-like rectangles only"
+status = "pending"
+evidence = ""
+depends_on = ["image-sandbox.gate-unchanged"]
+acceptance = "observation"
+verify = "cargo test --manifest-path packages/image-sandbox/Cargo.toml"

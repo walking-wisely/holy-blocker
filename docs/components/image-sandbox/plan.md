@@ -530,6 +530,36 @@ into synthetic grids raises no custody question — but tuning the model's expli
 behavior itself is capped by the same no-corpus constraint recorded in
 `docs/decisions/learning-from-feedback.md`.
 
+## Scan gating
+
+Decision: [scan-gating](../../decisions/scan-gating.md). It applies to the raw-frame path only; the
+proxy path classifies each image once already.
+
+1. **`gate.rs`: unchanged regions.** Split a frame into regions, remember each region's score with a
+   hash of all its source pixels, and classify only regions whose hash changed. Verdict is the
+   maximum over current regions. Includes the periodic whole-frame pass, the reset conditions and the
+   scored and skipped counts. Proved by unit tests with a counting fake classifier.
+   <!-- step: image-sandbox.gate-unchanged -->
+2. **Flat regions.** Do not classify a region whose every block is near-uniform. Unit tests include
+   a small picture on a plain background.
+   <!-- step: image-sandbox.gate-flat -->
+3. **`regions.rs`: picture rectangles.** Find picture-like rectangles with edge and rectangle
+   detection, classify their crops in place of fixed tiles, enlarge small crops, and fall back to the
+   whole frame on failure. Unit tests use generated frames.
+   <!-- step: image-sandbox.gate-regions -->
+4. **Miss rate and scan count.** Generate synthetic screens with benign pictures at known positions,
+   and report how many pictures reach the classifier, by worst case and mean, with the number of
+   model passes before and after the gates. In memory only.
+   <!-- step: image-sandbox.gate-recall -->
+5. **Demo.** A macOS e2e scenario: a still screen stops costing model passes, a picture that appears
+   is classified, and the log shows scored and skipped counts.
+   <!-- step: image-sandbox.gate-demo -->
+
+Assumptions not yet observed: that a motionless screen on the target machine really stops delivering
+new frames (a blinking cursor or clock changes a region, not the whole frame), and that classic
+detection finds pictures on real screens often enough. Step 4 tests the second on synthetic screens
+only.
+
 ## What this does not cover
 
 - Video frame handling — that is `packages/video-watchdog` (Phase 5 of the network pipeline).
