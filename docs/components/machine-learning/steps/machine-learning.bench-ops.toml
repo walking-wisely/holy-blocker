@@ -1,0 +1,6 @@
+id = "machine-learning.bench-ops"
+title = "bench — Core ML conversion and operation placement for Freepik/nsfw_image_detector"
+status = "pending"
+evidence = ""
+acceptance = "observation"
+verify = "cd machine-learning/bench && uv run --locked pytest -q"

@@ -1,0 +1,59 @@
+# Core ML bench for Freepik/nsfw_image_detector
+
+Converts [Freepik/nsfw_image_detector](https://huggingface.co/Freepik/nsfw_image_detector) (EVA-02
+base, 448 px, MIT) to Core ML and records what fails to convert and where Core ML plans to run each
+operation on this Mac.
+
+Needs an Apple Silicon Mac, Xcode, [uv](https://docs.astral.sh/uv/) and about 2 GB of free disk.
+The environment is separate from `machine-learning/pyproject.toml` and locked in `uv.lock`.
+
+## Reproduce
+
+From this directory:
+
+```sh
+uv sync --locked
+uv run pytest                  # no model or network needed
+uv run python bench.py all     # fetch, convert, ops
+```
+
+One stage at a time, with `--variant` repeatable (default: all four):
+
+```sh
+uv run python bench.py fetch
+uv run python bench.py convert --variant fp16-fused
+uv run python bench.py ops --variant fp16-fused
+uv run python bench.py summarize results/<run id>
+```
+
+The conversion failure under NumPy 2.5.5, in its own cache so it leaves the good models alone:
+
+```sh
+uv run --with numpy==2.5.5 python bench.py all --variant fp16-fused \
+  --cache-dir .cache/numpy-2.5.5 --seed-from .cache/hf/15b85477e4fd2000db76ae9aae0f89a72f95e2e3
+```
+
+## What a run holds
+
+Every invocation except `summarize` writes `results/<UTC time>-<commit>/`:
+
+| File                          | Content                                                                 |
+| ----------------------------- | ----------------------------------------------------------------------- |
+| `manifest.json`               | commit and dirty flag, machine, OS, Xcode, power, packages, model, args |
+| `fetch.json`                  | verified hashes and where each file came from                           |
+| `convert-<variant>.json`      | status or full error, workarounds, MIL operations, parity               |
+| `plan-<variant>-<units>.json` | per operation: preferred and supported devices, estimated cost weight   |
+| `summary.md`                  | generated from the files above                                          |
+
+Weights and `.mlpackage` files stay in `.cache/`. `ops` reuses a cached conversion only if its
+revision and package hash still match, and records which run converted it.
+
+## Reading the results
+
+- Variants are `{fp32,fp16}-{fused,decomposed}`: `fused` keeps `scaled_dot_product_attention`,
+  `decomposed` writes it out as `matmul` and `softmax`.
+- `MLComputePlan` predicts placement. It does not observe what ran.
+- Parity is one seeded synthetic input on CPU_ONLY, a sanity check for the conversion. It is not an
+  accuracy measurement, and no image data is involved.
+
+A new stage is a function taking a `Run`, added to `STAGES` in `bench.py`.
