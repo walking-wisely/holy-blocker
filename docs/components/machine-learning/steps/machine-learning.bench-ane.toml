@@ -1,0 +1,6 @@
+id = "machine-learning.bench-ane"
+title = "bench — per-head attention variant in Apple's Neural Engine layout"
+status = "pending"
+evidence = ""
+acceptance = "observation"
+verify = "cd machine-learning/bench && uv run --locked pytest -q"

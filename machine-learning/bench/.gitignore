@@ -1,0 +1,5 @@
+.venv/
+.cache/
+results/*/powermetrics.txt
+results/*/powermetrics.stop
+results/*/*.partial
