@@ -134,6 +134,7 @@ public final class ScanLoop {
     private var mode: ProtectionMode
     private var eligibility: SurfaceEligibility
     private var screenCaptureAllowed = true
+    private var hadFrame = false
 
     /// Set by `signalEvent`, cleared once the debounce window has elapsed with no further event —
     /// trailing-edge debounce, so only the last event in a burst resolves.
@@ -225,6 +226,10 @@ public final class ScanLoop {
         // not delivered yet). The image scanner needs pixels and is skipped; the text scanner reads
         // the AX tree, not the frame, and keeps running.
         let frame = capture.currentFrame()
+        // A stream that stops takes its frame with it, and the verdict on it no longer stands
+        // for anything on screen.
+        if hadFrame && frame.isEmpty { resetImagePath() }
+        hadFrame = !frame.isEmpty
 
         // Resolve any pending debounced event exactly once, on the first tick at or after the
         // quiet window — this is the "immediately after a foreground change" trigger for OCR.

@@ -93,6 +93,40 @@ public struct FrameCache: Sendable {
         guard status == .complete else { return }
         lastComplete = frame
     }
+
+    /// Forget the frame of a stream that will not replace it, which would otherwise be read as
+    /// the screen for as long as the process runs.
+    public mutating func invalidate() {
+        lastComplete = nil
+    }
+}
+
+/// Whether the stream is up, and when to try bringing it back.
+public struct CaptureHealth: Sendable {
+    public private(set) var failure: String?
+    private let retryAfter: TimeInterval
+    private var retryAt: Date?
+
+    public init(retryAfter: TimeInterval) {
+        self.retryAfter = retryAfter
+    }
+
+    public mutating func stopped(_ reason: String, recoverable: Bool, now: Date) {
+        failure = reason
+        retryAt = recoverable ? now.addingTimeInterval(retryAfter) : nil
+    }
+
+    public mutating func started() {
+        failure = nil
+        retryAt = nil
+    }
+
+    /// True when an attempt is due, and books the next one.
+    public mutating func claimRetry(now: Date) -> Bool {
+        guard let due = retryAt, now >= due else { return false }
+        retryAt = now.addingTimeInterval(retryAfter)
+        return true
+    }
 }
 
 /// Analysis that turns a frame's pixels into a signal, rather than just a decode target.
@@ -154,6 +188,7 @@ public final class FakeScreenCapture: ScreenCapturing, @unchecked Sendable {
 /// Real capture over `ScreenCaptureKit`. Fails open on every path — no shareable content, no
 /// display, a stream error — by leaving `currentFrame()` at empty rather than throwing.
 public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStreamOutput,
+    SCStreamDelegate,
     @unchecked Sendable
 {
     private static let captureQueueLabel = "com.holyblocker.macdaemon.screencapture"
@@ -161,6 +196,7 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
     private let lock = NSLock()
     private var cache = FrameCache()
     private var stream: SCStream?
+    private var health = CaptureHealth(retryAfter: 5)
     private let captureQueue = DispatchQueue(label: SCShareableContentCapture.captureQueueLabel)
 
     /// Excluded from the filter so the daemon's own overlay is never captured and re-scanned — a
@@ -203,10 +239,39 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
         }
         configuration.scalesToFit = false
 
-        let stream = SCStream(filter: filter, configuration: configuration, delegate: nil)
+        let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: captureQueue)
         try await stream.startCapture()
         self.stream = stream
+        withLock { health.started() }
+    }
+
+    /// Why no frame is coming, if the stream has stopped.
+    public var failure: String? { withLock { health.failure } }
+
+    /// Starts a new stream in place of a stopped one, when an attempt is due. Never prompts.
+    public func restartIfStopped(now: Date) async {
+        guard withLock({ health.claimRetry(now: now) }), CGPreflightScreenCaptureAccess() else {
+            return
+        }
+        // A failure here leaves the reason in place and another attempt booked.
+        try? await start()
+    }
+
+    public func stream(_ stream: SCStream, didStopWithError error: any Error) {
+        let error = error as NSError
+        withLock {
+            cache.invalidate()
+            health.stopped(
+                "\(error.domain) \(error.code)",
+                recoverable: error.code != SCStreamError.Code.userStopped.rawValue, now: Date())
+        }
+    }
+
+    private func withLock<T>(_ body: () -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
     }
 
     /// A process is listed, and so can be excluded, only once it has a window, which the daemon

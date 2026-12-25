@@ -361,6 +361,10 @@ final class AgentRenderLoop {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
         apply(session?["CGSSessionScreenIsLocked"] as? Bool == true ? .screenLocked : .screenUnlocked)
         scanLoop.tick(now: Date())
+        if capture.failure != nil {
+            let capture = self.capture
+            Task.detached { await capture.restartIfStopped(now: Date()) }
+        }
         var intent = overlayIntent(forVerdict: scanLoop.lastVerdict)
         if tryImage {
             intent = coverLimit.shows(wanted: intent != .none, now: Date()) ? .passive : .none
@@ -415,6 +419,7 @@ final class AgentRenderLoop {
             // keying on it would print two lines a second. The tally goes in the suffix below,
             // beside the capture one, for the same reason.
             "image: \(imagePathStatus)",
+            "capture: \(capture.failure.map { "STOPPED (\($0)), nothing on screen is scanned" } ?? "up")",
             "verdict: "
                 + (verdict.map {
                     "\($0.action) (\($0.source) layer, score \(String(format: "%.2f", $0.score)))"
