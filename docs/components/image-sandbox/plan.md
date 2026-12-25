@@ -566,6 +566,16 @@ new frames (a blinking cursor or clock changes a region, not the whole frame), a
 detection finds pictures on real screens often enough. Step 4 tests the second on synthetic screens
 only.
 
+### Assumption audit
+
+| Claim | Falsifier | Observed | Verdict |
+|---|---|---|---|
+| The daemon hands over frames at the display's pixel size | read `ScreenCapture.swift` | `configuration.width = mode.pixelWidth` | holds |
+| Every daemon frame reaches `check_raw` | `grep check_raw packages/image-sandbox-ffi/src/lib.rs` | `classify_frame` calls it | holds |
+| No new frame arrives while the display is unchanged | `grep SCFrameStatusIdle` in the SDK's `SCStream.h` | "new frame was not generated because the display did not change" | holds in the header; not observed running |
+| Hashing every pixel of a 3024x1964 RGB frame is small beside the 500 ms cadence | release build, `RandomState` hasher over 17.8 MB | 7 ms (Apple silicon dev machine) | holds |
+| Classic detection finds pictures and little else | [`tools/screens`](../../../tools/screens/README.md) | measured by the recall step | synthetic screens only; unverified on real ones |
+
 ## What this does not cover
 
 - Video frame handling — that is `packages/video-watchdog` (Phase 5 of the network pipeline).
