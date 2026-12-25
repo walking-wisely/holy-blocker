@@ -355,8 +355,9 @@ Decision: [freepik-image-model](../../decisions/freepik-image-model.md). Order a
   empty, so changing content cannot keep a region that is in it from being reached; content that
   appears while a round runs waits for the next one. A positive place keeps counting, even if the
   finder boxes it differently, until what is there now scores clean or has nothing in it. A place
-  whose pixels changed is rescored before anything else, and is let go after 10 s if the model
-  cannot answer for it. A picture that moves off its place lifts the block until it is found again. While regions wait, a clean frame is
+  whose pixels changed is rescored before anything else, and is let go once the model has
+  failed to answer for it for 10 s; time in which a block or the budget keeps it from being asked
+  does not count. A picture that moves off its place lifts the block until it is found again. While regions wait, a clean frame is
   reported without a score. A round takes about the pending passes divided by the budget less the
   whole-frame passes, in scans: at most 20 scans, 10 s, for the 60 passes that bound a 2880x1800
   screen of equal boxes. A picture that keeps changing every few hundred milliseconds is scored as it was when

@@ -85,6 +85,8 @@ struct Held {
     key: Key,
     scores: Scores,
     changed_since: Option<Instant>,
+    /// Since when every scan has asked the model about the changed pixels and had no answer.
+    failing_since: Option<Instant>,
 }
 
 /// Holds scores in memory only, keyed by a hash of every source pixel of a region.
@@ -220,6 +222,7 @@ impl Gate {
             let key = self.key(frame, held.rect);
             if key == held.key {
                 held.changed_since = None;
+                held.failing_since = None;
             } else if is_flat(frame, held.rect, self.config.flat_block_range) {
                 continue;
             } else if let Some(scores) = self.known(key) {
@@ -230,13 +233,11 @@ impl Gate {
                     key,
                     scores,
                     changed_since: None,
+                    failing_since: None,
                     ..held
                 };
             } else {
-                let since = *held.changed_since.get_or_insert(now);
-                if now.duration_since(since) > HOLD_LIMIT {
-                    continue;
-                }
+                held.changed_since.get_or_insert(now);
                 changed.push((held, key));
             }
             if held.changed_since.is_none() {
@@ -247,11 +248,15 @@ impl Gate {
         }
 
         changed.sort_by_key(|(held, _)| (!blocks(held.scores), held.changed_since));
+        let mut stopped = false;
         for (held, key) in changed {
-            if pass.scores.is_some_and(blocks)
-                || (spent > 0 && spent + cost(held.rect) > self.config.pass_budget)
-            {
-                break;
+            stopped |= pass.scores.is_some_and(blocks)
+                || (spent > 0 && spent + cost(held.rect) > self.config.pass_budget);
+            if stopped {
+                if let Some(h) = self.held.iter_mut().find(|h| h.rect == held.rect) {
+                    h.failing_since = None;
+                }
+                continue;
             }
             spent += cost(held.rect);
             if let Some(scores) = self.score(frame, held.rect, key, preprocess, classify, &mut pass)
@@ -260,6 +265,11 @@ impl Gate {
                 self.held.retain(|h| h.rect != held.rect);
                 if positive(scores) {
                     self.hold(held.rect, key, scores);
+                }
+            } else if let Some(i) = self.held.iter().position(|h| h.rect == held.rect) {
+                let since = *self.held[i].failing_since.get_or_insert(now);
+                if now.duration_since(since) > HOLD_LIMIT {
+                    self.held.remove(i);
                 }
             }
         }
@@ -383,6 +393,7 @@ impl Gate {
                 key,
                 scores,
                 changed_since: None,
+                failing_since: None,
             });
         }
     }
@@ -1172,6 +1183,65 @@ mod tests {
         }
 
         assert!(found);
+    }
+
+    /// `boxes[0]` blocks and `boxes[5]`, held since it warned, has turned explicit and keeps
+    /// changing.
+    fn behind_another_block(gate: &mut Budgeted, boxes: &[Rect]) -> impl Fn(u32) -> RgbImage + use<> {
+        let mut frame = page(boxes);
+        paint_warm(&mut frame, boxes[5], 0);
+        for _ in 0..4 {
+            gate.scan(&frame, boxes);
+        }
+        paint_explicit(&mut frame, boxes[0]);
+        assert!(blocked(gate.scan(&frame, boxes).0));
+        let b = boxes[5];
+        move |tick| {
+            let mut frame = frame.clone();
+            paint_explicit(&mut frame, b);
+            paint(&mut frame, Rect { width: 1, ..b }, tick);
+            frame
+        }
+    }
+
+    fn flatten(frame: &mut RgbImage, rect: Rect) {
+        let flat = RgbImage::from_pixel(rect.width, rect.height, Rgb([30, 30, 30]));
+        imageops::replace(frame, &flat, rect.x.into(), rect.y.into());
+    }
+
+    #[test]
+    fn a_held_place_is_not_let_go_while_another_block_keeps_it_from_being_asked() {
+        let boxes = spots();
+        let mut gate = Budgeted::new();
+        let changing = behind_another_block(&mut gate, &boxes);
+        for tick in 1..30 {
+            gate.scan(&changing(tick), &boxes);
+        }
+
+        let mut frame = changing(30);
+        flatten(&mut frame, boxes[0]);
+
+        assert!(blocked(gate.scan(&frame, &[]).0));
+    }
+
+    #[test]
+    fn the_time_a_held_place_is_not_asked_does_not_count_against_it() {
+        let boxes = spots();
+        let mut gate = Budgeted::new();
+        let changing = behind_another_block(&mut gate, &boxes);
+        let alone = |tick| {
+            let mut frame = changing(tick);
+            flatten(&mut frame, boxes[0]);
+            frame
+        };
+        gate.broken = true;
+        gate.scan(&alone(1), &[]);
+        for tick in 2..30 {
+            gate.scan(&changing(tick), &boxes);
+        }
+
+        let scores = gate.scan(&alone(30), &[]).0.scores;
+        assert!(scores.is_some_and(|s| s.sexy >= 0.5), "{scores:?}");
     }
 
     #[test]
