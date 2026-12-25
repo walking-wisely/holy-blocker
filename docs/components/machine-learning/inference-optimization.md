@@ -26,13 +26,14 @@ MPS took 26.7 ms at fp16 (_investigation_).
 
 ## Energy per scan
 
-One `powermetrics` run at 1 scan/s, accelerator rail minus idle, three rotated rounds:
+One `powermetrics` run at 1 scan/s, GPU plus Neural Engine power minus idle, three rotated rounds
+([raw values](../../../machine-learning/bench/results/20261225T171904Z-power-pre-port/)):
 
 | Case | Power above idle | Energy per scan |
 | --- | --- | --- |
-| GPU, `fp16-fused` | about 0.42 W | about 0.42 J |
-| Neural Engine, `fp16-fused` | 0.244 W | 0.24 J |
-| Neural Engine, `fp16-ane` | 0.235 W | 0.23 J |
+| GPU, `fp16-fused` | 0.41 W | 0.41 J |
+| Neural Engine, `fp16-fused` | 0.22 W | 0.22 J |
+| Neural Engine, `fp16-ane` | 0.21 W | 0.21 J |
 
 - Combined chip power could not be used: CPU load from other processes moved it between 1.7 and
   4.5 W, and subtracting idle gave negative energy.

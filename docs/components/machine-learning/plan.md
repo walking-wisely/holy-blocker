@@ -549,9 +549,11 @@ from this package's `pyproject.toml`, which leaves torch unpinned.
 
 A fourth stage, `latency`, times `predict` per variant and compute unit, compares probabilities with
 the PyTorch fp32 reference, and estimates DRAM traffic per predict from the private libIOReport
-bandwidth histograms. It has not been run end to end.
+bandwidth histograms. It has not been run end to end. Two further stages, run only by name, measure
+power: `power` (chip rails through `powermetrics`) and `battery` (whole machine). Findings and next
+steps are in [inference-optimization.md](inference-optimization.md).
 
-`MLComputePlan` is a prediction. Power is not measured here.
+`MLComputePlan` is a prediction.
 
 **Observed** in
 [run `20261225T163607Z-da414f2`](../../../machine-learning/bench/results/20261225T163607Z-da414f2/summary.md):
