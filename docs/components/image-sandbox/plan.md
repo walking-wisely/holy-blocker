@@ -653,14 +653,6 @@ cell is scored once. On a 2880x1800 screen of equal boxes, at any size tried, th
 passes at 224 and 60 at 448. The price is small pictures on crowded screens, which are then seen as
 they are or slightly shrunk, not enlarged.
 
-A soft shadow over a gradient leaves no colour repeating in any cell, and joined into one box
-around the window casting it. A component that fills under half of its bounding box is now rebuilt
-from the cells whose channels span more than 8. At 448 on seeds 1, 3 and 4 the table above moves to:
-resolved from 96 px up 97.1%, 94.8%, 92.0% (from 96.8%, 94.1%, 92.0%); under 96 px 19.4%, 16.5%,
-21.7% (from 19.8%, 16.1%, 21.9%); mean passes 3.71, 3.85, 3.74 (from 3.77, 3.83, 3.64). It does not
-save passes on average: it takes one screen of seed 4 from 34 to 17, and costs one of 50 background
-pictures there.
-
 Weakest: galleries of small thumbnails and windows over a picture wallpaper. A dim picture used as a
 page background can be missed altogether.
 

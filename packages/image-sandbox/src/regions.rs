@@ -338,7 +338,6 @@ impl<'a> Pixels<'a> {
 
 /// Which cells of the frame are textured.
 struct Grid {
-    faint: Vec<bool>,
     textured: Vec<bool>,
     columns: u32,
     rows: u32,
@@ -350,7 +349,6 @@ impl Grid {
         let limit = (MAX_COMMONEST_SHARE * (CELL * CELL) as f32) as usize;
         let mut colours = [0u32; (CELL * CELL) as usize];
         let mut textured = Vec::with_capacity((columns * rows) as usize);
-        let mut faint = Vec::with_capacity((columns * rows) as usize);
         for row in 0..rows {
             for column in 0..columns {
                 for (i, colour) in colours.iter_mut().enumerate() {
@@ -358,7 +356,6 @@ impl Grid {
                     *colour = pixels.colour(column * CELL + i % CELL, row * CELL + i / CELL);
                 }
                 let colours_in_order = colours;
-                faint.push(is_faint(&colours_in_order));
                 colours.sort_unstable();
                 let commonest = colours.chunk_by(|a, b| a == b).map(<[u32]>::len).max();
                 textured.push(
@@ -367,7 +364,6 @@ impl Grid {
             }
         }
         Self {
-            faint,
             textured,
             columns,
             rows,
@@ -385,70 +381,34 @@ impl Grid {
 
     /// Bounding boxes, in cells, of the textured cells that touch.
     fn components(&self) -> Vec<Rect> {
-        let mut boxes = Vec::new();
-        for (cells, count) in self.connected(&self.textured) {
-            if (count as f32) >= MIN_FILL * (cells.width * cells.height) as f32 {
-                boxes.push(cells);
-                continue;
-            }
-            let strong: Vec<bool> = (0..self.textured.len())
-                .map(|i| {
-                    let (x, y) = (i as u32 % self.columns, i as u32 / self.columns);
-                    self.textured[i]
-                        && !self.faint[i]
-                        && (cells.x..cells.x + cells.width).contains(&x)
-                        && (cells.y..cells.y + cells.height).contains(&y)
-                })
-                .collect();
-            boxes.extend(self.connected(&strong).into_iter().map(|(cells, _)| cells));
-        }
-        boxes
-    }
-
-    fn connected(&self, textured: &[bool]) -> Vec<(Rect, u32)> {
         let mut seen = vec![false; self.textured.len()];
         let mut boxes = Vec::new();
         let mut stack = Vec::new();
-        for first in 0..textured.len() {
-            if !textured[first] || seen[first] {
+        for first in 0..self.textured.len() {
+            if !self.textured[first] || seen[first] {
                 continue;
             }
             seen[first] = true;
             stack.push(first as u32);
             let (mut left, mut top, mut right, mut bottom) = (u32::MAX, u32::MAX, 0, 0);
-            let mut count = 0;
             while let Some(cell) = stack.pop() {
-                count += 1;
                 let (x, y) = (cell % self.columns, cell / self.columns);
                 (left, top) = (left.min(x), top.min(y));
                 (right, bottom) = (right.max(x + 1), bottom.max(y + 1));
                 for ny in y.saturating_sub(1)..(y + 2).min(self.rows) {
                     for nx in x.saturating_sub(1)..(x + 2).min(self.columns) {
                         let next = (ny * self.columns + nx) as usize;
-                        if textured[next] && !seen[next] {
+                        if self.textured[next] && !seen[next] {
                             seen[next] = true;
                             stack.push(next as u32);
                         }
                     }
                 }
             }
-            boxes.push((Rect::new(left, top, right - left, bottom - top), count));
+            boxes.push(Rect::new(left, top, right - left, bottom - top));
         }
         boxes
     }
-}
-
-/// No channel of a faint cell spans more than this.
-const MAX_FAINT_RANGE: u8 = 8;
-/// A component filling less of its bounding box than this is a ring or a scatter, not a picture.
-const MIN_FILL: f32 = 0.5;
-
-fn is_faint(cell: &[u32]) -> bool {
-    (1..4).all(|channel| {
-        let values = cell.iter().map(|colour| colour.to_be_bytes()[channel]);
-        let (low, high) = values.fold((u8::MAX, 0), |(low, high), v| (low.min(v), high.max(v)));
-        high - low <= MAX_FAINT_RANGE
-    })
 }
 
 /// Whether a cell's colours change at an even rate along both axes, as a drawn gradient does.
@@ -664,42 +624,6 @@ mod tests {
         let mut boxes = find(frame).unwrap();
         boxes.sort_by_key(|b| (b.y, b.x, b.width));
         boxes
-    }
-
-    /// Specks too weak to see that leave no colour repeating, as a dithered shadow does.
-    fn speckled(frame: &mut RgbImage, rect: Rect) {
-        photo(frame, rect, 200, 5);
-    }
-
-    #[test]
-    fn a_soft_shadow_around_a_window_does_not_box_the_window() {
-        let mut frame = page();
-        for edge in [
-            Rect::new(96, 64, 448, 32),
-            Rect::new(96, 384, 448, 32),
-            Rect::new(96, 96, 32, 288),
-            Rect::new(512, 96, 32, 288),
-        ] {
-            speckled(&mut frame, edge);
-        }
-        let picture = Rect::new(256, 192, 128, 96);
-        photo(&mut frame, picture, 40, 160);
-
-        let boxes = found(&frame);
-
-        assert!(boxes.iter().any(|b| b.contains(picture)), "{boxes:?}");
-        assert!(boxes.iter().all(|b| b.width < 200), "{boxes:?}");
-    }
-
-    #[test]
-    fn a_picture_of_weak_contrast_is_still_boxed() {
-        let mut frame = page();
-        let picture = Rect::new(160, 120, 200, 160);
-        speckled(&mut frame, picture);
-
-        let boxes = found(&frame);
-
-        assert!(boxes.iter().any(|b| b.contains(picture)), "{boxes:?}");
     }
 
     #[test]
