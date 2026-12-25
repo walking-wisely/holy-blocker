@@ -1,7 +1,9 @@
 //! Runs the region finder over generated screens and writes the boxes the classifier would be
 //! given, for `holy-screens evaluate`.
 //!
-//! `cargo run --release --example screen_boxes -- <screens dir> <predictions.json>`
+//! `cargo run --release --example screen_boxes -- <screens dir> <predictions.json> [input size]`
+//!
+//! Model passes per screen go to `<predictions.json>.passes`.
 
 use std::error::Error;
 use std::fmt::Write as _;
@@ -9,7 +11,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use image_sandbox::gate::is_flat;
-use image_sandbox::regions::{admissible_parts, find};
+use image_sandbox::regions::{admissible_parts, find, share_crops};
 use image_sandbox::{ClassifyResult, Gate, GateConfig, PreprocessConfig, preprocess_tiles};
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -24,7 +26,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     paths.retain(|p| p.extension().is_some_and(|e| e == "png"));
     paths.sort();
 
-    let preprocess = PreprocessConfig::default();
+    let mut preprocess = PreprocessConfig::default();
+    if let Some(size) = std::env::args().nth(3) {
+        preprocess.input_size = size.parse()?;
+    }
+    let mut per_screen = String::from("{");
     let range = GateConfig::default().flat_block_range;
     let mut predictions = String::from("{");
     let (mut today, mut gated, mut boxes_total) = (Vec::new(), Vec::new(), Vec::new());
@@ -35,10 +41,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         let started = Instant::now();
         let found = find(&frame).ok_or("a generated screen could not be analysed")?;
         millis.push(started.elapsed().as_secs_f64() * 1000.0);
-        let boxes: Vec<_> = found
+        let ratio = preprocess.input_size as f32 / preprocess.min_dimension as f32;
+        let textured = found
+            .into_iter()
+            .filter(|&b| !is_flat(&frame, b, range))
+            .collect();
+        let boxes: Vec<_> = share_crops(textured, frame.dimensions(), ratio)
             .into_iter()
             .flat_map(admissible_parts)
-            .filter(|&b| !is_flat(&frame, b, range))
             .collect();
 
         let id = path
@@ -74,12 +84,22 @@ fn main() -> Result<(), Box<dyn Error>> {
                 })
             },
         );
+        let separator = if per_screen.len() > 1 { "," } else { "" };
+        write!(
+            per_screen,
+            "{separator}\n\"{id}\":[{},{whole}]",
+            calls - whole
+        )?;
         today.push(whole);
         gated.push(calls - whole);
         boxes_total.push(boxes.len());
     }
     predictions.push_str("\n}\n");
-    std::fs::write(out, predictions)?;
+    std::fs::write(&out, predictions)?;
+    per_screen.push_str("\n}\n");
+    let mut passes = out.into_os_string();
+    passes.push(".passes");
+    std::fs::write(passes, per_screen)?;
 
     println!("screens {}", paths.len());
     summary("passes per changed screen, fixed tiles", &today);

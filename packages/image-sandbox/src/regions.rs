@@ -447,6 +447,74 @@ fn merge_overlapping(boxes: &mut Vec<Rect>, pixels: &Pixels) {
     }
 }
 
+/// Fitted boxes run a few pixels past their picture, which would put it just under the floor.
+const CROP_MARGIN: f32 = 0.95;
+
+/// Puts neighbouring boxes into shared square crops, each costing one model pass.
+///
+/// `ratio` is the model input over the smallest size it reads: a crop's side is at most that
+/// many times the short side of every box in it. A box too long for that is cut into windows.
+pub fn share_crops(mut boxes: Vec<Rect>, frame: (u32, u32), ratio: f32) -> Vec<Rect> {
+    let longest = |r: Rect| r.width.max(r.height);
+    let limit = |r: Rect| (r.width.min(r.height) as f32 * ratio * CROP_MARGIN) as u32;
+    boxes = boxes
+        .into_iter()
+        .flat_map(|rect| windows(rect, limit(rect)))
+        .collect();
+    boxes.sort_by_key(|b| (b.y, b.x, b.width, b.height));
+
+    // The bounds of each group's boxes, and the largest side its crop may have.
+    let mut groups: Vec<(Rect, u32)> = Vec::new();
+    for rect in boxes {
+        let nearest = groups
+            .iter_mut()
+            .map(|group| (longest(group.0.union(rect)), group))
+            .filter(|(side, group)| *side <= group.1.min(limit(rect)))
+            .min_by_key(|(side, _)| *side);
+        match nearest {
+            Some((_, group)) => *group = (group.0.union(rect), group.1.min(limit(rect))),
+            None => groups.push((rect, limit(rect))),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(bounds, _)| squared(bounds, frame))
+        .collect()
+}
+
+/// `rect`, or if it is longer than `length` the half-overlapping windows of that length along it.
+fn windows(rect: Rect, length: u32) -> Vec<Rect> {
+    let long = rect.width.max(rect.height);
+    if long <= length {
+        return vec![rect];
+    }
+    tile_starts(long, length, (length / 2).max(1))
+        .into_iter()
+        .map(|start| {
+            if rect.width > rect.height {
+                Rect::new(rect.x + start, rect.y, length, rect.height)
+            } else {
+                Rect::new(rect.x, rect.y + start, rect.width, length)
+            }
+        })
+        .collect()
+}
+
+/// The square on the longer side of `rect`, moved and shrunk to fit the frame.
+fn squared(rect: Rect, (frame_width, frame_height): (u32, u32)) -> Rect {
+    let side = rect.width.max(rect.height);
+    let place = |start: u32, length: u32, crop: u32, extent: u32| {
+        start.saturating_sub((crop - length) / 2).min(extent - crop)
+    };
+    let (width, height) = (side.min(frame_width), side.min(frame_height));
+    Rect::new(
+        place(rect.x, rect.width, width, frame_width),
+        place(rect.y, rect.height, height, frame_height),
+        width,
+        height,
+    )
+}
+
 /// Cuts a strip too long for [`MAX_ASPECT_RATIO`] into overlapping pieces within it.
 pub fn admissible_parts(rect: Rect) -> Vec<Rect> {
     let (long, short) = (rect.width.max(rect.height), rect.width.min(rect.height));
@@ -658,6 +726,74 @@ mod tests {
                 boxes.contains(&Rect::new(8 + i * 70, 60, 70, 90)),
                 "{i}: {boxes:?}"
             );
+        }
+    }
+
+    const FRAME: (u32, u32) = (1000, 800);
+
+    #[test]
+    fn neighbouring_pictures_share_one_square_crop() {
+        let boxes = vec![Rect::new(100, 100, 100, 100), Rect::new(210, 100, 100, 100)];
+
+        let crops = share_crops(boxes, FRAME, 224.0 / 96.0);
+
+        assert_eq!(crops, vec![Rect::new(100, 45, 210, 210)]);
+    }
+
+    #[test]
+    fn a_picture_is_never_shrunk_below_the_floor_to_share() {
+        let boxes = vec![Rect::new(0, 0, 100, 100), Rect::new(150, 0, 100, 100)];
+
+        assert_eq!(share_crops(boxes.clone(), FRAME, 224.0 / 96.0), boxes);
+        assert_eq!(share_crops(boxes, FRAME, 448.0 / 96.0).len(), 1);
+    }
+
+    #[test]
+    fn the_smallest_member_limits_the_crop() {
+        let boxes = vec![Rect::new(0, 0, 300, 300), Rect::new(320, 0, 40, 40)];
+
+        assert_eq!(share_crops(boxes.clone(), FRAME, 224.0 / 96.0), boxes);
+    }
+
+    #[test]
+    fn a_lone_picture_is_squared_to_cost_one_pass() {
+        let crops = share_crops(vec![Rect::new(400, 300, 200, 150)], FRAME, 224.0 / 96.0);
+
+        assert_eq!(crops, vec![Rect::new(400, 275, 200, 200)]);
+    }
+
+    #[test]
+    fn a_squared_crop_stays_inside_the_frame() {
+        let crops = share_crops(vec![Rect::new(940, 0, 60, 40)], FRAME, 224.0 / 96.0);
+
+        assert_eq!(crops, vec![Rect::new(940, 0, 60, 60)]);
+        let crops = share_crops(vec![Rect::new(0, 100, 1000, 500)], FRAME, 224.0 / 96.0);
+        assert_eq!(crops, vec![Rect::new(0, 0, 1000, 800)]);
+    }
+
+    #[test]
+    fn a_strip_is_covered_by_squares_that_keep_it_above_the_floor() {
+        let crops = share_crops(vec![Rect::new(0, 300, 600, 40)], FRAME, 224.0 / 96.0);
+
+        assert!(
+            crops.iter().all(|c| c.width == 88 && c.height == 88),
+            "{crops:?}"
+        );
+        let covered = |x| crops.iter().any(|c| c.x <= x && x < c.x + c.width);
+        assert!((0..600).all(covered), "{crops:?}");
+    }
+
+    #[test]
+    fn every_box_of_a_grid_ends_up_inside_some_crop() {
+        let boxes: Vec<Rect> = (0..30)
+            .map(|i| Rect::new(10 + (i % 6) * 140, 10 + (i / 6) * 150, 128, 128))
+            .collect();
+
+        let crops = share_crops(boxes.clone(), FRAME, 448.0 / 96.0);
+
+        assert!(crops.len() <= 6, "{crops:?}");
+        for b in boxes {
+            assert!(crops.iter().any(|c| c.contains(b)), "{b:?} in {crops:?}");
         }
     }
 }

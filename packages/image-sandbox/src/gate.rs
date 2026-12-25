@@ -8,7 +8,7 @@ use image::{DynamicImage, RgbImage, imageops};
 
 use crate::classifier::ClassifyResult;
 use crate::preprocess::{PreprocessConfig, admissible, preprocess_tiles};
-use crate::regions::{Rect, admissible_parts};
+use crate::regions::{Rect, admissible_parts, share_crops};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GateConfig {
@@ -63,8 +63,8 @@ pub struct Gate {
     hasher: RandomState,
     geometry: Option<(u32, u32)>,
     cache: HashMap<Key, Scores>,
-    /// Frame hash and the regions found in it.
-    found: Option<(Key, Vec<Rect>)>,
+    /// Frame hash, the crops found in it and how many of its boxes were flat.
+    found: Option<(Key, Vec<Rect>, usize)>,
     last_whole: Option<Instant>,
     whole_positive: bool,
 }
@@ -119,15 +119,23 @@ impl Gate {
 
         let whole = Rect::new(0, 0, width, height);
         let frame_key = self.key(frame, whole);
-        let regions = match &self.found {
-            Some((key, regions)) if *key == frame_key => regions.clone(),
+        let (regions, flat) = match &self.found {
+            Some((key, regions, flat)) if *key == frame_key => (regions.clone(), *flat),
             _ => {
-                let found = find(frame).unwrap_or_else(|| vec![whole]);
-                let regions: Vec<Rect> = found.into_iter().flat_map(admissible_parts).collect();
-                self.found = Some((frame_key, regions.clone()));
-                regions
+                let mut boxes = find(frame).unwrap_or_else(|| vec![whole]);
+                let found = boxes.len();
+                boxes.retain(|&b| !is_flat(frame, b, self.config.flat_block_range));
+                let flat = found - boxes.len();
+                let ratio = preprocess.input_size as f32 / preprocess.min_dimension as f32;
+                let regions: Vec<Rect> = share_crops(boxes, (width, height), ratio)
+                    .into_iter()
+                    .flat_map(admissible_parts)
+                    .collect();
+                self.found = Some((frame_key, regions.clone(), flat));
+                (regions, flat)
             }
         };
+        pass.flat = flat;
 
         let due = self
             .last_whole
@@ -149,10 +157,6 @@ impl Gate {
         let mut used = HashSet::from([frame_key]);
         for region in regions {
             if ran_whole && region == whole {
-                continue;
-            }
-            if is_flat(frame, region, self.config.flat_block_range) {
-                pass.flat += 1;
                 continue;
             }
             let key = self.key(frame, region);
@@ -284,8 +288,9 @@ mod tests {
         })
     }
 
+    /// Too far apart to share a crop.
     fn halves(_: &RgbImage) -> Option<Vec<Rect>> {
-        Some(vec![Rect::new(0, 0, 320, 320), Rect::new(320, 0, 320, 320)])
+        Some(vec![Rect::new(0, 0, 200, 200), Rect::new(440, 0, 200, 200)])
     }
 
     struct Fake {
@@ -524,10 +529,22 @@ mod tests {
     fn a_small_picture_on_a_plain_background_is_classified() {
         let mut frame = plain();
         let mut fake = Fake::primed(&frame);
-        imageops::replace(&mut frame, &noise(20, 20), 400, 100);
+        imageops::replace(&mut frame, &noise(20, 20), 500, 100);
 
         let (scan, calls) = fake.scan(&frame, 1);
 
         assert_eq!((calls, scan.scored, scan.flat), (1, 1, 1));
+    }
+
+    #[test]
+    fn neighbouring_boxes_cost_one_pass_between_them() {
+        let pair =
+            |_: &RgbImage| Some(vec![Rect::new(0, 0, 100, 100), Rect::new(110, 0, 100, 100)]);
+        let frame = noise(WIDTH, HEIGHT);
+        let mut fake = Fake::new();
+
+        let (scan, calls) = fake.scan_with(&frame, 0, &pair);
+
+        assert_eq!((scan.scored, calls), (2, 3 + 1));
     }
 }
