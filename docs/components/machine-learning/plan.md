@@ -594,6 +594,9 @@ Run 2026-12-25 on an Apple M5, macOS 27.2.1, coremltools 9.0, torch 2.7.0.
   <!-- step: machine-learning.export-tflite -->
 7. ~~`bench/` — Core ML conversion and operation placement for Freepik/nsfw_image_detector.~~ **Done.**
   <!-- step: machine-learning.bench-ops -->
+8. `bench/` — attention one head at a time in Apple's layout, as an `fp16-ane` variant, with time and
+   memory traffic per variant.
+  <!-- step: machine-learning.bench-ane -->
 
 ## Notes for whoever builds this
 

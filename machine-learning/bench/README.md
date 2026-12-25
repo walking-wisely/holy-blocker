@@ -63,6 +63,8 @@ with a tolerance. Timings, run ids and `package_sha256` need not match.
 
 - Variants are `{fp32,fp16}-{fused,decomposed}`: `fused` keeps `scaled_dot_product_attention`,
   `decomposed` writes it out as `matmul` and `softmax`.
+- `fp16-ane` runs attention one head at a time in the layout Apple recommends for the Neural
+  Engine (`nsfwbench/ane_attention.py`). The linear layers and MLP are unchanged.
 - `MLComputePlan` predicts placement. It does not observe what ran.
 - Parity is one seeded synthetic input on CPU_ONLY, a sanity check for the conversion. It is not an
   accuracy measurement, and no image data is involved.

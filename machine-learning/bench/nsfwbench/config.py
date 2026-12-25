@@ -19,4 +19,6 @@ VARIANTS = {
     for attention in ("fused", "decomposed")
     for precision in ("fp32", "fp16")
 }
+# See ane_attention.py.
+VARIANTS["fp16-ane"] = ("fp16", "ane")
 COMPUTE_UNITS = {"CPU_AND_GPU": "gpu", "CPU_AND_NE": "ne"}
