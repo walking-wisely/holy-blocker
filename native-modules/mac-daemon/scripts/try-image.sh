@@ -12,7 +12,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-OUTPUT="$PWD/.build/try"
+# Resolved, because a process is listed by the real path of its executable.
+OUTPUT="$(pwd -P)/.build/try"
 APP="$OUTPUT/HolyBlockerDaemonDev.app"
 AGENT="$APP/Contents/MacOS/holy-blocker-macd agent --try-image"
 # The whole command line and nothing else, so that stopping cannot reach another process that
