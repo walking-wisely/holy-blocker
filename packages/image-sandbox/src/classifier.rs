@@ -18,6 +18,8 @@ pub struct ClassifyResult {
     pub safe_score: f32,
     pub sexy_score: f32,
     pub explicit_score: f32,
+    /// The neutral, low, medium and high probabilities the scores are summed from.
+    pub levels: [f32; CLASS_COUNT],
 }
 
 /// Number of levels the model emits.
@@ -42,6 +44,7 @@ pub fn class_scores(logits: &[f32]) -> ClassifyResult {
         safe_score: neutral / total,
         sexy_score: (low + (medium + high)) / total,
         explicit_score: (medium + high) / total,
+        levels: [neutral / total, low / total, medium / total, high / total],
     }
 }
 

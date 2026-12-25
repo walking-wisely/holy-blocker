@@ -110,8 +110,10 @@ pub enum ImageOutcome {
 }
 
 /// Counts for the daemon's log. See `ImageSandbox::screen_stats`.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FrameStats {
+    /// Neutral, low, medium and high, for the latest frame's warn or block.
+    pub driving_levels: Option<Vec<f32>>,
     pub scans: u64,
     pub passes: u64,
     pub last_passes: u32,
@@ -247,6 +249,7 @@ impl ImageGuard {
     pub fn screen_stats(&self) -> FrameStats {
         let stats = self.sandbox.screen_stats();
         FrameStats {
+            driving_levels: stats.driving_levels.map(Vec::from),
             scans: stats.scans,
             passes: stats.passes,
             last_passes: stats.last_passes,

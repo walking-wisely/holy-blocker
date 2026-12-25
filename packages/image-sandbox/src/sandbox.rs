@@ -100,6 +100,9 @@ pub struct SandboxConfig {
 /// anything about what was on screen.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ScreenStats {
+    /// The neutral, low, medium and high probabilities of the crop behind the latest frame's
+    /// warn or block.
+    pub driving_levels: Option<[f32; 4]>,
     /// Frames gated since the sandbox was built, and the model passes made over them.
     pub scans: u64,
     pub passes: u64,
@@ -273,7 +276,14 @@ impl ImageSandbox {
             pending = scan.pending,
             "screen scan"
         );
-        self.screen_verdict(scan)
+        let scored = self.screen_verdict(scan);
+        let driving_levels = scan.scores.and_then(|scores| match scored.verdict {
+            ImageVerdict::Block { .. } => Some(scores.explicit_levels),
+            ImageVerdict::Warn { .. } => Some(scores.sexy_levels),
+            ImageVerdict::Allow => None,
+        });
+        self.stats.lock().unwrap_or_else(PoisonError::into_inner).driving_levels = driving_levels;
+        scored
     }
 
     /// A region that failed leaves a block or warn from another standing, but no clean score.
@@ -456,7 +466,7 @@ mod tests {
         let calls = std::cell::Cell::new(0);
         let mut clean = |_: &[f32]| {
             calls.set(calls.get() + 1);
-            Ok(ClassifyResult { safe_score: 1.0, sexy_score: 0.0, explicit_score: 0.0 })
+            Ok(ClassifyResult { safe_score: 1.0, sexy_score: 0.0, explicit_score: 0.0, levels: [0.0; 4] })
         };
 
         sandbox.scan_screen(&textured(), &mut clean);
@@ -472,13 +482,32 @@ mod tests {
     }
 
     #[test]
+    fn the_levels_behind_a_warn_or_a_block_are_kept() {
+        let levels = [0.05, 0.05, 0.3, 0.6];
+        let answer = |sexy_score, explicit_score| {
+            move |_: &[f32]| {
+                Ok(ClassifyResult { safe_score: 0.0, sexy_score, explicit_score, levels })
+            }
+        };
+        let kept = |sexy, explicit| {
+            let sandbox = ImageSandbox { config: config(0.3, 0.5), ..ImageSandbox::disabled() };
+            sandbox.scan_screen(&textured(), &mut answer(sexy, explicit));
+            sandbox.screen_stats().driving_levels
+        };
+
+        assert_eq!(kept(0.95, 0.9), Some(levels));
+        assert_eq!(kept(0.4, 0.1), Some(levels));
+        assert_eq!(kept(0.1, 0.1), None);
+    }
+
+    #[test]
     fn a_screen_scan_with_a_failed_region_reports_no_clean_score() {
         let sandbox = ImageSandbox {
             config: config(0.3, 0.5),
             ..ImageSandbox::disabled()
         };
         let scan = |explicit| Scan {
-            scores: Some(Scores { sexy: 0.0, explicit }),
+            scores: Some(Scores { explicit, ..Scores::default() }),
             complete: false,
             scored: 1,
             reused: 0,

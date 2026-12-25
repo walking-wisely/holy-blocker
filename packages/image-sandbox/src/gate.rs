@@ -39,10 +39,14 @@ impl Default for GateConfig {
 }
 
 /// Per-class maxima over every region that has a score.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Scores {
     pub sexy: f32,
     pub explicit: f32,
+    /// The four level probabilities of the input with the highest `sexy`, and of the one with
+    /// the highest `explicit`.
+    pub sexy_levels: [f32; 4],
+    pub explicit_levels: [f32; 4],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -439,11 +443,14 @@ impl Scan {
 }
 
 impl Scores {
-    fn max(self, other: Self) -> Self {
-        Self {
-            sexy: self.sexy.max(other.sexy),
-            explicit: self.explicit.max(other.explicit),
+    fn max(mut self, other: Self) -> Self {
+        if other.sexy > self.sexy {
+            (self.sexy, self.sexy_levels) = (other.sexy, other.sexy_levels);
         }
+        if other.explicit > self.explicit {
+            (self.explicit, self.explicit_levels) = (other.explicit, other.explicit_levels);
+        }
+        self
     }
 }
 
@@ -483,15 +490,14 @@ fn classify_crop(
         ..*preprocess
     };
     let tiles = preprocess_tiles(&DynamicImage::ImageRgb8(crop), &enlarging).ok()?;
-    let mut max = Scores {
-        sexy: 0.0,
-        explicit: 0.0,
-    };
+    let mut max = Scores::default();
     for tile in &tiles {
         let result = classify(tile)?;
         max = max.max(Scores {
             sexy: result.sexy_score,
             explicit: result.explicit_score,
+            sexy_levels: result.levels,
+            explicit_levels: result.levels,
         });
     }
     Some(max)
@@ -568,6 +574,7 @@ mod tests {
                         safe_score: 1.0 - explicit,
                         sexy_score: 0.0,
                         explicit_score: explicit,
+                        levels: [1.0 - explicit, 0.0, 0.0, explicit],
                     })
                 },
             );
@@ -923,6 +930,7 @@ mod tests {
                         safe_score: 1.0 - sexy,
                         sexy_score: sexy,
                         explicit_score: explicit,
+                        levels: [1.0 - explicit, 0.0, 0.0, explicit],
                     })
                 },
             );

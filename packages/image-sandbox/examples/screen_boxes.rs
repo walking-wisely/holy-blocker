@@ -94,6 +94,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     safe_score: 1.0,
                     sexy_score: 0.0,
                     explicit_score: 0.0,
+                    levels: [1.0, 0.0, 0.0, 0.0],
                 })
             },
         );

@@ -246,6 +246,7 @@ final class AgentRenderLoop {
     private let tryImage: Bool
     private var reportedFailures: UInt64 = 0
     private var reportedScans: UInt64 = 0
+    private var reportedLevels: [Float]?
     private var coverLimit = CoverLimit(covered: 8, released: 8)
 
     /// Diagnostic state — see `reportStateIfChanged`.
@@ -400,6 +401,13 @@ final class AgentRenderLoop {
 
     private func reportImageWork() {
         guard let stats = imageScanner.stats else { return }
+        if tryImage, stats.drivingLevels != reportedLevels {
+            reportedLevels = stats.drivingLevels
+            if let levels = stats.drivingLevels {
+                let numbers = levels.map { String(format: "%.3f", $0) }.joined(separator: " ")
+                print("image levels (neutral low medium high): \(numbers)")
+            }
+        }
         // A scan that cost nothing is left to the heartbeat, which shows the total not moving.
         if stats.scans > reportedScans {
             reportedScans = stats.scans
