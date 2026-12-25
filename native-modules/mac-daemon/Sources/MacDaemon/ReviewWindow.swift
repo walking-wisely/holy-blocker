@@ -24,10 +24,30 @@ public enum ReviewGeometry {
 /// Shows a kept block. The frame lives only as long as the window.
 @MainActor
 public final class ReviewWindow: NSObject, NSWindowDelegate {
+    /// Nothing on screen is scanned while the window is open.
+    public static let openLimit: TimeInterval = 60
+
     private var window: NSWindow?
+    private var openedAt = Date.distantPast
+    private var wasVisible = false
+    private let present: (NSWindow) -> Void
+    private let now: () -> Date
     private let onClose: () -> Void
 
-    public init(onClose: @escaping () -> Void) {
+    public convenience init(onClose: @escaping () -> Void) {
+        self.init(
+            present: {
+                NSApplication.shared.activate()
+                $0.makeKeyAndOrderFront(nil)
+            }, now: Date.init, onClose: onClose)
+    }
+
+    init(
+        present: @escaping (NSWindow) -> Void, now: @escaping () -> Date,
+        onClose: @escaping () -> Void
+    ) {
+        self.present = present
+        self.now = now
         self.onClose = onClose
     }
 
@@ -55,15 +75,40 @@ public final class ReviewWindow: NSObject, NSWindowDelegate {
         window.center()
         window.level = .floating
         self.window = window
-        NSApplication.shared.activate()
-        window.makeKeyAndOrderFront(nil)
+        openedAt = now()
+        wasVisible = false
+        present(window)
     }
 
     public func close() {
         window?.close()
     }
 
+    /// Closes a window that has been open for too long.
+    public func tick() {
+        if now().timeIntervalSince(openedAt) >= Self.openLimit { close() }
+    }
+
+    public func windowDidResignKey(_ notification: Notification) {
+        close()
+    }
+
+    public func windowDidChangeOcclusionState(_ notification: Notification) {
+        guard let window else { return }
+        occlusionChanged(visible: window.occlusionState.contains(.visible))
+    }
+
+    /// A new window can report itself hidden before it is first drawn.
+    func occlusionChanged(visible: Bool) {
+        if visible {
+            wasVisible = true
+        } else if wasVisible {
+            close()
+        }
+    }
+
     public func windowWillClose(_ notification: Notification) {
+        window?.delegate = nil
         window?.contentView = nil
         window = nil
         onClose()

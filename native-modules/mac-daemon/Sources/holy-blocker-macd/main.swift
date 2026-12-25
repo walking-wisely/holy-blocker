@@ -332,6 +332,11 @@ final class AgentRenderLoop {
         if showRequested != 0 {
             showRequested = 0
             if let block = lastBlocks?.current {
+                if !scanLoop.isReviewing {
+                    print(
+                        "image scanning and covering PAUSED while the last block is open, for at"
+                            + " most \(Int(ReviewWindow.openLimit)) s")
+                }
                 scanLoop.setReviewing(true)
                 review.show(block)
                 // Once the window is up the app is listed, and can be left out of the stream.
@@ -343,6 +348,7 @@ final class AgentRenderLoop {
         } else if review.isOpen && lastBlocks?.current == nil {
             review.close()
         }
+        review.tick()
     }
 
     private func reviewClosed() {
@@ -352,6 +358,7 @@ final class AgentRenderLoop {
             MainActor.assumeIsolated {
                 guard let self, !self.review.isOpen else { return }
                 self.scanLoop.setReviewing(false)
+                print("image scanning and covering resumed")
             }
         }
     }
@@ -366,11 +373,12 @@ final class AgentRenderLoop {
     }
 
     private var imagePathStatus: String {
-        switch model?.status {
-        case .on: return "on"
-        case .loading: return "loading"
-        case .off(let reason): return "off (\(reason))"
-        case nil: return "off (\(imagePathOff ?? "no model"))"
+        if scanLoop.isReviewing { return "paused (last block open)" }
+        return switch model?.status {
+        case .on: "on"
+        case .loading: "loading"
+        case .off(let reason): "off (\(reason))"
+        case nil: "off (\(imagePathOff ?? "no model"))"
         }
     }
 

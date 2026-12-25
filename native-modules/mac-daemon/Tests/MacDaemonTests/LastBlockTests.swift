@@ -1,4 +1,5 @@
 #if HOLY_BLOCKER_DEV_BUILD
+import AppKit
 import Foundation
 import ImageSandboxFFI
 import Testing
@@ -106,5 +107,57 @@ private func store(_ lines: Lines = Lines()) -> LastBlockStore {
         #expect(!window.isRestorable)
         #expect(!window.isReleasedWhenClosed)
     }
+}
+
+@MainActor
+private final class Opened {
+    var presented: [NSWindow] = []
+    var closes = 0
+    var now = at(0)
+
+    lazy var review = ReviewWindow(
+        present: { self.presented.append($0) }, now: { self.now }, onClose: { self.closes += 1 })
+
+    func show() {
+        review.show(LastBlock(frame: frame(), box: box, levels: [0.01, 0.02, 0.07, 0.9]))
+    }
+}
+
+@MainActor @Test func aReviewWindowThatStopsBeingKeyCloses() {
+    let opened = Opened()
+    opened.show()
+    #expect(opened.presented.first?.delegate === opened.review)
+
+    opened.review.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+
+    #expect(!opened.review.isOpen)
+    #expect(opened.closes == 1)
+}
+
+@MainActor @Test func aReviewWindowThatGoesOutOfSightCloses() {
+    let opened = Opened()
+    opened.show()
+
+    opened.review.occlusionChanged(visible: false)
+    #expect(opened.review.isOpen, "not yet seen")
+    opened.review.occlusionChanged(visible: true)
+    opened.review.occlusionChanged(visible: false)
+
+    #expect(!opened.review.isOpen)
+    #expect(opened.closes == 1)
+}
+
+@MainActor @Test func aReviewWindowDoesNotOutlastItsLimit() {
+    let opened = Opened()
+    opened.show()
+
+    opened.now = at(59)
+    opened.review.tick()
+    #expect(opened.review.isOpen)
+    opened.now = at(60)
+    opened.review.tick()
+
+    #expect(!opened.review.isOpen)
+    #expect(opened.closes == 1)
 }
 #endif

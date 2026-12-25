@@ -121,6 +121,7 @@ private func loop(_ image: Fixed, _ text: Fixed?) -> ScanLoop {
     scanLoop.tick(now: at(10))
 
     scanLoop.setReviewing(true)
+    #expect(scanLoop.isReviewing)
     let verdicts = scanLoop.tick(now: at(20))
 
     #expect(verdicts.isEmpty)
