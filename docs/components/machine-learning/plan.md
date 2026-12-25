@@ -614,7 +614,7 @@ arm64 emulator.
 
 | Claim | Falsifier | Observed | Verdict |
 | --- | --- | --- | --- |
-| litert-torch converts the model from the `torch.nn.Module` | `litert_torch.convert` on the pinned weights | all variants convert | **TRUE** |
+| litert-torch converts the model from the `torch.nn.Module` | `litert_torch.convert` on the pinned weights | all variants convert; a constant built with `torch.eye` and `kron` exports as `STABLEHLO_IOTA`, which the interpreter cannot load | **TRUE** |
 | `benchmark_model` 2.5.0 runs from `adb shell` without an app | push and run on the emulator | runs on CPU and GPU | **TRUE** on the emulator |
 | The GPU delegate takes the model as converted | partition report of `fp16-fused` | 91 of 1299 nodes; rank-5 RoPE and attention shapes refused | **FALSE** |
 | Without rank-5 tensors it takes the whole model | partition report of `fp16-rank4` | 1156 of 1156 nodes | **TRUE** on the emulator |
