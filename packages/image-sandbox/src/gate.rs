@@ -174,11 +174,6 @@ impl Gate {
         let due = self
             .last_whole
             .is_none_or(|last| now.duration_since(last) >= self.config.whole_frame_interval);
-        if due {
-            self.cache.remove(&frame_key);
-            self.positives.retain(|(key, _)| *key != frame_key);
-        }
-
         let mut used = HashSet::from([frame_key]);
         let mut waiting = Vec::new();
         for &region in regions.iter().filter(|&&region| region != whole) {
@@ -205,11 +200,12 @@ impl Gate {
         }
 
         let cost = |rect: Rect| tile_count(rect.width, rect.height, preprocess);
-        let whole_cost = if self.known(frame_key).is_none() { cost(whole) } else { 0 };
-        let wanted = due
-            || self.whole_positive
-            || whole_cost == 0
-            || regions.contains(&whole);
+        let whole_cost = if due || self.known(frame_key).is_none() {
+            cost(whole)
+        } else {
+            0
+        };
+        let wanted = due || self.whole_positive || whole_cost == 0 || regions.contains(&whole);
         let overflow = waiting.iter().map(|&(rect, _)| cost(rect)).sum::<usize>()
             + if wanted { whole_cost } else { 0 }
             > self.config.pass_budget;
@@ -219,14 +215,33 @@ impl Gate {
         let mut blocked = pass.scores.is_some_and(blocks);
         if (wanted || overflow) && (!blocked || whole_cost == 0) {
             spent = whole_cost;
-            if let Some(scores) =
-                self.score(frame, whole, frame_key, preprocess, classify, &mut pass)
-            {
+            // A due pass that fails leaves the earlier answer for these pixels standing.
+            let fresh = due
+                .then(|| classify_crop(frame, whole, preprocess, classify))
+                .flatten();
+            let scores = match fresh {
+                Some(scores) => {
+                    pass.scored += 1;
+                    self.positives.retain(|(key, _)| *key != frame_key);
+                    self.cache.insert(frame_key, scores);
+                    pass.include(scores);
+                    self.last_whole = Some(now);
+                    Some(scores)
+                }
+                None if due => {
+                    pass.complete = false;
+                    let earlier = self.known(frame_key);
+                    if let Some(scores) = earlier {
+                        self.cache.insert(frame_key, scores);
+                        pass.include(scores);
+                    }
+                    earlier
+                }
+                None => self.score(frame, whole, frame_key, preprocess, classify, &mut pass),
+            };
+            if let Some(scores) = scores {
                 self.whole_positive = positive(scores);
                 blocked |= blocks(scores);
-                if due {
-                    self.last_whole = Some(now);
-                }
             }
         }
 
@@ -565,6 +580,25 @@ mod tests {
 
         frame.get_pixel_mut(0, 0).0[0] ^= 1;
         assert_eq!(fake.scan_with(&frame, 3, &nothing).1, 0);
+    }
+
+    #[test]
+    fn a_whole_frame_rescore_that_fails_leaves_the_earlier_positive() {
+        let nothing = |_: &RgbImage| Some(Vec::new());
+        let frame = noise(WIDTH, HEIGHT);
+        let mut fake = Fake::new();
+        fake.explicit = 0.9;
+        fake.scan_with(&frame, 0, &nothing);
+        fake.broken = true;
+
+        let (failed, _) = fake.scan_with(&frame, 30, &nothing);
+        fake.broken = false;
+        fake.explicit = 0.1;
+        let (again, calls) = fake.scan_with(&frame, 31, &nothing);
+
+        assert_eq!(failed.scores.map(|s| s.explicit), Some(0.9));
+        assert!(!failed.complete);
+        assert_eq!((calls, again.scores.unwrap().explicit), (3, 0.1));
     }
 
     #[test]
