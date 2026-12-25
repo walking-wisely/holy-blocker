@@ -226,7 +226,12 @@ impl ImageSandbox {
                     .ok()
             },
         );
-        tracing::debug!(scored = scan.scored, reused = scan.reused, "screen scan");
+        tracing::debug!(
+            scored = scan.scored,
+            reused = scan.reused,
+            flat = scan.flat,
+            "screen scan"
+        );
         self.screen_verdict(scan)
     }
 
@@ -397,6 +402,7 @@ mod tests {
             complete: false,
             scored: 1,
             reused: 0,
+            flat: 0,
         };
 
         assert_eq!(sandbox.screen_verdict(scan(0.1)), ScoredVerdict::unscored_allow());

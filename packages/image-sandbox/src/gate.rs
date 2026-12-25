@@ -14,12 +14,19 @@ use crate::regions::{Rect, admissible_parts};
 pub struct GateConfig {
     /// How often the whole frame is classified whatever else is skipped.
     pub whole_frame_interval: Duration,
+    /// A region is flat when no block of it has a channel spanning more than this.
+    pub flat_block_range: u8,
 }
+
+/// Block edge in frame pixels. Judging blocks rather than the region keeps a small picture on a
+/// plain background from being averaged away.
+const FLAT_BLOCK: u32 = 16;
 
 impl Default for GateConfig {
     fn default() -> Self {
         Self {
             whole_frame_interval: Duration::from_secs(30),
+            flat_block_range: 8,
         }
     }
 }
@@ -39,6 +46,8 @@ pub struct Scan {
     pub complete: bool,
     pub scored: usize,
     pub reused: usize,
+    /// Regions skipped for having nothing in them.
+    pub flat: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -102,6 +111,7 @@ impl Gate {
             complete: true,
             scored: 0,
             reused: 0,
+            flat: 0,
         };
         if admissible(width, height, preprocess).is_err() {
             return pass;
@@ -139,6 +149,10 @@ impl Gate {
         let mut used = HashSet::from([frame_key]);
         for region in regions {
             if ran_whole && region == whole {
+                continue;
+            }
+            if is_flat(frame, region, self.config.flat_block_range) {
+                pass.flat += 1;
                 continue;
             }
             let key = self.key(frame, region);
@@ -200,6 +214,28 @@ impl Scores {
             explicit: self.explicit.max(other.explicit),
         }
     }
+}
+
+fn is_flat(frame: &RgbImage, rect: Rect, range: u8) -> bool {
+    let stride = frame.width() as usize * 3;
+    let pixels = frame.as_raw();
+    let (right, bottom) = (rect.x + rect.width, rect.y + rect.height);
+    (rect.y..bottom).step_by(FLAT_BLOCK as usize).all(|top| {
+        (rect.x..right).step_by(FLAT_BLOCK as usize).all(|left| {
+            let columns = left as usize * 3..right.min(left + FLAT_BLOCK) as usize * 3;
+            let (mut low, mut high) = ([u8::MAX; 3], [u8::MIN; 3]);
+            for y in top..bottom.min(top + FLAT_BLOCK) {
+                let row = y as usize * stride;
+                for pixel in pixels[row + columns.start..row + columns.end].chunks_exact(3) {
+                    for channel in 0..3 {
+                        low[channel] = low[channel].min(pixel[channel]);
+                        high[channel] = high[channel].max(pixel[channel]);
+                    }
+                }
+            }
+            (0..3).all(|c| high[c] - low[c] <= range)
+        })
+    })
 }
 
 /// Maximum over the crop's tiles. A crop under the size floor is enlarged.
@@ -456,5 +492,41 @@ mod tests {
         let (scan, calls) = fake.scan_with(&noise(64, 64), 0, &|_| None);
 
         assert_eq!((scan.scores, calls), (None, 0));
+    }
+
+    fn plain() -> RgbImage {
+        RgbImage::from_pixel(WIDTH, HEIGHT, Rgb([240, 240, 240]))
+    }
+
+    #[test]
+    fn a_flat_region_is_not_classified() {
+        let mut frame = plain();
+        let mut fake = Fake::primed(&frame);
+        frame.put_pixel(0, 0, Rgb([236, 240, 240]));
+
+        let (scan, calls) = fake.scan(&frame, 1);
+
+        assert_eq!(
+            (calls, scan.scored, scan.flat, scan.scores),
+            (0, 0, 2, None)
+        );
+    }
+
+    #[test]
+    fn the_whole_frame_pass_classifies_a_flat_frame() {
+        let (scan, calls) = Fake::new().scan(&plain(), 0);
+
+        assert_eq!((calls, scan.scored, scan.flat), (3, 1, 2));
+    }
+
+    #[test]
+    fn a_small_picture_on_a_plain_background_is_classified() {
+        let mut frame = plain();
+        let mut fake = Fake::primed(&frame);
+        imageops::replace(&mut frame, &noise(20, 20), 400, 100);
+
+        let (scan, calls) = fake.scan(&frame, 1);
+
+        assert_eq!((calls, scan.scored, scan.flat), (1, 1, 1));
     }
 }
