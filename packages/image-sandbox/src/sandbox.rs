@@ -19,7 +19,7 @@ use crate::classifier::{ClassifyResult, ImageClassifier};
 use crate::gate::{Gate, GateConfig, Scan};
 use crate::preprocess::{PreprocessConfig, preprocess_tiles};
 use crate::raw::{PixelLayout, image_from_raw};
-use crate::regions::fixed_tiles;
+use crate::regions::find;
 
 /// What the proxy should do with an image response body.
 ///
@@ -212,7 +212,7 @@ impl ImageSandbox {
             &image.into_rgb8(),
             Instant::now(),
             &self.config.preprocess,
-            &fixed_tiles,
+            &find,
             &|scores| {
                 scores.explicit >= self.config.explicit_threshold
                     || scores.sexy >= self.config.sexy_threshold

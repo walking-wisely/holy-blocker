@@ -216,7 +216,8 @@ impl Scores {
     }
 }
 
-fn is_flat(frame: &RgbImage, rect: Rect, range: u8) -> bool {
+/// Whether no block of the region spans more than `range` in any channel.
+pub fn is_flat(frame: &RgbImage, rect: Rect, range: u8) -> bool {
     let stride = frame.width() as usize * 3;
     let pixels = frame.as_raw();
     let (right, bottom) = (rect.x + rect.width, rect.y + rect.height);
