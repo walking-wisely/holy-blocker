@@ -13,25 +13,27 @@ From this directory:
 
 ```sh
 uv sync --locked
-uv run pytest                  # no model or network needed
-uv run python bench.py all     # fetch, convert, ops
+uv run --locked pytest                  # no model or network needed
+uv run --locked python bench.py all     # fetch, convert, ops
 ```
 
 One stage at a time, with `--variant` repeatable (default: all four):
 
 ```sh
-uv run python bench.py fetch
-uv run python bench.py convert --variant fp16-fused
-uv run python bench.py ops --variant fp16-fused
-uv run python bench.py summarize results/<run id>
+uv run --locked python bench.py fetch
+uv run --locked python bench.py convert --variant fp16-fused
+uv run --locked python bench.py ops --variant fp16-fused
+uv run --locked python bench.py summarize results/<run id>
 ```
 
 The conversion failure under NumPy 2.5.5, in its own cache so it leaves the good models alone:
 
 ```sh
-uv run --with numpy==2.5.5 python bench.py all --variant fp16-fused \
+uv run --locked --with numpy==2.5.5 python bench.py all --variant fp16-fused \
   --cache-dir .cache/numpy-2.5.5 --seed-from .cache/hf/15b85477e4fd2000db76ae9aae0f89a72f95e2e3
 ```
+
+The NumPy 2.5.5 overlay is not in `uv.lock`, so that one package is not hash-pinned.
 
 ## What a run holds
 
@@ -45,8 +47,16 @@ Every invocation except `summarize` writes `results/<UTC time>-<commit>/`:
 | `plan-<variant>-<units>.json` | per operation: preferred and supported devices, estimated cost weight   |
 | `summary.md`                  | generated from the files above                                          |
 
-Weights and `.mlpackage` files stay in `.cache/`. `ops` reuses a cached conversion only if its
-revision and package hash still match, and records which run converted it.
+Weights and `.mlpackage` files stay in `.cache/`. `ops` reuses a cached conversion, failed ones
+included, only if the revision, package hash, bench source, package versions, Python, macOS build
+and seed all match, and records which run converted it.
+
+## Comparing runs
+
+Core ML writes new identifiers into each `.mlpackage`, so `package_sha256` differs between two
+conversions of the same model. On the same machine, OS and lock, these should match across runs:
+`revision` and file hashes, `status`, `mil_ops`, `const_count`, `parity`, and each plan's
+`operations`. Timings, run ids and `package_sha256` need not.
 
 ## Reading the results
 

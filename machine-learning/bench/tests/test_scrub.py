@@ -31,3 +31,19 @@ def test_scrubs_nested_structures_and_keys():
     out = make()({"/Users/jdoe/a": ["jdoe", 1, None, {"p": "/Users/jdoe/code/repo"}]})
     assert "jdoe" not in json.dumps(out)
     assert out["~/a"][3]["p"] == "<repo>"
+
+
+def test_volume_names_and_private_tmp_paths_are_removed():
+    s = make()
+    assert s("/Volumes/Jane Backup/cache/x.bin") == "<volume>/cache/x.bin"
+    assert s("/Volumes/Jane Backup") == "<volume>"
+    assert s('open "/private/tmp/claude-501/s/1/run"') == 'open "<tmp>"'
+    assert s("--results-dir=/tmp/jane/out") == "--results-dir=<tmp>"
+    assert s("machine-learning/tmp/x") == "machine-learning/tmp/x"
+
+
+def test_home_names_with_spaces():
+    s = make()
+    assert s('File "/Users/Jane Q Doe/lib/a.py"') == 'File "~/lib/a.py"'
+    assert s("/Users/Jane Q Doe") == "~"
+    assert s(["--cache-dir", "/Users/Jane Doe"]) == ["--cache-dir", "~"]

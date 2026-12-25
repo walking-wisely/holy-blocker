@@ -551,9 +551,9 @@ from this package's `pyproject.toml`, which leaves torch unpinned.
 
 **Observed** in
 [run `20261225T163002Z-796edc4`](../../../machine-learning/bench/results/20261225T163002Z-796edc4/summary.md):
-all four variants convert. The plan puts every operation of both fp16 variants on the accelerator
-under `CPU_AND_GPU` and `CPU_AND_NE`, and of both fp32 variants on the GPU. It reports no fp32
-operation as supported on the Neural Engine.
+all four variants convert. The plan puts every non-constant operation of both fp16 variants on the
+accelerator under `CPU_AND_GPU` and `CPU_AND_NE`, and of both fp32 variants on the GPU. It reports no
+non-constant fp32 operation as supported on the Neural Engine.
 
 #### Reference documents
 

@@ -21,6 +21,36 @@ def _pct(weight: float) -> str:
     return f"{100 * weight:.2f}%"
 
 
+def _versions(manifest: dict) -> str:
+    packages = manifest["packages"]
+    listed = [f"{n} {packages.get(n, '-')}" for n in ("torch", "coremltools", "numpy")]
+    return ", ".join([*listed, f"Python {manifest.get('python', '-')}", f"uv {manifest.get('uv') or '-'}"])
+
+
+def _attention_cost_note(plans: list[dict]) -> list[str]:
+    spread = {}
+    for label, kinds in (
+        ("fused", {"scaled_dot_product_attention"}),
+        ("decomposed", {"matmul", "softmax"}),
+    ):
+        shares = [
+            sum(o["cost_weight"] or 0 for o in p["operations"] if o["op"].rsplit(".", 1)[-1] in kinds)
+            for p in plans
+            if p["variant"].endswith(label)
+        ]
+        if shares:
+            spread[label] = f"{_pct(min(shares))} to {_pct(max(shares))}"
+    if len(spread) < 2:
+        return []
+    return [
+        "Cost weights are not comparable between fused and decomposed variants: "
+        f"`scaled_dot_product_attention` is weighted {spread['fused']} across these plans, and the "
+        f"same attention written as `matmul` and `softmax` {spread['decomposed']}. The fused weight "
+        "appears to under-count the work.",
+        "",
+    ]
+
+
 def _header(manifest: dict) -> list[str]:
     git, model = manifest["git"], manifest["model"]
     return [
@@ -29,6 +59,8 @@ def _header(manifest: dict) -> list[str]:
         "Generated from the raw JSON files in this folder.",
         "",
         f"- code: `{git['commit']}`{' (dirty tree)' if git['dirty'] else ''}",
+        f"- bench source sha256: `{manifest.get('source_sha256', '-')}`",
+        f"- versions: {_versions(manifest)}",
         f"- machine: {manifest['chip']}, macOS {manifest['macos']['version']} "
         f"({manifest['macos']['build']}), {manifest['xcode']}",
         f"- power: {manifest['power']['source']}, low power mode {manifest['power']['low_power_mode']}",
@@ -76,18 +108,20 @@ def _conversion(records: list[dict]) -> list[str]:
 def _placement(records: list[dict], plans: list[dict]) -> list[str]:
     mil = {r["variant"]: r.get("mil_ops", []) for r in records}
     summaries = [
-        (p["variant"], p["compute_units"], summarize_plan(p["operations"], mil[p["variant"]], COMPUTE_UNITS[p["compute_units"]]))
+        (p["variant"], p["compute_units"], summarize_plan(p["operations"], mil.get(p["variant"], []), COMPUTE_UNITS[p["compute_units"]]))
         for p in plans
     ]
     lines = [
         "## Operation placement",
         "",
         "`MLComputePlan` is a prediction of where Core ML would run each operation, not an "
-        "observation of what ran. Cost is its estimated relative weight, not a time.",
+        "observation of what ran. Cost is its estimated relative weight, not a time. The table "
+        "counts every non-constant operation.",
         "",
     ]
+    lines += _attention_cost_note(plans)
     lines += _table(
-        ["variant", "compute units", "ops", "preferred on accelerator", "off, but supported",
+        ["variant", "compute units", "non-constant ops", "preferred on accelerator", "off, but supported",
          "off, unsupported", "no prediction", "unattributed"],
         [
             [variant, units, s["operations"]]

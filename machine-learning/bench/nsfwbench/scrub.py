@@ -5,7 +5,11 @@ import socket
 import subprocess
 from pathlib import Path
 
-HOME_RE = re.compile(r"/Users/[^/\s'\":]+")
+# A name may hold spaces, so prefer everything up to the next slash, quote or line end.
+_NAME = r"""(?:[^/'"\n:]+(?=/|['"\n]|$)|[^/\s'":]+)"""
+HOME_RE = re.compile("/Users/" + _NAME)
+VOLUME_RE = re.compile("/Volumes/" + _NAME)
+PRIVATE_TMP_RE = re.compile(r"""(?<![\w.<>~-])(?:/private)?/tmp(?:/[^/\s'"]+)+""")
 TMP_RE = re.compile(r"(?:/private)?/var/folders/[^/\s'\"]+/[^/\s'\"]+/[A-Z0-9]\b")
 
 
@@ -29,7 +33,13 @@ class Scrubber:
     def _text(self, text: str) -> str:
         for path, repl in self.paths:
             text = text.replace(path, repl)
-        text = TMP_RE.sub("<tmp>", HOME_RE.sub("~", text))
+        for pattern, repl in (
+            (HOME_RE, "~"),
+            (VOLUME_RE, "<volume>"),
+            (TMP_RE, "<tmp>"),
+            (PRIVATE_TMP_RE, "<tmp>"),
+        ):
+            text = pattern.sub(repl, text)
         for pattern, repl in self.names:
             text = pattern.sub(repl, text)
         return text
