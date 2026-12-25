@@ -229,4 +229,16 @@ private func temporaryLog() throws -> URL {
 
     #expect(try String(contentsOf: file, encoding: .utf8) == "ghi\n")
 }
+
+@Test(arguments: ["com.apple.screensaver.didstart", "com.apple.screensaver.didstop"])
+func aScreenSaverChangeIsPassedOn(_ name: String) {
+    #expect(ScreenSaverWatch.names.map(\.rawValue).contains(name))
+    let kept = store()
+    kept.observe(frame: frame(), outcome: .block(score: 0.9), stats: stats(box: box))
+    let watch = ScreenSaverWatch { kept.discard() }
+
+    watch.screenSaverChanged(Notification(name: Notification.Name(name)))
+
+    #expect(kept.current == nil)
+}
 #endif

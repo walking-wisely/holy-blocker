@@ -96,4 +96,32 @@ public struct CappedLog: Sendable {
         try? handle.write(contentsOf: data)
     }
 }
+
+/// Says when the screen saver starts or stops, which a screen that does not lock reports no other
+/// way. Any process of the user can post these, so act on them only by forgetting.
+public final class ScreenSaverWatch: NSObject {
+    /// Posted by loginwindow and not documented by Apple.
+    public static let names = [
+        Notification.Name("com.apple.screensaver.didstart"),
+        Notification.Name("com.apple.screensaver.didstop"),
+    ]
+
+    private let onChange: () -> Void
+
+    public init(onChange: @escaping () -> Void) {
+        self.onChange = onChange
+        super.init()
+        // By default delivery waits until the application is active, which an agent rarely is.
+        // See https://developer.apple.com/documentation/foundation/distributednotificationcenter/suspensionbehavior.
+        for name in Self.names {
+            DistributedNotificationCenter.default().addObserver(
+                self, selector: #selector(screenSaverChanged), name: name, object: nil,
+                suspensionBehavior: .deliverImmediately)
+        }
+    }
+
+    @objc func screenSaverChanged(_ notification: Notification) {
+        onChange()
+    }
+}
 #endif

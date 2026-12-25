@@ -248,6 +248,7 @@ final class AgentRenderLoop {
     private var screenState = ScreenState()
     #if HOLY_BLOCKER_DEV_BUILD
     private var lastBlocks: LastBlockStore?
+    private var screenSaver: ScreenSaverWatch?
     private lazy var review = ReviewWindow { [weak self] in self?.reviewClosed() }
     #endif
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
@@ -321,6 +322,7 @@ final class AgentRenderLoop {
             let store = LastBlockStore { line in record.append(line) }
             imageScanner.witness = store
             self.lastBlocks = store
+            self.screenSaver = ScreenSaverWatch { store.discard() }
             signal(SIGUSR1) { _ in showRequested = 1 }
             print("show: ready")
         }
