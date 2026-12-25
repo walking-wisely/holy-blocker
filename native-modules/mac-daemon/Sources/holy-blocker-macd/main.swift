@@ -487,6 +487,8 @@ final class AgentRenderLoop {
     }
 
     func shutdown() {
+        // `terminate` exits the process, so nothing after `run()` is printed.
+        print("agent stopping")
         overlay.stop()
         Task { try? await capture.stop() }
         NSApplication.shared.terminate(nil)

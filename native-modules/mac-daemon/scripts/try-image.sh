@@ -14,10 +14,13 @@ cd "$(dirname "$0")/.."
 OUTPUT="$PWD/.build/try"
 APP="$OUTPUT/HolyBlockerDaemonDev.app"
 AGENT="$APP/Contents/MacOS/holy-blocker-macd agent --try-image"
+# The whole command line and nothing else, so that stopping cannot reach another process that
+# merely mentions this one.
+PATTERN="^$(printf '%s' "$AGENT" | sed 's/[][\.*^$+?(){}|]/\\&/g')\$"
 LOG="$OUTPUT/try-image.log"
 
 stop() {
-    pkill -f "$AGENT" || true
+    pkill -f "$PATTERN" || true
 }
 
 if [[ "${1:-}" == "stop" ]]; then
@@ -25,7 +28,7 @@ if [[ "${1:-}" == "stop" ]]; then
     exit 0
 fi
 
-if pgrep -f "$AGENT" >/dev/null; then
+if pgrep -f "$PATTERN" >/dev/null; then
     echo "try-image.sh: already running; stop it with: $0 stop" >&2
     exit 1
 fi
@@ -62,5 +65,12 @@ echo "stop: Ctrl-C here, or $PWD/scripts/try-image.sh stop"
 tail -n +1 -f "$LOG" &
 TAIL=$!
 sleep 3
-while pgrep -f "$AGENT" >/dev/null; do sleep 1; done
+while pgrep -f "$PATTERN" >/dev/null; do sleep 1; done
 sleep 1
+# The agent says so when it was asked to stop, or lacked the grant. Anything else is a death.
+if grep -qE '^(agent stopping|screen recording is not granted)' "$LOG"; then
+    echo "try-image.sh: the agent has exited; nothing is being scanned"
+else
+    echo "try-image.sh: THE AGENT DIED; nothing is being scanned (log: $LOG)" >&2
+    exit 1
+fi
