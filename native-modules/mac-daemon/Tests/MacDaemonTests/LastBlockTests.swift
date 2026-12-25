@@ -171,4 +171,33 @@ private final class Opened {
     #expect(opened.presented.first === opened.presented.last)
     #expect(opened.closes == 0)
 }
+
+private final class Clock: @unchecked Sendable {
+    var now = at(0)
+}
+
+@Test func aKeptBlockIsDiscardedAfterTenMinutes() {
+    let clock = Clock()
+    let kept = LastBlockStore(now: { clock.now }) { _ in }
+    kept.observe(frame: frame(), outcome: .block(score: 0.9), stats: stats(box: box))
+
+    clock.now = at(599)
+    kept.expire()
+    #expect(kept.current != nil)
+    clock.now = at(600)
+    kept.expire()
+    clock.now = at(0)
+
+    #expect(kept.current == nil)
+}
+
+@Test func anExpiredBlockIsNotHandedOut() {
+    let clock = Clock()
+    let kept = LastBlockStore(now: { clock.now }) { _ in }
+    kept.observe(frame: frame(), outcome: .block(score: 0.9), stats: stats(box: box))
+
+    clock.now = at(600)
+
+    #expect(kept.current == nil)
+}
 #endif

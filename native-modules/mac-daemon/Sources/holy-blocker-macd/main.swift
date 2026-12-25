@@ -329,6 +329,7 @@ final class AgentRenderLoop {
     #if HOLY_BLOCKER_DEV_BUILD
     /// Opens the kept block when asked, and closes the window once the block is discarded.
     func reviewTick() {
+        lastBlocks?.expire()
         if showRequested != 0 {
             showRequested = 0
             if let block = lastBlocks?.current {
