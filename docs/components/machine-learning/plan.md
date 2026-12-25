@@ -545,6 +545,13 @@ testpaths = ["tests"]
 6. `export_tflite.py` — implement TFLite export; add `tests/test_export.py` coverage for the TFLite path using a tiny synthetic model.
   <!-- step: machine-learning.export-tflite -->
 
+7. A locked script that fetches the pinned Freepik revision, checks every file hash, converts it to
+   the fp16 Core ML model, compares its probabilities with PyTorch on a synthetic input, fails above a
+   stated tolerance, and writes the model and both MIT notices under `data/models/`. It reuses
+   `machine-learning/bench`. Decision:
+   [freepik-image-model](../../decisions/freepik-image-model.md), Proposed.
+  <!-- step: machine-learning.export-freepik -->
+
 ## Notes for whoever builds this
 
 TFLite conversion should go through `litert-torch` (the renamed successor to
