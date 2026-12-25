@@ -14,6 +14,8 @@ Python evaluation and export pipeline for the frozen image backbone that `image-
 
 - [`plan.md`](plan.md) — Corpus decision, baseline evaluation, modules, build order
 - [`steps/`](steps/) — Step ledger, one file per step
+- [`inference-optimization.md`](inference-optimization.md) — Cost of one classifier scan, and what
+  to try next
 
 ## Read for
 
