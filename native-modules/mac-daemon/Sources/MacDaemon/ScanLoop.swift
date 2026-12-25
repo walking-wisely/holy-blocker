@@ -133,6 +133,7 @@ public final class ScanLoop {
 
     private var mode: ProtectionMode
     private var eligibility: SurfaceEligibility
+    private var screenCaptureAllowed = true
 
     /// Set by `signalEvent`, cleared once the debounce window has elapsed with no further event —
     /// trailing-edge debounce, so only the last event in a burst resolves.
@@ -178,7 +179,19 @@ public final class ScanLoop {
     }
 
     public func setEligibility(_ eligibility: SurfaceEligibility) {
+        if self.eligibility.isEligible && !eligibility.isEligible { imageScanner.reset() }
         self.eligibility = eligibility
+    }
+
+    /// Whether the Screen Recording grant is held. Without it the stream keeps handing back its
+    /// last frame, so the image path stops; the text path does not read frames and carries on.
+    public func setScreenCaptureAllowed(_ allowed: Bool) {
+        if screenCaptureAllowed && !allowed { imageScanner.reset() }
+        screenCaptureAllowed = allowed
+    }
+
+    public func displayChanged() {
+        imageScanner.reset()
     }
 
     /// Register a fast-wakeup event from `EventHooks` (foreground change, window move/resize,
@@ -197,8 +210,8 @@ public final class ScanLoop {
         guard eligibility.isEligible else { return [] }
 
         // An empty frame means no capture (no Screen Recording grant at launch, or a stream that has
-        // not delivered yet). A grant revoked mid-run keeps returning the last frame instead. The image scanner needs pixels and is skipped; the text scanner reads the
-        // AX tree, not the frame, and keeps running.
+        // not delivered yet). The image scanner needs pixels and is skipped; the text scanner reads
+        // the AX tree, not the frame, and keeps running.
         let frame = capture.currentFrame()
 
         // Resolve any pending debounced event exactly once, on the first tick at or after the
@@ -211,7 +224,7 @@ public final class ScanLoop {
 
         var verdicts: [ScanVerdict] = []
 
-        if !frame.isEmpty, shouldRunImageClassifier(now: now) {
+        if screenCaptureAllowed, !frame.isEmpty, shouldRunImageClassifier(now: now) {
             lastImageScanAt = now
             let verdict = imageScanner.scan(frame)
             verdicts.append(applyProtectionMode(mode, to: verdict))

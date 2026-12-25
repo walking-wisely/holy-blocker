@@ -819,11 +819,14 @@ Decision: [freepik-image-model](../../decisions/freepik-image-model.md). Needs
 
 ### Bundle the model <!-- step: mac-daemon.freepik-bundle -->
 
-`bundle` compiles the converted model with `coremlcompiler`, seals it in `Resources` with the MIT
+~~`bundle` compiles the converted model with `coremlcompiler`, seals it in `Resources` with the MIT
 notices and a manifest naming the revision, geometry, thresholds (0.5 each, provisional) and compute unit (Neural Engine), and drops
 `baseline-v0.onnx`. A release build reads thresholds only from the manifest. A missing or unreadable
 manifest or model leaves image scanning off with the reason in the status line. The load happens off
-the main thread.
+the main thread.~~ **Done.** The manifest is `native-modules/mac-daemon/image-model.json`; the
+bundle refuses a model built from another revision than it names. The agent forgets remembered
+scores when the display sleeps, the session is switched out or locked, the display changes, or the
+Screen Recording grant goes. The signed bundle was verified; the running agent was not observed.
 
 ### Demo <!-- step: mac-daemon.freepik-demo -->
 

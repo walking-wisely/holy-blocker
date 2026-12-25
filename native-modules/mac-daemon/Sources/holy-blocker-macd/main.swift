@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ImageSandboxFFI
 import MacDaemon
 
 // Line-buffer stdout. When `run` has its output captured to a log file, the default block
@@ -28,9 +29,9 @@ let usage = """
       ax-text [delay] [no-manual]       read the frontmost window's AX text (default delay: 3s;
                                         no-manual skips Chromium's AXManualAccessibility opt-in)
       overlay [seconds] [passive]       cover every screen with a real overlay window
-      image-scan <model.onnx> <sexy-threshold> <explicit-threshold> [size]
-                                        classify a synthetic frame with the real ONNX model
-      bundle <output-dir> [identity] [ffi-lib-dir] [model] [blocklist-dir] [blocklist-key-dir]
+      image-scan <model.mlmodelc> <sexy-threshold> <explicit-threshold> [size]
+                                        classify a synthetic frame with the real model
+      bundle <output-dir> [identity] [ffi-lib-dir] [model-dir] [blocklist-dir] [blocklist-key-dir]
                                         assemble and sign HolyBlockerDaemon.app (default: ad-hoc);
                                         HOLY_BLOCKER_BUNDLE_FLAVOR=development builds HolyBlockerDaemonDev.app
       bundle-status                     report our own bundle and whether its grants will last
@@ -48,13 +49,8 @@ let usage = """
       HOLY_BLOCKER_ALLOW_NO_BLOCKLIST   set to 1 to let `bundle` assemble without a signed domain
                                         list and `run` route traffic without one; without it both
                                         refuse. Development only
-      HOLY_BLOCKER_IMAGE_THRESHOLD      explicit score at or above which an image is blocked;
-                                        required to enable image scanning, no built-in default —
-                                        unset or unparseable degrades to allow-everything, the
-                                        same as a missing model
-      HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD sexy score at or above which an image warns; required
-                                        alongside HOLY_BLOCKER_IMAGE_THRESHOLD to enable image
-                                        scanning at all — see that variable
+      HOLY_BLOCKER_IMAGE_THRESHOLD      development build only: replaces the explicit threshold
+      HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD sealed in the bundle's manifest, or the sexy one
     """
 
 let runningIdentity = BundleIdentity.running(bundleIdentifier: Bundle.main.bundleIdentifier)
@@ -63,16 +59,12 @@ let stateDirectory = URL(
         ?? runningIdentity.stateDirectoryPath)
 let snapshotPath = stateDirectory.appendingPathComponent("proxy-snapshot.json")
 
-/// A threshold belongs to a model *and* a geometry, so there is no value this binary can supply
-/// on its own — the operator must calibrate one for the bundled model and configure it here.
-/// `nil` (unset or unparseable) degrades image scanning off, the same path a missing model takes.
-let imageThreshold: Float? =
-    ProcessInfo.processInfo.environment["HOLY_BLOCKER_IMAGE_THRESHOLD"].flatMap(Float.init)
-
-/// The `sexy`-tier counterpart to `imageThreshold`. Both must be present for image scanning to
-/// turn on — see `AgentRenderLoop.init`.
-let imageSexyThreshold: Float? =
-    ProcessInfo.processInfo.environment["HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD"].flatMap(Float.init)
+/// Only a build compiled for development may replace the sealed thresholds.
+#if HOLY_BLOCKER_DEV_BUILD
+let imageThresholdsOverridable = true
+#else
+let imageThresholdsOverridable = false
+#endif
 
 let runner = SystemCommandRunner()
 
@@ -234,9 +226,11 @@ final class AgentRenderLoop {
     private let scanLoop: ScanLoop
     private let scanner: AccessibilityScanner
     private let imageScanner: ImageScanner
-    /// What the image path is actually doing, for the state line. Resolved once at construction:
-    /// "no model on disk" and "a model that scores nothing" look identical from the verdict alone.
-    private let imagePathStatus: String
+    /// Why the image path is off, when nothing was there to load.
+    private let imagePathOff: String?
+    private let model: DeferredImageClassifier?
+    private var screenState = ScreenState()
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private let overlay: OverlayController
     private let suppressor = WindowSuppressor()
 
@@ -253,38 +247,36 @@ final class AgentRenderLoop {
         let scanner = AccessibilityScanner(probe: SystemAXProbe(), policy: RealPolicyEngine())
         self.scanner = scanner
 
-        // The model is sealed inside the bundle. A missing or unloadable model, or a missing
-        // threshold, degrades the image path to allow-everything rather than taking the daemon
-        // down — the text path is independent of it and must keep running. Which of the four
-        // happened is reported, because a silently disabled classifier is indistinguishable from a
-        // clean screen.
-        let modelURL = Bundle.main.url(
-            forResource: AppBundle.classifierModelName, withExtension: nil)
+        // A missing or unloadable model degrades the image path to allow-everything rather than
+        // taking the daemon down: the text path is independent of it and must keep running. Which
+        // happened is reported, because a silently disabled classifier is indistinguishable from
+        // a clean screen.
+        let queue = BackgroundClassificationQueue()
         let classifier: ImageClassifying
-        if let modelURL, let sexyThreshold = imageSexyThreshold,
-            let explicitThreshold = imageThreshold
+        switch ImageModel.resolve(
+            resources: Bundle.main.resourceURL, inputSize: modelInputSize(),
+            environment: ProcessInfo.processInfo.environment,
+            allowOverride: imageThresholdsOverridable)
         {
-            do {
-                let loaded = try RealImageClassifier(
-                    modelPath: modelURL.path, sexyThreshold: sexyThreshold,
-                    explicitThreshold: explicitThreshold)
-                classifier = loaded
-                self.imagePathStatus =
-                    "on (sexy threshold \(loaded.sexyThreshold), explicit threshold \(loaded.threshold))"
-            } catch {
-                classifier = RealImageClassifier.disabled()
-                self.imagePathStatus = "off (model failed to load: \(error))"
+        case .ready(let settings):
+            let deferred = DeferredImageClassifier(dispatcher: queue) {
+                try RealImageClassifier(
+                    modelPath: settings.model.path, sexyThreshold: settings.sexyThreshold,
+                    explicitThreshold: settings.explicitThreshold,
+                    computeUnit: settings.computeUnit)
             }
-        } else {
+            classifier = deferred
+            self.model = deferred
+            self.imagePathOff = nil
+            print(
+                "image thresholds: sexy \(settings.sexyThreshold), explicit \(settings.explicitThreshold)"
+            )
+        case .off(let reason):
             classifier = RealImageClassifier.disabled()
-            self.imagePathStatus =
-                modelURL == nil
-                ? "off (no \(AppBundle.classifierModelName) in bundle)"
-                : imageThreshold == nil
-                    ? "off (HOLY_BLOCKER_IMAGE_THRESHOLD not set)"
-                    : "off (HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD not set)"
+            self.model = nil
+            self.imagePathOff = reason
         }
-        let imageScanner = ImageScanner(classifier: classifier)
+        let imageScanner = ImageScanner(classifier: classifier, dispatcher: queue)
         self.imageScanner = imageScanner
 
         self.scanLoop = ScanLoop(
@@ -297,10 +289,54 @@ final class AgentRenderLoop {
     func start() {
         AppLifecycle.configureAccessoryApp()
         overlay.start()
+        watchScreenState()
+    }
+
+    private var imagePathStatus: String {
+        switch model?.status {
+        case .on: return "on"
+        case .loading: return "loading"
+        case .off(let reason): return "off (\(reason))"
+        case nil: return "off (\(imagePathOff ?? "no model"))"
+        }
+    }
+
+    private func watchScreenState() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        let events: [(NotificationCenter, Notification.Name, ScreenState.Event)] = [
+            (workspace, NSWorkspace.screensDidSleepNotification, .displaySlept),
+            (workspace, NSWorkspace.screensDidWakeNotification, .displayWoke),
+            (workspace, NSWorkspace.sessionDidResignActiveNotification, .sessionResigned),
+            (workspace, NSWorkspace.sessionDidBecomeActiveNotification, .sessionActivated),
+        ]
+        for (center, name, event) in events {
+            let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.apply(event)
+                }
+            }
+            observers.append((center, token))
+        }
+        let token = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scanLoop.displayChanged() }
+        }
+        observers.append((NotificationCenter.default, token))
+    }
+
+    private func apply(_ event: ScreenState.Event) {
+        screenState.receive(event)
+        scanLoop.setEligibility(screenState.eligibility)
     }
 
     /// Ticks the scan loop, then drives the overlay off whatever it decided.
     func scanTick() {
+        // Asked rather than listened for: the lock notification is a distributed one, which any
+        // process of the user can post, and acting on it would let them stop the scanning.
+        // The key is not in any public header.
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        apply(session?["CGSSessionScreenIsLocked"] as? Bool == true ? .screenLocked : .screenUnlocked)
         scanLoop.tick(now: Date())
         let intent = overlayIntent(forVerdict: scanLoop.lastVerdict)
         overlay.apply(intent: intent)
@@ -360,6 +396,9 @@ final class AgentRenderLoop {
                 + "  dropped: \(tally.noImageBuffer) no-buffer / \(tally.noBaseAddress) no-base / \(tally.emptyAfterDepad) depad"
                 + "  geometry: \(tally.lastGeometry)"
                 + "  classified: \(imageScanner.completedClassifications)"
+                + (imageScanner.lastScanDuration.map {
+                    String(format: " (last %.0f ms)", $0 * 1000)
+                } ?? "")
         )
     }
 
@@ -383,6 +422,9 @@ final class AgentRenderLoop {
     func tamperTick() {
         guard let events = try? gate.poll() else { return }
         for event in events { print("tamper: \(event)") }
+        if let snapshot = gate.lastSnapshot {
+            scanLoop.setScreenCaptureAllowed(snapshot.screenRecording == .granted)
+        }
     }
 
     func shutdown() {
@@ -434,7 +476,7 @@ func runRenderLoop(gate: PermissionGate, capture: SCShareableContentCapture) thr
 /// Deliberately *not* driven by `ScreenCaptureKit`: a binary launched from a shell has no Screen
 /// Recording grant, so a capture-driven verb would fail before reaching the classifier and prove
 /// nothing about it. A frame built in memory exercises the whole path that is actually new here —
-/// the dylib loads, the model loads from disk, Swift hands over a BGRA buffer, ONNX runs, a score
+/// the dylib loads, the model loads from disk, Swift hands over a BGRA buffer, Core ML runs, a score
 /// comes back — with no permission involved at all.
 ///
 /// What it does not check is what the model *says*: a flat colour is not content, and what the
@@ -664,7 +706,7 @@ do {
     case "image-scan":
         guard rest.count >= 3, let sexyThreshold = Float(rest[1]), let explicitThreshold = Float(rest[2])
         else {
-            fail("expected <model.onnx> <sexy-threshold> <explicit-threshold> [size]")
+            fail("expected <model.mlmodelc> <sexy-threshold> <explicit-threshold> [size]")
         }
         runImageScan(
             modelPath: rest[0], sexyThreshold: sexyThreshold, explicitThreshold: explicitThreshold,
@@ -705,21 +747,14 @@ do {
             libraries.append(candidate)
         }
 
-        // The classifier model. `rest[3]` overrides where it is taken from; the default is the
-        // repository's gitignored artifact directory, so a developer who has exported one gets it
-        // in the bundle without a flag. Absent, the daemon runs its text path and reports the
-        // image path as disabled — see `RealImageClassifier.disabled()`.
-        let modelSource =
-            rest.count > 3
-            ? URL(fileURLWithPath: rest[3])
-            : URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                .appendingPathComponent("../../data/models/\(AppBundle.classifierModelName)")
-                .standardizedFileURL
+        // The classifier model, as scripts/bundle.sh stages it in `rest[3]`. Absent, the daemon
+        // runs its text path and reports the image path as off.
         var resources: [URL] = []
-        if FileManager.default.fileExists(atPath: modelSource.path) {
-            resources.append(modelSource)
+        let modelStaging = rest.count > 3 ? URL(fileURLWithPath: rest[3]) : nil
+        if let modelStaging, FileManager.default.fileExists(atPath: modelStaging.path) {
+            resources = try ImageModel.bundleResources(from: modelStaging)
         } else {
-            print("warning: no classifier model at \(modelSource.path) — image scanning disabled")
+            print("warning: no classifier model — image scanning disabled")
         }
 
         try AppBundle.assemble(
@@ -810,11 +845,8 @@ do {
                 arguments: ["run", "/usr/local/bin/mitm-proxy", runningIdentity.stateDirectoryPath],
                 logPath: URL(fileURLWithPath: "/var/log/\(runningIdentity.daemonLogName)"))
         case "agent":
-            // The agent reads HOLY_BLOCKER_IMAGE_THRESHOLD/HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD from
-            // its own process environment, and a LaunchAgent's environment comes from its plist,
-            // not from the shell that generated it — so if the operator has them set when running
-            // this verb, bake them into the plist rather than silently dropping them and shipping
-            // an image-scanning-off job.
+            // A development build reads threshold overrides from its environment, and a
+            // LaunchAgent's environment comes from its plist, so bake in what is set here.
             var agentEnvironment: [String: String] = [:]
             for name in ["HOLY_BLOCKER_IMAGE_THRESHOLD", "HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD"] {
                 if let value = ProcessInfo.processInfo.environment[name] {

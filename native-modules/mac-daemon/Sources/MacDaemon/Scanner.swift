@@ -91,6 +91,12 @@ public struct ScanVerdict: Equatable, Sendable {
 /// implementations do the actual classification work.
 public protocol Scanner {
     func scan(_ frame: CapturedFrame) -> ScanVerdict
+    /// Forget what was on screen.
+    func reset()
+}
+
+extension Scanner {
+    public func reset() {}
 }
 
 /// Always allows, with no located regions. The only `Scanner` implementation until a real

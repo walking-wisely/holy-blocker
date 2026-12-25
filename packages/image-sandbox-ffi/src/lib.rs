@@ -225,6 +225,12 @@ impl ImageGuard {
             .into()
     }
 
+    /// Forget the scores remembered for regions of the screen, for when there is no longer a
+    /// screen to answer for: a lock, a sleep, a lost grant, another display.
+    pub fn reset_screen(&self) {
+        self.sandbox.reset_screen();
+    }
+
     /// The explicit-tier threshold this guard is operating at, so the caller
     /// can log the operating point beside a score rather than assuming one.
     pub fn threshold(&self) -> f32 {
