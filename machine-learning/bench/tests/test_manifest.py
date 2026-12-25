@@ -10,6 +10,7 @@ OUTPUTS = {
     ("xcodebuild", "-version"): "Xcode 27.3\nBuild version 27C47\n",
     ("pmset", "-g", "batt"): "Now drawing from 'AC Power'\n -InternalBattery-0 (id=123)\t97%;\n",
     ("pmset", "-g"): " sleep 1\n lowpowermode         0\n",
+    ("/bin/uv", "--version"): "uv 0.12.5 (210d1f678 2026-08-14 aarch64-apple-darwin)\n",
 }
 
 
@@ -31,6 +32,7 @@ def test_manifest_records_environment_and_model():
     m = build_manifest(
         run=run, repo="/r", argv=["all"], packages={"torch": "2.7.0"},
         lock_sha256="f" * 64, model={"revision": "r1"}, run_id="id",
+        source_sha256="s" * 64, python="3.13.15", uv="/bin/uv",
     )
     assert m["git"]["commit"] == "abc123"
     assert m["chip"] == "Apple M5"
@@ -40,16 +42,20 @@ def test_manifest_records_environment_and_model():
     assert m["packages"] == {"torch": "2.7.0"}
     assert m["model"] == {"revision": "r1"}
     assert m["arguments"] == ["all"]
+    assert m["source_sha256"] == "s" * 64
+    assert m["python"] == "3.13.15"
+    assert m["uv"] == "0.12.5"
     assert "123" not in str(m["power"])
 
 
-def test_missing_xcode_is_recorded_not_fatal():
-    def no_xcode(args, cwd=None):
-        if args[0] == "xcodebuild":
+def test_missing_tools_are_recorded_not_fatal():
+    def no_tools(args, cwd=None):
+        if args[0] in ("xcodebuild", "uv"):
             raise FileNotFoundError
         return run(args, cwd)
 
     m = build_manifest(
-        run=no_xcode, repo="/r", argv=[], packages={}, lock_sha256="", model={}, run_id="id"
+        run=no_tools, repo="/r", argv=[], packages={}, lock_sha256="", model={}, run_id="id",
+        source_sha256="", python="", uv="uv",
     )
-    assert m["xcode"] is None
+    assert m["xcode"] is None and m["uv"] is None

@@ -33,7 +33,27 @@ def _xcode(run) -> str | None:
     return f"{lines[0]} ({lines[1].removeprefix('Build version ')})"
 
 
-def build_manifest(*, run, repo, argv, packages, lock_sha256, model, run_id) -> dict:
+def _uv(run, uv: str) -> str | None:
+    try:
+        return run([uv, "--version"]).split()[1]
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return None
+
+
+def conversion_environment(manifest: dict, seed: int) -> dict:
+    """What a cached conversion must match to be reused."""
+    return {
+        "source_sha256": manifest["source_sha256"],
+        "packages": manifest["packages"],
+        "python": manifest["python"],
+        "macos_build": manifest["macos"]["build"],
+        "seed": seed,
+    }
+
+
+def build_manifest(
+    *, run, repo, argv, packages, lock_sha256, model, run_id, source_sha256, python, uv
+) -> dict:
     def out(*args):
         return run(list(args)).strip()
 
@@ -45,6 +65,9 @@ def build_manifest(*, run, repo, argv, packages, lock_sha256, model, run_id) -> 
         "macos": {"version": out("sw_vers", "-productVersion"), "build": out("sw_vers", "-buildVersion")},
         "xcode": _xcode(run),
         "power": power_source(run),
+        "source_sha256": source_sha256,
+        "python": python,
+        "uv": _uv(run, uv),
         "packages": packages,
         "lock_sha256": lock_sha256,
         "model": model,

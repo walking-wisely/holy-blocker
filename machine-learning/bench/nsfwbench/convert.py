@@ -123,7 +123,8 @@ def _convert_one(cache: Path, package: Path, precision: str, attention: str, x, 
     }
 
 
-def convert(cache: Path, variants: list[str], seed: int, run_id: str, scrub):
+def convert(cache: Path, variants: list[str], environment: dict, run_id: str, scrub):
+    seed = environment["seed"]
     models = cache / "models"
     models.mkdir(parents=True, exist_ok=True)
     x = synthetic_input(seed)
@@ -138,6 +139,7 @@ def convert(cache: Path, variants: list[str], seed: int, run_id: str, scrub):
             "attention": attention,
             "revision": REVISION,
             "seed": seed,
+            "environment": environment,
             "deployment_target": "macOS15",
             "converted_in_run": run_id,
             "workarounds": _workarounds(),

@@ -15,13 +15,21 @@ def record_converted(models: Path, variant: str, record: dict) -> dict:
     return record
 
 
-def load_converted(models: Path, variant: str, revision: str) -> tuple[dict, Path | None]:
+def load_converted(
+    models: Path, variant: str, revision: str, environment: dict
+) -> tuple[dict, Path | None]:
     sidecar = models / f"{variant}.json"
     if not sidecar.is_file():
         raise StaleModel(f"{variant}: nothing cached, run the convert stage")
     record = json.loads(sidecar.read_text())
     if record["revision"] != revision:
         raise StaleModel(f"{variant}: cached from revision {record['revision']}, pinned {revision}")
+    cached = record.get("environment")
+    if cached is None:
+        raise StaleModel(f"{variant}: cached without its environment, run the convert stage")
+    changed = sorted(k for k in environment.keys() | cached.keys() if environment.get(k) != cached.get(k))
+    if changed:
+        raise StaleModel(f"{variant}: converted with a different {', '.join(changed)}, run the convert stage")
     if record["status"] != "converted":
         return record, None
     package = models / f"{variant}.mlpackage"

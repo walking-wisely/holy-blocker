@@ -18,6 +18,13 @@ def sha256_tree(root: Path) -> str:
     return digest.hexdigest()
 
 
+def sha256_sources(root: Path) -> str:
+    digest = hashlib.sha256()
+    for path in [root / "bench.py", *sorted((root / "nsfwbench").rglob("*.py"))]:
+        digest.update(f"{path.relative_to(root).as_posix()}\0{sha256_file(path)}\n".encode())
+    return digest.hexdigest()
+
+
 def verify_files(directory: Path, pins: dict[str, str]) -> dict[str, str]:
     if not pins:
         raise ValueError("no pinned hashes")
