@@ -67,8 +67,12 @@ public final class ReviewWindow: NSObject, NSWindowDelegate {
         return window
     }
 
+    /// An open window is brought forward as it is: closing it would discard the block.
     public func show(_ block: LastBlock) {
-        close()
+        if let window {
+            present(window)
+            return
+        }
         let window = Self.makeWindow()
         window.contentView = ReviewView(block: block)
         window.delegate = self

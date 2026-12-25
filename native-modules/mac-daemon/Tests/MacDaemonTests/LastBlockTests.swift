@@ -160,4 +160,15 @@ private final class Opened {
     #expect(!opened.review.isOpen)
     #expect(opened.closes == 1)
 }
+
+@MainActor @Test func showingAgainBringsTheOpenWindowForward() {
+    let opened = Opened()
+    opened.show()
+
+    opened.show()
+
+    #expect(opened.presented.count == 2)
+    #expect(opened.presented.first === opened.presented.last)
+    #expect(opened.closes == 0)
+}
 #endif
