@@ -125,3 +125,15 @@ def test_a_picture_that_fits_one_view_is_not_resolved_by_parts():
     truth = {"a": screen(pictures=[(0, 0, 200, 100)])}
     halves = [[0, 0, 100, 100], [100, 0, 100, 100]]
     assert evaluate(truth, {"a": halves})["recall"]["resolved"] == 0.0
+
+
+def test_resolved_is_split_by_the_model_floor():
+    truth = {"a": screen(pictures=[(0, 0, 40, 40), (500, 500, 200, 200)])}
+    report = evaluate(truth, {"a": [[0, 0, 40, 40]]})
+    assert report["resolved_by_floor"]["under_floor"] == {
+        "covered": 1.0,
+        "found": 1.0,
+        "resolved": 1.0,
+        "pictures": 1,
+    }
+    assert report["resolved_by_floor"]["floor_and_up"]["resolved"] == 0.0

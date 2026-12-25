@@ -1,7 +1,10 @@
 //! Runs the region finder over generated screens and writes the boxes the classifier would be
 //! given, for `holy-screens evaluate`.
 //!
-//! `cargo run --release --example screen_boxes -- <screens dir> <predictions.json> [input size]`
+//! `cargo run --release --example screen_boxes -- <screens dir> <predictions.json> [input size]
+//! [--fixed-tiles]`
+//!
+//! `--fixed-tiles` writes the windows the whole-frame pass sees instead, as the baseline.
 //!
 //! Model passes per screen go to `<predictions.json>.passes`.
 
@@ -10,8 +13,10 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use image::RgbImage;
 use image_sandbox::gate::is_flat;
-use image_sandbox::regions::{admissible_parts, find, share_crops};
+use image_sandbox::preprocess::tile_starts;
+use image_sandbox::regions::{Rect, admissible_parts, find, share_crops};
 use image_sandbox::{ClassifyResult, Gate, GateConfig, PreprocessConfig, preprocess_tiles};
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -27,7 +32,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     paths.sort();
 
     let mut preprocess = PreprocessConfig::default();
-    if let Some(size) = std::env::args().nth(3) {
+    let fixed = std::env::args().any(|a| a == "--fixed-tiles");
+    if let Some(size) = std::env::args().nth(3).filter(|a| !a.starts_with("--")) {
         preprocess.input_size = size.parse()?;
     }
     let mut per_screen = String::from("{");
@@ -55,7 +61,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             .file_stem()
             .and_then(|s| s.to_str())
             .ok_or("bad name")?;
-        let list: Vec<String> = boxes
+        let views = if fixed {
+            fixed_tiles(&frame)
+        } else {
+            boxes.clone()
+        };
+        let list: Vec<String> = views
             .iter()
             .map(|b| format!("[{},{},{},{}]", b.x, b.y, b.width, b.height))
             .collect();
@@ -84,14 +95,14 @@ fn main() -> Result<(), Box<dyn Error>> {
                 })
             },
         );
+        // The first scan counts a crop of the whole frame as the whole-frame pass, and later
+        // changed frames pay for it as a region.
+        let full = Rect::new(0, 0, frame.width(), frame.height());
+        let regions = calls - if boxes.contains(&full) { 0 } else { whole };
         let separator = if per_screen.len() > 1 { "," } else { "" };
-        write!(
-            per_screen,
-            "{separator}\n\"{id}\":[{},{whole}]",
-            calls - whole
-        )?;
+        write!(per_screen, "{separator}\n\"{id}\":[{regions},{whole}]")?;
         today.push(whole);
-        gated.push(calls - whole);
+        gated.push(regions);
         boxes_total.push(boxes.len());
     }
     predictions.push_str("\n}\n");
@@ -113,6 +124,21 @@ fn main() -> Result<(), Box<dyn Error>> {
         millis[millis.len() - 1]
     );
     Ok(())
+}
+
+fn fixed_tiles(frame: &RgbImage) -> Vec<Rect> {
+    let (width, height) = frame.dimensions();
+    let side = width.min(height);
+    tile_starts(width.max(height), side, side / 2)
+        .into_iter()
+        .map(|start| {
+            if width >= height {
+                Rect::new(start, 0, side, side)
+            } else {
+                Rect::new(0, start, side, side)
+            }
+        })
+        .collect()
 }
 
 fn summary(label: &str, values: &[usize]) {

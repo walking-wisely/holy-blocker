@@ -61,6 +61,8 @@ def evaluate(
                 "found": any(iou(b, tuple(picture["box"])) >= min_iou for b in boxes),
                 "resolved": _resolved(picture["box"], visible, boxes, cover, input_size),
                 "size": size_bucket(picture["box"]),
+                # A picture under the floor can only be enlarged, which adds no detail.
+                "floor": "floor_and_up" if min(picture["box"][2:]) >= SIZE_FLOOR else "under_floor",
                 "tags": picture["tags"],
                 "layout": truth["layout"],
             }
@@ -90,6 +92,7 @@ def evaluate(
     return {
         "screens": len(truths),
         "recall": _recall(hits),
+        "resolved_by_floor": _grouped(hits, lambda h: [h["floor"]]),
         "recall_by_size": _grouped(hits, lambda h: [h["size"]]),
         "recall_by_tag": _grouped(hits, lambda h: h["tags"]),
         "recall_by_layout": _grouped(hits, lambda h: [h["layout"]]),
