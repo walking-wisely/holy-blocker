@@ -89,3 +89,67 @@ def test_latency_without_counters(tmp_path):
     write(tmp_path / "latency.json", latency({"status": "unavailable", "reason": "no PMP channel"}, {}))
     text = render(tmp_path)
     assert "DRAM traffic: unavailable (no PMP channel)" in text and "20.00" in text
+
+
+def row(text):
+    return next(line for line in text.splitlines() if line.startswith("| v | CPU_AND_NE"))
+
+
+FULL = [["1GB/s", 0], ["2GB/s", 10]]
+IDLE = [["1GB/s", 0], ["2GB/s", 0]]
+
+
+def test_a_unit_channel_without_samples_shows_zero_coverage(tmp_path):
+    write(tmp_path / "manifest.json", MANIFEST)
+    write(tmp_path / "latency.json", latency(
+        {"status": "ok"}, {"ANE0 RD": IDLE, "ANE0 WR": IDLE, "AMCC RD": FULL, "AMCC WR": FULL}))
+    cells = row(render(tmp_path))
+    assert "| 0 to 333 |" in cells and cells.endswith("| 0.00% |")
+
+
+def test_coverage_is_unknown_without_the_memory_controller(tmp_path):
+    write(tmp_path / "manifest.json", MANIFEST)
+    write(tmp_path / "latency.json", latency({"status": "ok"}, {"ANE0 RD": FULL, "ANE0 WR": FULL}))
+    assert row(render(tmp_path)).endswith("| unknown |")
+
+
+def test_latency_report_states_its_limits_and_failures(tmp_path):
+    write(tmp_path / "manifest.json", MANIFEST)
+    data = latency({"status": "ok"}, {})
+    data["failed"] = [{"variant": "w", "compute_units": "CPU_AND_NE", "error": "RuntimeError: boom"}]
+    data["results"].append({"variant": "z", "compute_units": "CPU_AND_NE", "max_abs_prob_diff": 0.0, "windows": []})
+    write(tmp_path / "latency.json", data)
+    text = render(tmp_path)
+    assert "32 GB/s" in text and "compare compute units on" in text
+    assert "requested" in text and "pause" in text
+    assert "w, CPU_AND_NE: RuntimeError: boom" in text
+
+
+def test_power_summary_reports_accelerator_rails_over_idle(tmp_path):
+    write(tmp_path / "manifest.json", MANIFEST)
+    write(tmp_path / "power.json", {
+        "settings": {"rate": 1.0, "seconds": 60, "repeats": 1, "settle": 15},
+        "power_source": "Battery Power",
+        "runs": [
+            {"condition": "idle", "repeat": 0, "scans": 0, "seconds": 10.0,
+             "mean_w": {"CPU": 3.0, "GPU": 0.01, "ANE": 0.0, "Combined": 3.01}},
+            {"condition": "ne", "repeat": 0, "scans": 10, "seconds": 10.0,
+             "mean_w": {"CPU": 2.0, "GPU": 0.01, "ANE": 0.25, "Combined": 2.26}},
+        ],
+    })
+    text = render(tmp_path)
+    assert "| ne |" in text and "+0.250" in text and "0.250 J" in text
+    assert "-0.750" not in text
+
+
+def test_battery_summary(tmp_path):
+    write(tmp_path / "manifest.json", MANIFEST)
+    write(tmp_path / "battery.json", {
+        "settings": {"rate": 4.0, "seconds": 180, "repeats": 1, "settle": 45},
+        "runs": [
+            {"condition": "idle", "repeat": 0, "scans": 0, "seconds": 10.0, "watts": 5.0},
+            {"condition": "gpu", "repeat": 0, "scans": 40, "seconds": 10.0, "watts": 7.0},
+        ],
+    })
+    text = render(tmp_path)
+    assert "whole machine" in text and "+2.000" in text and "0.500 J" in text

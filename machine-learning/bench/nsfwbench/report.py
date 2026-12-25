@@ -5,6 +5,7 @@ from statistics import median
 
 from .bandwidth import DIRECTIONS, TOTAL, UNIT_CHANNEL, traffic_per_predict
 from .config import COMPUTE_UNITS
+from .energy import RAILS, summarize_battery, summarize_power
 from .opsum import summarize_plan
 
 DEVICE_NAMES = {"gpu": "GPU", "ne": "Neural Engine"}
@@ -164,7 +165,7 @@ def _latency(data: dict) -> list[str]:
     settings, traffic = data["settings"], data["traffic"]
     readable = traffic["status"] == "ok"
     rows = []
-    for r in data["results"]:
+    for r in (r for r in data["results"] if r["windows"]):
         per_repeat = [1000 * median(w["samples_s"]) for w in r["windows"]]
         pooled = [s for w in r["windows"] for s in w["samples_s"]]
         row = [
@@ -176,14 +177,16 @@ def _latency(data: dict) -> list[str]:
             f"{r['max_abs_prob_diff']:.2e}",
         ]
         if readable:
-            found = []
+            found, absent = [], False
             for who in (UNIT_CHANNEL[r["compute_units"]], TOTAL):
                 for direction in DIRECTIONS:
                     cell, windows = _traffic(r, f"{who} {direction}")
                     row.append(cell)
                     found += windows
+                    absent |= len(windows) < len(r["windows"])
             row.append(_pct(max((t["top_share"] for t in found), default=0)))
-            row.append(_pct(min((t["coverage"] for t in found), default=0)))
+            coverage = [t["coverage"] for t in found]
+            row.append("unknown" if absent or not coverage or None in coverage else _pct(min(coverage)))
         rows.append(row)
     header = ["variant", "compute units", "predicts", "median ms", "repeat medians ms", "max prob diff"]
     if readable:
@@ -192,7 +195,8 @@ def _latency(data: dict) -> list[str]:
         "## Latency and DRAM traffic",
         "",
         f"{settings['repeats']} repeats of {settings['seconds']:g} s per row, in rotated order, each after "
-        f"{settings['warmup']} warm-up predicts. Differences are against PyTorch CPU fp32 on the seeded "
+        f"loading the model, {settings['warmup']} warm-up predicts and a 1 s pause. Compute units are the "
+        "ones requested from Core ML, not an observation of where operations ran. Differences are against PyTorch CPU fp32 on the seeded "
         "synthetic input, on the compute units of the row.",
         "",
     ]
@@ -203,15 +207,62 @@ def _latency(data: dict) -> list[str]:
             "histograms of the private libIOReport library, not from byte counters: each range spans the "
             "bucket edges, and `+` means samples fell in the top bucket, so the upper figure can be too "
             "low. `unit` is the GPU (`AGX`) or Neural Engine (`ANE0`) channel, `all` the memory "
-            "controller (`AMCC`). Both include other processes using them. `coverage` is the fewest "
-            "samples a channel had relative to `AMCC`. The lower figure counts the missing ones as idle, the "
-            "upper one does not. `-` means the channel recorded no samples.",
+            "controller (`AMCC`). Both include other processes using them. The `ANE0` buckets stop at "
+            "32 GB/s, so compare compute units on `AMCC`. `coverage` is the fewest samples a channel had "
+            "relative to `AMCC`, `unknown` if either is missing. The lower figure counts missing samples as "
+            "idle, the upper one does not; a channel with none counts as 0 to one bucket width. `-` means "
+            "the channel is absent.",
             "",
         ]
     else:
         lines += [f"DRAM traffic: unavailable ({traffic['reason']}).", ""]
     lines += [f"- {s['variant']} not measured: conversion {s['reason']}" for s in data["skipped"]]
-    return lines
+    lines += [f"- failed: {f['variant']}, {f['compute_units']}: {f['error']}" for f in data.get("failed", [])]
+    return [*lines, ""]
+
+
+def _energy_cells(row: dict) -> list[str]:
+    extra = row.get("extra")
+    return [
+        f"{extra['mean']:+.3f} ({extra['min']:+.3f} to {extra['max']:+.3f})" if extra else "-",
+        f"{row['joules_per_scan']:.3f} J" if "joules_per_scan" in row else "-",
+    ]
+
+
+def _battery(data: dict) -> list[str]:
+    settings = data["settings"]
+    rows = [
+        [name, f"{row['watts']:.3f}", f"{row['min']:.3f} to {row['max']:.3f}", *_energy_cells(row)]
+        for name, row in summarize_battery(data["runs"]).items()
+    ]
+    return [
+        "## Battery: whole machine",
+        "",
+        f"{settings['rate']:g} scans per second requested, screen off, windows of at least "
+        f"{settings['seconds']:g} s, from the battery's own load accumulator. Extra power is paired with "
+        "the idle run of the same repeat.",
+        "",
+        *_table(["condition", "watts", "range", "over idle W", "per scan"], rows),
+    ]
+
+
+def _power(data: dict) -> list[str]:
+    settings = data["settings"]
+    rows = [
+        [name, *(f"{row['rails'][rail]:.3f}" for rail in RAILS), *_energy_cells(row)]
+        for name, row in summarize_power(data["runs"]).items()
+    ]
+    return [
+        "## Power rails",
+        "",
+        f"{settings['rate']:g} scans per second requested, {settings['seconds']:g} s windows, on "
+        f"{data['power_source']}. Mean watts as estimated by `powermetrics`. The energy figure is the "
+        "GPU and Neural Engine rails minus the idle run of the same repeat. CPU and combined are listed "
+        "but not used: CPU noise there is larger than the cost of a scan. The figure therefore leaves "
+        "out CPU and DRAM energy.",
+        "",
+        *_table(["condition", *(f"{rail} W" for rail in RAILS), "GPU+ANE over idle W", "per scan"], rows),
+    ]
 
 
 def render(run_dir: Path) -> str:
@@ -222,6 +273,8 @@ def render(run_dir: Path) -> str:
         lines += _conversion(records)
     if plans:
         lines += _placement(records, plans)
-    if (run_dir / "latency.json").is_file():
-        lines += _latency(json.loads((run_dir / "latency.json").read_text()))
+    for name, section in (("latency", _latency), ("battery", _battery), ("power", _power)):
+        path = run_dir / f"{name}.json"
+        if path.is_file():
+            lines += section(json.loads(path.read_text()))
     return "\n".join(lines).rstrip() + "\n"

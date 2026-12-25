@@ -18,7 +18,7 @@ def estimate(histogram: list | None) -> dict | None:
     counts = [count for _, count in matches]
     total = sum(counts)
     if not total:
-        return None
+        return {"low_gbs": 0.0, "high_gbs": float(edges[0]), "top_share": 0.0, "samples": 0}
     high = sum(e * c for e, c in zip(edges, counts)) / total
     low = sum(e * c for e, c in zip([0, *edges], counts)) / total
     return {"low_gbs": low, "high_gbs": high, "top_share": counts[-1] / total, "samples": total}
@@ -29,11 +29,12 @@ def traffic_per_predict(histograms: dict, channel: str, seconds: float, predicts
     if found is None:
         return None
     reference = estimate(histograms.get(f"{TOTAL} {channel.split()[-1]}"))
-    coverage = min(1.0, found["samples"] / reference["samples"]) if reference else 1.0
+    expected = reference["samples"] if reference else 0
+    coverage = min(1.0, found["samples"] / expected) if expected else None
     mb = 1000 * seconds / predicts
     return {
         # ANE0 was observed to record no samples while the Neural Engine is idle.
-        "low_mb": found["low_gbs"] * coverage * mb,
+        "low_mb": found["low_gbs"] * (coverage or 0.0) * mb,
         "high_mb": found["high_gbs"] * mb,
         "top_share": found["top_share"],
         "coverage": coverage,

@@ -2,7 +2,8 @@
 
 Converts [Freepik/nsfw_image_detector](https://huggingface.co/Freepik/nsfw_image_detector) (EVA-02
 base, 448 px, MIT) to Core ML and records what fails to convert, where Core ML plans to run each
-operation on this Mac, and how long a prediction takes and how much memory traffic it causes.
+operation on this Mac, how long a prediction takes, how much memory traffic it causes, and what it
+costs in power.
 
 Needs an Apple Silicon Mac, Xcode, [uv](https://docs.astral.sh/uv/) and about 2 GB of free disk.
 The environment is separate from `machine-learning/pyproject.toml` and locked in `uv.lock`.
@@ -14,7 +15,7 @@ From this directory:
 ```sh
 uv sync --locked
 uv run --locked pytest                  # no model or network needed
-uv run --locked python bench.py all     # fetch, convert, ops, latency
+uv run --locked python bench.py all     # fetch, convert, ops, latency; not battery or power
 ```
 
 One stage at a time, with `--variant` repeatable (default: all five):
@@ -28,7 +29,38 @@ uv run --locked python bench.py summarize results/<run id>
 ```
 
 `latency` times both compute units of each variant for `--seconds` (8) in each of `--repeats` (3)
-rounds, so all five take about five minutes. Run it on an otherwise idle Mac.
+rounds. It holds one model at a time: before each timed window it loads the model, runs `--warmup`
+(5) untimed predicts and sleeps 1 s. All five variants make 4 minutes of timed windows; the total
+run time with loading has not been measured. Run it on an otherwise idle Mac. `latency.json` is
+saved after each window, and a variant that fails is listed there while the others carry on.
+
+## Power
+
+Both stages need `fp16-fused` and `fp16-ane` converted with the current bench source, and compare
+idle, `fp16-fused` on the GPU, and both on the Neural Engine. Each runs `--repeats` (3) rotated
+rounds. `--variant` does not apply.
+
+```sh
+uv run --locked python bench.py convert --variant fp16-fused --variant fp16-ane
+uv run --locked python bench.py battery   # unplugged, no password, about 1 h at the defaults
+uv run --locked python bench.py power     # one macOS administrator dialog, about 20 minutes
+```
+
+`battery` reads the whole machine's load accumulator from `ioreg`, at `--rate` (4) scans per second,
+over windows of at least `--window` (180 s) after `--settle` (45 s). The counter was observed to
+publish about once a minute. It turns the screen off; leave the lid open and do not touch the Mac.
+
+`power` runs `powermetrics` as root for the whole run, at `--rate` (1) scan per second over
+`--window` (60 s) after `--settle` (15 s). Its energy figure is the GPU and Neural Engine rails minus
+idle, so it leaves out CPU and DRAM energy. The raw text stays in the run folder as
+`powermetrics.txt`, which git ignores; the parsed per-sample values are in `power.json`.
+
+The stages have been unit-tested but not run since they were ported from the scripts that preceded
+them. One result from before the port is in
+[results/20261225T171904Z-power-pre-port](results/20261225T171904Z-power-pre-port/README.md).
+[investigations/](investigations/README.md) holds unmaintained one-off scripts.
+
+## NumPy 2.5.5
 
 The conversion failure under NumPy 2.5.5, in its own cache so it leaves the good models alone:
 
@@ -50,6 +82,8 @@ Every invocation except `summarize` writes `results/<UTC time>-<commit>/`:
 | `convert-<variant>.json`      | status or full error, workarounds, MIL operations, parity               |
 | `plan-<variant>-<units>.json` | per operation: preferred and supported devices, estimated cost weight   |
 | `latency.json`                | per variant and unit: each predict time, probability difference, bandwidth histograms |
+| `battery.json`                | per run: every counter update, watts, scans                             |
+| `power.json`                  | per run: each parsed `powermetrics` sample, mean watts, scans           |
 | `summary.md`                  | generated from the files above                                          |
 
 Weights and `.mlpackage` files stay in `.cache/`. `ops` and `latency` reuse a cached conversion, failed
@@ -70,14 +104,16 @@ with a tolerance. Timings, run ids and `package_sha256` need not match.
   `decomposed` writes it out as `matmul` and `softmax`.
 - `fp16-ane` runs attention one head at a time in the layout Apple recommends for the Neural
   Engine (`nsfwbench/ane_attention.py`). The linear layers and MLP are unchanged.
-- `MLComputePlan` predicts placement. It does not observe what ran.
+- `MLComputePlan` predicts placement. It does not observe what ran. The compute units named in
+  `latency` and the power stages are the ones requested from Core ML.
 - Parity is one seeded synthetic input on CPU_ONLY, a sanity check for the conversion. It is not an
   accuracy measurement, and no image data is involved. `latency` repeats the comparison on the GPU
   and Neural Engine units.
 - DRAM traffic is an estimate. This Mac (M5) exposes no byte counters to the reader, only sampled
   bandwidth histograms (`PMP` / `DCS BW`) in the private libIOReport library, with coarse buckets and
   a top bucket. The figures include other processes. A unit's channel records fewer samples, or
-  none, while the unit is idle. If the library or channels are missing, the
+  none, while the unit is idle. The `ANE0` buckets stop at 32 GB/s, so compare compute units on the
+  memory controller (`AMCC`) columns. If the library or channels are missing, the
   stage still records times and reports traffic as unavailable.
 - Use one run per cache directory at a time, do not edit bench source during a run, and delete
   `.cache` when moving a checkout to another Mac: the reuse check does not cover these.
