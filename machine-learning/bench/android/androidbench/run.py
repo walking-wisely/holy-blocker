@@ -49,6 +49,9 @@ def functional(adb, remote: str, model: str, backend: str, reference: list[float
 def run(adb, cache: Path, run_dir: Path, *, args, device: dict, document: dict, write, scrub) -> None:
     downloads = downloads_dir(cache)
     verify_files(downloads, {name: digest for name, (_, digest) in BINARIES.items()})
+    if device["emulator"]:
+        # Timings are dropped, so repeating an inference would only cost time.
+        args.runs = args.warmup = 1
     vendor = devices.npu_vendor(device["soc_manufacturer"])
     backends = []
     npu_files = []
