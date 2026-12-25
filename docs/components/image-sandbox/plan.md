@@ -547,13 +547,19 @@ proxy path classifies each image once already.
    detection, classify their crops in place of fixed tiles, enlarge small crops, and fall back to the
    whole frame on failure. Unit tests use generated frames.
    <!-- step: image-sandbox.gate-regions -->
-4. **Miss rate and scan count.** Generate synthetic screens with benign pictures at known positions,
-   and report how many pictures reach the classifier, by worst case and mean, with the number of
-   model passes before and after the gates. In memory only.
+4. **Miss rate and scan count.** On the generated screens of
+   [`tools/screens`](../../../tools/screens/README.md), report how many pictures reach the
+   classifier, by worst case and mean, with the number of model passes before and after the gates.
    <!-- step: image-sandbox.gate-recall -->
 5. **Demo.** A macOS e2e scenario: a still screen stops costing model passes, a picture that appears
    is classified, and the log shows scored and skipped counts.
    <!-- step: image-sandbox.gate-demo -->
+6. **Debug frame capture.** A macOS daemon debug mode, off by default and compiled out of release
+   builds, saves real frames with the rectangles found, so false boxes can be checked on the owner's
+   screen. Files go outside the repository, in an owner-only directory excluded from backups, are
+   never logged or sent, and are deleted after review
+   ([scan-gating](../../decisions/scan-gating.md#measuring-misses)).
+   <!-- step: image-sandbox.debug-frame-capture -->
 
 Assumptions not yet observed: that a motionless screen on the target machine really stops delivering
 new frames (a blinking cursor or clock changes a region, not the whole frame), and that classic

@@ -159,7 +159,9 @@ as a limitation rather than solved.
 - **No dataset distillation or condensation.** The optimisation runs against the full real dataset;
   possession is required to distil it.
 - **No persisted derivative corpus.** Composites are rendered in memory; only derived numbers are
-  written.
+  written. Two exceptions, both under [scan-gating](scan-gating.md#measuring-misses): generated
+  screens of person-free photos, and the owner's debug captures of their own screen. Both stay
+  outside the repository and are deleted after use.
 
 ## Retention surface
 
