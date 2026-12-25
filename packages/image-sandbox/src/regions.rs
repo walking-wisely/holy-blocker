@@ -72,14 +72,21 @@ pub fn find(frame: &RgbImage) -> Option<Vec<Rect>> {
         .collect();
     merge_overlapping(&mut boxes, &pixels);
     let mut cut = Vec::new();
+    let mut uncut = Vec::new();
     for rect in boxes {
+        let before = cut.len();
         pixels.cut_at_gutters(rect, &grid, &mut cut);
+        // Lines drawn across a picture look like gutters, and leave it no piece worth a box.
+        if cut[before..] != [rect] {
+            uncut.push(rect);
+        }
     }
     let mut pieces = Vec::new();
     for &rect in &cut {
         pixels.cut_at_seams(rect, SEAM_DEPTH, &mut pieces);
     }
     cut.append(&mut pieces);
+    cut.append(&mut uncut);
     cut.retain(|r| r.width.min(r.height) >= MIN_BOX_SIDE);
     Some(cut)
 }
@@ -624,7 +631,8 @@ mod tests {
         photo(&mut frame, left, 20, 200);
         photo(&mut frame, right, 20, 200);
 
-        assert_eq!(found(&frame), vec![left, right]);
+        let both = Rect::new(64, 64, 259, 100);
+        assert_eq!(found(&frame), vec![left, both, right]);
     }
 
     #[test]
@@ -794,6 +802,22 @@ mod tests {
         assert!(crops.len() <= 6, "{crops:?}");
         for b in boxes {
             assert!(crops.iter().any(|c| c.contains(b)), "{b:?} in {crops:?}");
+        }
+    }
+
+    #[test]
+    fn a_picture_ruled_with_thin_lines_is_still_boxed_whole() {
+        for spacing in [12, 16, 20, 24, 40] {
+            let mut frame = page();
+            let picture = Rect::new(20, 40, 600, 400);
+            photo(&mut frame, picture, 20, 200);
+            for y in (picture.y + spacing..picture.y + picture.height).step_by(spacing as usize) {
+                fill(&mut frame, Rect::new(picture.x, y, picture.width, 1), PAGE);
+            }
+
+            let boxes = found(&frame);
+
+            assert!(boxes.contains(&picture), "every {spacing}px: {boxes:?}");
         }
     }
 }
