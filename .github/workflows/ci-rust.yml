@@ -119,6 +119,11 @@ jobs:
         working-directory: packages/${{ matrix.crate }}
         run: cargo test --locked
 
+      - name: Test with ONNX Runtime
+        if: matrix.crate == 'image-sandbox'
+        working-directory: packages/${{ matrix.crate }}
+        run: cargo test --locked --features onnx
+
       - name: Dependency policy
         run: cargo deny --manifest-path packages/${{ matrix.crate }}/Cargo.toml --locked --config deny.toml check
 

@@ -82,6 +82,9 @@ half, LiteRT is the Android half. `apps/mobile` must not be wired to this crate.
 
 ## Verified live
 
+The observations here were made with the two-class contract. The same artifact is now refused at
+load, because the contract is three classes.
+
 Real model, from Swift, with no TCC grant needed: `image-scan` loads
 `data/models/baseline-v0.onnx`, reports the threshold as 0.465, hands over a 512×512 BGRA buffer and
 gets `allow(score: 0.26607183)` back in 6.9 ms. The signed bundle passes

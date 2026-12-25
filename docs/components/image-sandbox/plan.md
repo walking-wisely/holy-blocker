@@ -304,6 +304,13 @@ The order below is the original plan. What was actually built is recorded under
    [Measured constants](#measured-constants).
 <!-- step: image-sandbox.measured-geometry -->
 
+- ~~Refuse a model whose output is not three classes at load.~~ **Done.** The three-class contract
+  replaced the two-class one with no artifact to match: a two-class model loaded, every tile then
+  errored, and fail-open allowed every image. `ImageClassifier::load` now runs one inference on a
+  blank tensor and returns its error. **No three-class model exists yet**, so this makes the image
+  path report itself off; it does not make it block anything.
+<!-- step: image-sandbox.output-contract -->
+
 Still to do:
 
 7. `hash.rs` + `db.rs` as a short-circuit cache, if and when a hash database exists.
