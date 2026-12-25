@@ -1,0 +1,6 @@
+id = "mac-daemon.freepik-bundle"
+title = "seal the Freepik model and its manifest in the bundle"
+status = "pending"
+evidence = ""
+acceptance = "observation"
+verify = "./scripts/test.sh from native-modules/mac-daemon, then ./scripts/bundle.sh"
