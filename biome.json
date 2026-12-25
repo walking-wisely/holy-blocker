@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["**", "!**/SKILL.md"]
+    "includes": ["**", "!**/SKILL.md", "!machine-learning/bench/results"]
   },
   "formatter": {
     "enabled": true,
