@@ -92,3 +92,12 @@ private final class Blocking: MacDaemon.Scanner {
     let retried = health.claimRetry(now: at(1000))
     #expect(!retried)
 }
+
+@Test func aStartThatFindsNoDisplaySaysSoAndIsRetried() async throws {
+    let capture = SCShareableContentCapture(excludingBundleIdentifier: nil)
+
+    try await capture.start(finding: { nil })
+
+    #expect(capture.failure == "no display")
+    #expect(capture.currentFrame().isEmpty)
+}

@@ -219,7 +219,17 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
     /// Enumerates shareable content and starts the stream against the first display. Frames after
     /// this call are pushed to `currentFrame()` from `stream(_:didOutputSampleBuffer:of:)`.
     public func start() async throws {
-        guard let (display, filter) = try await currentFilter() else { return }
+        try await start(finding: currentFilter)
+    }
+
+    func start(finding: () async throws -> (SCDisplay, SCContentFilter)?) async throws {
+        guard let (display, filter) = try await finding() else {
+            withLock {
+                cache.invalidate()
+                health.stopped("no display", recoverable: true, now: Date())
+            }
+            return
+        }
 
         // Pixel dimensions, not points: `SCDisplay.width`/`.height` are points, which on a 2x
         // Retina display would capture at half resolution. Fall back to them only if the mode is
@@ -231,9 +241,11 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
 
         let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: captureQueue)
+        withLock { cache.reopen() }
         try await stream.startCapture()
         self.stream = stream
-        withLock { health.started() }
+        // The stream may already have stopped again, and that reason stands.
+        withLock { if !cache.isInvalid { health.started() } }
     }
 
     static func configuration(width: Int, height: Int) -> SCStreamConfiguration {
