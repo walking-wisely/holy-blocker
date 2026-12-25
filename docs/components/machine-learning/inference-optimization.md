@@ -80,6 +80,34 @@ S. H. Bryngelson, ["Apple Neural Engine: Architecture, Programming, and
 Performance"](https://arxiv.org/abs/2606.22283) is the most detailed public source found on how the
 chip handles memory.
 
+## Android
+
+No phone has been measured. The bench is in `machine-learning/bench/android/`. Figures come from a
+[conversion run](../../../machine-learning/bench/results/20261225T191611Z-c5b0ab3-android-convert/summary.md),
+a [Mac CPU comparison](../../../machine-learning/bench/results/20261225T191640Z-c5b0ab3-android-host/summary.md)
+and an
+[emulator run](../../../machine-learning/bench/results/20261225T192535Z-f8396c5-android-emulator/summary.md),
+which records no timing.
+
+- The model converts to LiteRT at fp32 (346 MB) and with fp16 weights (175 MB). Probabilities differ
+  from PyTorch fp32 by at most 1.2e-6 on one synthetic input.
+- As converted, the GPU delegate takes 91 of about 1200 operations. RoPE's rotation builds rank-5
+  tensors, which the delegate refuses. Attention one head at a time does not change that.
+- Writing the rotation as a constant matrix product (`rank4`) removes every rank-5 tensor, and the
+  delegate takes the whole graph.
+- At fp16 GPU precision the output is NaN, for every variant, while fp32 precision matches PyTorch.
+  This is on the emulator's OpenGL delegate; whether a phone's OpenCL delegate does the same is
+  unknown, and it decides whether the faster precision is usable.
+- The cause on the emulator is overflow in LayerNorm, which the converter writes as separate
+  operators. The first one to fail is inside block 0's MLP: a deviation of 485 squares to 235,000,
+  above float16's largest value of 65,504. A LayerNorm that divides each row by its largest
+  deviation before squaring (`fp16trace.py fix`, `rank4` only) stays on the delegate in full, and
+  its probabilities at fp16 GPU precision differ from PyTorch fp32 by at most 2.1e-5 on four
+  synthetic inputs. Its latency has not been measured.
+- On the Mac's CPU with 4 threads, LiteRT took 1.1 times as long as PyTorch for the model as
+  published. `rank4` took 0.81 times as long as that published-model conversion, and the per-head
+  rewrite 1.14 times as long. None of this predicts a phone.
+
 ## Fewer invocations
 
 Today the macOS daemon calls its image classifier every 500 ms whether or not the screen changed
@@ -121,5 +149,5 @@ Ranked by expected energy value; all gains are guesses.
 5. 8-bit weights. Outputs change slightly.
 6. A smaller input such as 336 px. The largest cut in work, but it needs an accuracy evaluation.
 
-Also open: the size of computation that stays on-chip on M1 to M4, and Linux, Windows and Android
-runtimes.
+Also open: the size of computation that stays on-chip on M1 to M4, Linux and Windows runtimes, and
+every Android timing and energy figure.

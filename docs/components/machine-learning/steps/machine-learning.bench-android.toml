@@ -1,0 +1,6 @@
+id = "machine-learning.bench-android"
+title = "bench — LiteRT conversion and Android device bench for Freepik/nsfw_image_detector"
+status = "pending"
+evidence = "conversion and emulator plumbing only; no run on a phone yet"
+acceptance = "observation"
+verify = "cd machine-learning/bench/android && uv run --locked pytest -q"

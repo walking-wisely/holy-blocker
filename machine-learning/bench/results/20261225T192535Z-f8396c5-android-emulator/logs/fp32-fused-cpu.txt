@@ -1,0 +1,122 @@
+INFO: STARTING!
+INFO: Log parameter values verbosely: [0]
+INFO: Min num runs: [1]
+INFO: Num threads: [4]
+INFO: Min warmup runs: [1]
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000079e9c18820, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [benchmark_litert_model.cc:336] Loading model from: fp32-fused.tflite
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 1165 out of 1213 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 0 (main).
+INFO: [benchmark_litert_model.cc:413] 
+==== Delegate partition report (primary subgraph) ====
+Execution plan (61 entries):
+  [   0] node 1213 DELEGATE(TfLiteXNNPackDelegate) replaces 38 node(s)
+  [   1] node   34 STRIDED_SLICE
+  [   2] node   36 STRIDED_SLICE
+  [   3] node   47 STRIDED_SLICE
+  [   4] node   49 STRIDED_SLICE
+  [   5] node 1214 DELEGATE(TfLiteXNNPackDelegate) replaces 95 node(s)
+  [   6] node  133 STRIDED_SLICE
+  [   7] node  135 STRIDED_SLICE
+  [   8] node  146 STRIDED_SLICE
+  [   9] node  148 STRIDED_SLICE
+  [  10] node 1215 DELEGATE(TfLiteXNNPackDelegate) replaces 95 node(s)
+  [  11] node  232 STRIDED_SLICE
+  [  12] node  234 STRIDED_SLICE
+  [  13] node  245 STRIDED_SLICE
+  [  14] node  247 STRIDED_SLICE
+  [  15] node 1216 DELEGATE(TfLiteXNNPackDelegate) replaces 95 node(s)
+  [  16] node  331 STRIDED_SLICE
+  [  17] node  333 STRIDED_SLICE
+  [  18] node  344 STRIDED_SLICE
+  [  19] node  346 STRIDED_SLICE
+  [  20] node 1217 DELEGATE(TfLiteXNNPackDelegate) replaces 95 node(s)
+  [  21] node  430 STRIDED_SLICE
+  [  22] node  432 STRIDED_SLICE
+  [  23] node  443 STRIDED_SLICE
+  [  24] node  445 STRIDED_SLICE
+  [  25] node 1218 DELEGATE(TfLiteXNNPackDelegate) replaces 95 node(s)
+  [  26] node  529 STRIDED_SLICE
+  [  27] node  531 STRIDED_SLICE
+  [  28] node  542 STRIDED_SLICE
+  [  29] node  544 STRIDED_SLICE
+  [  30] node 1219 DELEGATE(TfLiteXNNPackDelegate) replaces 95 node(s)
+  [  31] node  628 STRIDED_SLICE
+  [  32] node  630 STRIDED_SLICE
+  [  33] node  641 STRIDED_SLICE
+  [  34] node  643 STRIDED_SLICE
+  [  35] node 1220 DELEGATE(TfLiteXNNPackDelegate) replaces 95 node(s)
+  [  36] node  727 STRIDED_SLICE
+  [  37] node  729 STRIDED_SLICE
+  [  38] node  740 STRIDED_SLICE
+  [  39] node  742 STRIDED_SLICE
+  [  40] node 1221 DELEGATE(TfLiteXNNPackDelegate) replaces 95 node(s)
+  [  41] node  826 STRIDED_SLICE
+  [  42] node  828 STRIDED_SLICE
+  [  43] node  839 STRIDED_SLICE
+  [  44] node  841 STRIDED_SLICE
+  [  45] node 1222 DELEGATE(TfLiteXNNPackDelegate) replaces 95 node(s)
+  [  46] node  925 STRIDED_SLICE
+  [  47] node  927 STRIDED_SLICE
+  [  48] node  938 STRIDED_SLICE
+  [  49] node  940 STRIDED_SLICE
+  [  50] node 1223 DELEGATE(TfLiteXNNPackDelegate) replaces 95 node(s)
+  [  51] node 1024 STRIDED_SLICE
+  [  52] node 1026 STRIDED_SLICE
+  [  53] node 1037 STRIDED_SLICE
+  [  54] node 1039 STRIDED_SLICE
+  [  55] node 1224 DELEGATE(TfLiteXNNPackDelegate) replaces 95 node(s)
+  [  56] node 1123 STRIDED_SLICE
+  [  57] node 1125 STRIDED_SLICE
+  [  58] node 1136 STRIDED_SLICE
+  [  59] node 1138 STRIDED_SLICE
+  [  60] node 1225 DELEGATE(TfLiteXNNPackDelegate) replaces 82 node(s)
+Partitions: 13 delegate partition(s) covering 1165 node(s); 48 fallback node(s) in 12 island(s)
+  island 0: plan[1..4] 4 node(s): STRIDED_SLICE x4
+  island 1: plan[6..9] 4 node(s): STRIDED_SLICE x4
+  island 2: plan[11..14] 4 node(s): STRIDED_SLICE x4
+  island 3: plan[16..19] 4 node(s): STRIDED_SLICE x4
+  island 4: plan[21..24] 4 node(s): STRIDED_SLICE x4
+  island 5: plan[26..29] 4 node(s): STRIDED_SLICE x4
+  island 6: plan[31..34] 4 node(s): STRIDED_SLICE x4
+  island 7: plan[36..39] 4 node(s): STRIDED_SLICE x4
+  island 8: plan[41..44] 4 node(s): STRIDED_SLICE x4
+  island 9: plan[46..49] 4 node(s): STRIDED_SLICE x4
+  island 10: plan[51..54] 4 node(s): STRIDED_SLICE x4
+  island 11: plan[56..59] 4 node(s): STRIDED_SLICE x4
+Boundary traffic (CPU <-> delegate):
+  partition 0: plan[0] TfLiteXNNPackDelegate (38 node(s)) in=2408448 B out=6291456 B to_delegate=12595200 B
+  partition 1: plan[5] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 2: plan[10] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 3: plan[15] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 4: plan[20] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 5: plan[25] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 6: plan[30] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 7: plan[35] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 8: plan[40] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 9: plan[45] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 10: plan[50] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 11: plan[55] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 12: plan[60] TfLiteXNNPackDelegate (82 node(s)) in=6291456 B out=16 B
+  total: in=77905920 B out=75497488 B all=153403408 B (delegate->delegate: 151142400 B)
+PARTITION_REPORT partitions=13 delegated_nodes=1165 fallback_nodes=48 boundary_bytes=153403408 inter_partition_bytes=151142400 dynamic_boundary_tensors=0
+INFO: The input model file size (MB): 345.977
+INFO: Running benchmark for at least 1 iterations and at least 0.5 seconds but terminate if exceeding 150 seconds.
+
+INFO: Running benchmark for at least 1 iterations and at least 1 seconds but terminate if exceeding 150 seconds.
+
+INFO: [benchmark_litert_model.h:89] 
+========== BENCHMARK RESULTS ==========
+INFO: [benchmark_litert_model.h:92] Signature name:       serving_default
+INFO: [benchmark_litert_model.h:124] 
+Memory Usage:
+INFO: [benchmark_litert_model.h:126] Init footprint:       663.75 MB
+INFO: [benchmark_litert_model.h:128] Overall footprint:    761.86 MB
+INFO: [benchmark_litert_model.h:135] Peak memory usage not available. (peak_mem_mb <= 0)
+INFO: [benchmark_litert_model.h:138] ======================================
+
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000079e9c18820, name=CpuAccelerator
