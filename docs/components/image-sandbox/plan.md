@@ -340,10 +340,13 @@ Decision: [freepik-image-model](../../decisions/freepik-image-model.md). Order a
   clipped between the passes; resized in one call it differed by up to 9 of 255 levels on a 3 px
   checkerboard.
   <!-- step: image-sandbox.freepik-contract -->
-- **Core ML backend.** A `coreml` feature loads a compiled model through `objc2-core-ml`, with the
+- ~~**Core ML backend.** A `coreml` feature loads a compiled model through `objc2-core-ml`, with the
   compute unit chosen by the caller, behind the same `ImageClassifier` interface as ONNX. Loading
   runs one inference and returns its error. Each prediction runs in an autorelease pool. A test
-  without the artifact reports that it did not run.
+  without the artifact reports that it did not run.~~ **Done.** `tests/coreml.rs` passed on an M5.
+  The model's inputs and outputs are Float16; Core ML accepts the Float32 array the crate gives it.
+  The converted model needs macOS 15, one release above the daemon's minimum, so on macOS 14 it
+  fails to load and image scanning is off.
   <!-- step: image-sandbox.freepik-coreml -->
 - **Pass budget.** Needs scan gating (`docs/decisions/scan-gating.md`) on the base branch. A scan
   runs at most a fixed number of passes, largest regions first; queued regions have no score and are

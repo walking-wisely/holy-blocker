@@ -16,7 +16,9 @@ pub mod raw;
 pub mod regions;
 pub mod sandbox;
 
-pub use classifier::{ClassifierError, ClassifyResult, ImageClassifier, class_scores};
+pub use classifier::{
+    ClassifierError, ClassifyResult, ComputeUnit, ImageClassifier, class_scores,
+};
 pub use gate::{Gate, GateConfig, Scan, Scores};
 pub use preprocess::{
     PreprocessConfig, PreprocessError, preprocess_tiles, tile_starts,

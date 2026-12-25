@@ -1,8 +1,7 @@
-//! ONNX inference over the exported classifier.
+//! Inference over the exported classifier.
 //!
-//! Behind the `onnx` feature. Without it the crate still compiles and the
-//! sandbox degrades to allowing everything, so a build without an ONNX Runtime
-//! is a functioning build rather than a broken one.
+//! Core ML behind the `coreml` feature on macOS, otherwise ONNX Runtime behind `onnx`. With
+//! neither the crate still compiles and the sandbox allows everything.
 //!
 //! ## The score contract
 //!
@@ -24,6 +23,15 @@ pub struct ClassifyResult {
 /// Number of levels the model emits.
 pub const CLASS_COUNT: usize = 4;
 
+/// Where Core ML may run the model. The ONNX backend ignores it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ComputeUnit {
+    NeuralEngine,
+    Gpu,
+    CpuOnly,
+    All,
+}
+
 pub fn class_scores(logits: &[f32]) -> ClassifyResult {
     debug_assert_eq!(logits.len(), CLASS_COUNT);
     let max = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
@@ -39,22 +47,26 @@ pub fn class_scores(logits: &[f32]) -> ClassifyResult {
 
 #[derive(Debug)]
 pub enum ClassifierError {
-    #[cfg(feature = "onnx")]
+    #[cfg(all(feature = "onnx", not(all(feature = "coreml", target_os = "macos"))))]
     Session(ort::Error),
+    #[cfg(all(feature = "coreml", target_os = "macos"))]
+    CoreMl(String),
     /// The graph did not produce the `[batch, 4]` output the contract requires.
     UnexpectedOutput(String),
-    /// Built without the `onnx` feature.
+    /// Built without an inference backend.
     Unavailable,
 }
 
 impl std::fmt::Display for ClassifierError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            #[cfg(feature = "onnx")]
+            #[cfg(all(feature = "onnx", not(all(feature = "coreml", target_os = "macos"))))]
             Self::Session(e) => write!(f, "onnx runtime: {e}"),
+            #[cfg(all(feature = "coreml", target_os = "macos"))]
+            Self::CoreMl(e) => write!(f, "core ml: {e}"),
             Self::UnexpectedOutput(what) => write!(f, "unexpected model output: {what}"),
             Self::Unavailable => {
-                write!(f, "built without the `onnx` feature, so no model can be loaded")
+                write!(f, "built without an inference backend, so no model can be loaded")
             }
         }
     }
@@ -62,7 +74,7 @@ impl std::fmt::Display for ClassifierError {
 
 impl std::error::Error for ClassifierError {}
 
-#[cfg(feature = "onnx")]
+#[cfg(all(feature = "onnx", not(all(feature = "coreml", target_os = "macos"))))]
 mod backend {
     use super::*;
     use std::path::Path;
@@ -81,6 +93,14 @@ mod backend {
     }
 
     impl ImageClassifier {
+        pub fn load_on(
+            model_path: &Path,
+            input_size: u32,
+            _unit: ComputeUnit,
+        ) -> Result<Self, ClassifierError> {
+            Self::load(model_path, input_size)
+        }
+
         pub fn load(model_path: &Path, input_size: u32) -> Result<Self, ClassifierError> {
             let session = ort::session::Session::builder()
                 .map_err(ClassifierError::Session)?
@@ -125,16 +145,24 @@ mod backend {
     }
 }
 
-#[cfg(not(feature = "onnx"))]
+#[cfg(not(any(feature = "onnx", all(feature = "coreml", target_os = "macos"))))]
 mod backend {
     use super::*;
     use std::path::Path;
 
-    /// Stub for builds without the `onnx` feature.
+    /// Stub for builds without an inference backend.
     pub struct ImageClassifier;
 
     impl ImageClassifier {
         pub fn load(_model_path: &Path, _input_size: u32) -> Result<Self, ClassifierError> {
+            Err(ClassifierError::Unavailable)
+        }
+
+        pub fn load_on(
+            _model_path: &Path,
+            _input_size: u32,
+            _unit: ComputeUnit,
+        ) -> Result<Self, ClassifierError> {
             Err(ClassifierError::Unavailable)
         }
 
@@ -143,6 +171,10 @@ mod backend {
         }
     }
 }
+
+#[cfg(all(feature = "coreml", target_os = "macos"))]
+#[path = "coreml.rs"]
+mod backend;
 
 pub use backend::ImageClassifier;
 
@@ -209,7 +241,7 @@ mod tests {
         assert!(result.explicit_score > result.safe_score);
     }
 
-    #[cfg(not(feature = "onnx"))]
+    #[cfg(not(any(feature = "onnx", all(feature = "coreml", target_os = "macos"))))]
     #[test]
     fn loading_without_the_feature_reports_unavailable_rather_than_pretending() {
         let result = ImageClassifier::load(std::path::Path::new("/nonexistent.onnx"), 448);

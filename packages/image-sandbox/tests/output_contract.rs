@@ -2,7 +2,7 @@
 //!
 //! The graphs are built here, so these tests need no model artifact.
 
-#![cfg(feature = "onnx")]
+#![cfg(all(feature = "onnx", not(all(feature = "coreml", target_os = "macos"))))]
 
 use image_sandbox::ImageClassifier;
 
