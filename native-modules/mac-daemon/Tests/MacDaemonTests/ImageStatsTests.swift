@@ -26,7 +26,9 @@ private func scanner(_ classifier: FakeImageClassifier) -> ImageScanner {
 
 @Test func theClassifiersCountsReachTheCaller() {
     let classifier = FakeImageClassifier()
-    classifier.stats = FrameStats(failures: 3, lastFailure: "core ml: no")
+    classifier.stats = FrameStats(
+        scans: 1, passes: 4, lastPasses: 4, lastReused: 0, lastPending: 0, failures: 3,
+        lastFailure: "core ml: no")
 
     #expect(scanner(classifier).stats?.failures == 3)
 }

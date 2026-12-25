@@ -245,6 +245,7 @@ final class AgentRenderLoop {
     private let suppressor: WindowSuppressor
     private let tryImage: Bool
     private var reportedFailures: UInt64 = 0
+    private var reportedScans: UInt64 = 0
     private var coverLimit = CoverLimit(covered: 8, released: 8)
 
     /// Diagnostic state — see `reportStateIfChanged`.
@@ -391,8 +392,19 @@ final class AgentRenderLoop {
         reportImageWork()
     }
 
+    /// Counts only.
+    private static func describe(_ stats: FrameStats) -> String {
+        "passes \(stats.lastPasses), reused \(stats.lastReused), pending \(stats.lastPending)"
+            + "  total passes \(stats.passes) in \(stats.scans) scans"
+    }
+
     private func reportImageWork() {
         guard let stats = imageScanner.stats else { return }
+        // A scan that cost nothing is left to the heartbeat, which shows the total not moving.
+        if stats.scans > reportedScans {
+            reportedScans = stats.scans
+            if stats.lastPasses > 0 { print("image scan: \(Self.describe(stats))") }
+        }
         if stats.failures > reportedFailures {
             reportedFailures = stats.failures
             print(
@@ -449,6 +461,7 @@ final class AgentRenderLoop {
                 + "  dropped: \(tally.noImageBuffer) no-buffer / \(tally.noBaseAddress) no-base / \(tally.emptyAfterDepad) depad"
                 + "  geometry: \(tally.lastGeometry)"
                 + "  classified: \(imageScanner.completedClassifications)"
+                + (imageScanner.stats.map { "  last scan: \(Self.describe($0))" } ?? "")
                 + (imageScanner.lastScanDuration.map {
                     String(format: " (last %.0f ms)", $0 * 1000)
                 } ?? "")

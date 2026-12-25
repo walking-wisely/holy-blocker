@@ -100,6 +100,13 @@ pub struct SandboxConfig {
 /// anything about what was on screen.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ScreenStats {
+    /// Frames gated since the sandbox was built, and the model passes made over them.
+    pub scans: u64,
+    pub passes: u64,
+    /// The latest frame's passes, regions answered from the cache and regions still waiting.
+    pub last_passes: u32,
+    pub last_reused: u32,
+    pub last_pending: u32,
     /// Model passes that returned an error, since the sandbox was built.
     pub failures: u64,
     pub last_failure: Option<String>,
@@ -228,6 +235,7 @@ impl ImageSandbox {
         image: &image::RgbImage,
         classify: &mut dyn FnMut(&[f32]) -> Result<ClassifyResult, ClassifierError>,
     ) -> ScoredVerdict {
+        let mut passes = 0;
         let scan = self.gate.lock().unwrap_or_else(PoisonError::into_inner).scan(
             image,
             Instant::now(),
@@ -239,6 +247,7 @@ impl ImageSandbox {
             },
             &|scores| scores.explicit >= self.config.explicit_threshold,
             &mut |tile| {
+                passes += 1;
                 classify(tile)
                     .inspect_err(|error| {
                         tracing::warn!("image classification failed, allowing: {error}");
@@ -249,6 +258,14 @@ impl ImageSandbox {
                     .ok()
             },
         );
+        {
+            let mut stats = self.stats.lock().unwrap_or_else(PoisonError::into_inner);
+            stats.scans += 1;
+            stats.passes += u64::from(passes);
+            stats.last_passes = passes;
+            stats.last_reused = u32::try_from(scan.reused).unwrap_or(u32::MAX);
+            stats.last_pending = u32::try_from(scan.pending).unwrap_or(u32::MAX);
+        }
         tracing::debug!(
             scored = scan.scored,
             reused = scan.reused,
@@ -434,14 +451,24 @@ mod tests {
     }
 
     #[test]
-    fn a_screen_scan_that_answers_counts_no_failure() {
+    fn a_screen_scan_counts_the_passes_it_made_and_what_it_reused() {
         let sandbox = ImageSandbox { config: config(0.3, 0.5), ..ImageSandbox::disabled() };
-
-        sandbox.scan_screen(&textured(), &mut |_| {
+        let calls = std::cell::Cell::new(0);
+        let mut clean = |_: &[f32]| {
+            calls.set(calls.get() + 1);
             Ok(ClassifyResult { safe_score: 1.0, sexy_score: 0.0, explicit_score: 0.0 })
-        });
+        };
 
-        assert_eq!(sandbox.screen_stats(), ScreenStats::default());
+        sandbox.scan_screen(&textured(), &mut clean);
+        let first = sandbox.screen_stats();
+        sandbox.scan_screen(&textured(), &mut clean);
+        let second = sandbox.screen_stats();
+
+        assert!(calls.get() > 0);
+        assert_eq!((first.scans, first.passes, u64::from(first.last_passes)), (1, calls.get(), calls.get()));
+        assert_eq!((second.scans, second.passes, second.last_passes), (2, calls.get(), 0));
+        assert!(second.last_reused > 0);
+        assert_eq!((second.last_pending, second.failures), (0, 0));
     }
 
     #[test]

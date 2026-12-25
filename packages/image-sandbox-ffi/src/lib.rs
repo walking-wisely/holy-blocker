@@ -112,6 +112,11 @@ pub enum ImageOutcome {
 /// Counts for the daemon's log. See `ImageSandbox::screen_stats`.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct FrameStats {
+    pub scans: u64,
+    pub passes: u64,
+    pub last_passes: u32,
+    pub last_reused: u32,
+    pub last_pending: u32,
     pub failures: u64,
     pub last_failure: Option<String>,
 }
@@ -242,6 +247,11 @@ impl ImageGuard {
     pub fn screen_stats(&self) -> FrameStats {
         let stats = self.sandbox.screen_stats();
         FrameStats {
+            scans: stats.scans,
+            passes: stats.passes,
+            last_passes: stats.last_passes,
+            last_reused: stats.last_reused,
+            last_pending: stats.last_pending,
             failures: stats.failures,
             last_failure: stats.last_failure,
         }
