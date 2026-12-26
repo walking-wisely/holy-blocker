@@ -9,7 +9,7 @@ dependencies = [
     "litert-torch==0.12.0",
     "safetensors",
     "timm",
-    "torch==2.12.1",
+    "torch==2.13.0",
 ]
 
 [dependency-groups]
