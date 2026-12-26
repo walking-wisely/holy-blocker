@@ -606,11 +606,12 @@ Run 2026-12-25 on an Apple M5, macOS 27.2.1, coremltools 9.0, torch 2.7.0.
    memory traffic per variant.
   <!-- step: machine-learning.bench-ane -->
 
-7. A locked script that fetches the pinned Freepik revision, checks every file hash, converts it to
+7. ~~A locked script that fetches the pinned Freepik revision, checks every file hash, converts it to
    the fp16 Core ML model, compares its probabilities with PyTorch on a synthetic input, fails above a
    stated tolerance, and writes the model and both MIT notices under `data/models/`. It reuses
    `machine-learning/bench`. Decision:
-   [freepik-image-model](../../decisions/freepik-image-model.md).
+   [freepik-image-model](../../decisions/freepik-image-model.md).~~ **Done.**
+   `machine-learning/bench/export.py`, tolerance 0.01 in probability, measured 0.00054.
   <!-- step: machine-learning.export-freepik -->
 
 ## Notes for whoever builds this

@@ -23,16 +23,15 @@
 //!
 //! ## The runtime split this crate sits on one side of
 //!
-//! Per `docs/decisions/learning-from-feedback.md`, ONNX Runtime is the desktop
-//! half and LiteRT is the Android half. This crate is therefore for macOS and
-//! Windows only — `apps/mobile` must not be wired to it.
+//! Core ML on macOS and ONNX Runtime elsewhere on the desktop
+//! (`docs/decisions/freepik-image-model.md`); `apps/mobile` must not be wired to this crate.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use image_sandbox::{
-    ImageClassifier, ImageSandbox, ImageVerdict, PixelLayout, PreprocessConfig, SandboxConfig,
-    ScoredVerdict,
+    ComputeUnit, ImageClassifier, ImageSandbox, ImageVerdict, PixelLayout, PreprocessConfig,
+    SandboxConfig, ScoredVerdict,
 };
 
 uniffi::setup_scaffolding!();
@@ -57,6 +56,32 @@ impl From<FramePixelLayout> for PixelLayout {
             FramePixelLayout::Rgba => PixelLayout::Rgba,
         }
     }
+}
+
+/// Where Core ML may run the model. Mirrors `image_sandbox::ComputeUnit`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, uniffi::Enum)]
+pub enum ModelComputeUnit {
+    NeuralEngine,
+    Gpu,
+    CpuOnly,
+    All,
+}
+
+impl From<ModelComputeUnit> for ComputeUnit {
+    fn from(value: ModelComputeUnit) -> Self {
+        match value {
+            ModelComputeUnit::NeuralEngine => ComputeUnit::NeuralEngine,
+            ModelComputeUnit::Gpu => ComputeUnit::Gpu,
+            ModelComputeUnit::CpuOnly => ComputeUnit::CpuOnly,
+            ModelComputeUnit::All => ComputeUnit::All,
+        }
+    }
+}
+
+/// The model's input edge length, so a caller can check the geometry its thresholds name.
+#[uniffi::export]
+pub fn model_input_size() -> u32 {
+    image_sandbox::preprocess::INPUT_SIZE
 }
 
 /// What the caller should do with the frame it just handed over.
@@ -84,6 +109,31 @@ pub enum ImageOutcome {
     Block { score: f32 },
 }
 
+/// A rectangle in frame pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct FrameBox {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Counts for the daemon's log. See `ImageSandbox::screen_stats`.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FrameStats {
+    /// The crop behind the latest frame's block, in frame pixels.
+    pub blocked_box: Option<FrameBox>,
+    /// Neutral, low, medium and high, for the latest frame's warn or block.
+    pub driving_levels: Option<Vec<f32>>,
+    pub scans: u64,
+    pub passes: u64,
+    pub last_passes: u32,
+    pub last_reused: u32,
+    pub last_pending: u32,
+    pub failures: u64,
+    pub last_failure: Option<String>,
+}
+
 impl From<ScoredVerdict> for ImageOutcome {
     fn from(value: ScoredVerdict) -> Self {
         match value.verdict {
@@ -99,8 +149,8 @@ impl From<ScoredVerdict> for ImageOutcome {
 /// into a thrown error would make every caller reimplement the fail-open rule.
 #[derive(Debug, uniffi::Error)]
 pub enum ImageGuardError {
-    /// The model file could not be loaded: missing, unreadable, not a valid
-    /// ONNX graph, or this crate was built without the `onnx` feature.
+    /// The model could not be loaded: missing, unreadable, not a model of the
+    /// expected shape, or this crate was built without an inference backend.
     Unavailable { reason: String },
 }
 
@@ -118,7 +168,7 @@ impl std::error::Error for ImageGuardError {}
 
 /// Handle held by the foreign caller for the process lifetime.
 ///
-/// Construction loads and warms an ONNX session, which is expensive — build one
+/// Construction loads and warms the model, which takes seconds — build one
 /// and reuse it, exactly as the Android service holds a single `PolicyEngine`
 /// rather than one per event.
 #[derive(uniffi::Object)]
@@ -140,12 +190,17 @@ impl ImageGuard {
         model_path: String,
         sexy_threshold: f32,
         explicit_threshold: f32,
+        compute_unit: ModelComputeUnit,
     ) -> Result<Arc<Self>, ImageGuardError> {
         let preprocess = PreprocessConfig::default();
-        let classifier = ImageClassifier::load(&PathBuf::from(&model_path), preprocess.input_size)
-            .map_err(|error| ImageGuardError::Unavailable {
-                reason: format!("{model_path}: {error}"),
-            })?;
+        let classifier = ImageClassifier::load_on(
+            &PathBuf::from(&model_path),
+            preprocess.input_size,
+            compute_unit.into(),
+        )
+        .map_err(|error| ImageGuardError::Unavailable {
+            reason: format!("{model_path}: {error}"),
+        })?;
 
         let config = SandboxConfig {
             explicit_threshold,
@@ -194,6 +249,34 @@ impl ImageGuard {
             .into()
     }
 
+    /// Forget the scores remembered for regions of the screen, for when there is no longer a
+    /// screen to answer for: a lock, a sleep, a lost grant, another display.
+    pub fn reset_screen(&self) {
+        self.sandbox.reset_screen();
+    }
+
+    /// What `classify_frame` cannot say: an inference fault returns the same `Allow` as a
+    /// screen with nothing to score. Does not wait for a classification in flight.
+    pub fn screen_stats(&self) -> FrameStats {
+        let stats = self.sandbox.screen_stats();
+        FrameStats {
+            blocked_box: stats.blocked_box.map(|rect| FrameBox {
+                x: rect.x,
+                y: rect.y,
+                width: rect.width,
+                height: rect.height,
+            }),
+            driving_levels: stats.driving_levels.map(Vec::from),
+            scans: stats.scans,
+            passes: stats.passes,
+            last_passes: stats.last_passes,
+            last_reused: stats.last_reused,
+            last_pending: stats.last_pending,
+            failures: stats.failures,
+            last_failure: stats.last_failure,
+        }
+    }
+
     /// The explicit-tier threshold this guard is operating at, so the caller
     /// can log the operating point beside a score rather than assuming one.
     pub fn threshold(&self) -> f32 {
@@ -229,13 +312,16 @@ mod tests {
     fn a_missing_model_reports_why_rather_than_allowing_silently() {
         // The failure mode this constructor is fallible to prevent: a daemon
         // that reports "image scanning on" while classifying nothing.
-        let Err(ImageGuardError::Unavailable { reason }) =
-            ImageGuard::with_model("/nonexistent/model.onnx".into(), 0.3, 0.5)
-        else {
+        let Err(ImageGuardError::Unavailable { reason }) = ImageGuard::with_model(
+            "/nonexistent/model.mlmodelc".into(),
+            0.3,
+            0.5,
+            ModelComputeUnit::NeuralEngine,
+        ) else {
             panic!("a missing model must not construct");
         };
         assert!(
-            reason.contains("/nonexistent/model.onnx"),
+            reason.contains("/nonexistent/model.mlmodelc"),
             "reason: {reason}"
         );
     }

@@ -15,19 +15,15 @@
 use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
-use crate::classifier::{ClassifyResult, ImageClassifier};
+use crate::classifier::{ClassifierError, ClassifyResult, ImageClassifier};
 use crate::gate::{Gate, GateConfig, Scan};
 use crate::preprocess::{PreprocessConfig, preprocess_tiles};
 use crate::raw::{PixelLayout, image_from_raw};
-use crate::regions::find;
+use crate::regions::{Rect, find};
 
 /// What the proxy should do with an image response body.
 ///
-/// Three tiers, not two: `Warn` is the `sexy` band the classifier contract
-/// added (`classifier.rs`) — content the model reads as suggestive but not
-/// explicit. A probability *can* carry a warn band once the model itself has
-/// three classes to draw the line between; a two-class model genuinely
-/// couldn't.
+/// `Warn` is content that reaches the `sexy` score without reaching `explicit` (`classifier.rs`).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ImageVerdict {
     Allow,
@@ -100,11 +96,33 @@ pub struct SandboxConfig {
     pub preprocess: PreprocessConfig,
 }
 
+/// What the screen path has done, for a caller to log. Counts and the model's error, never
+/// anything about what was on screen.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ScreenStats {
+    /// The crop behind the latest frame's block, in frame pixels.
+    pub blocked_box: Option<Rect>,
+    /// The neutral, low, medium and high probabilities of the crop behind the latest frame's
+    /// warn or block.
+    pub driving_levels: Option<[f32; 4]>,
+    /// Frames gated since the sandbox was built, and the model passes made over them.
+    pub scans: u64,
+    pub passes: u64,
+    /// The latest frame's passes, regions answered from the cache and regions still waiting.
+    pub last_passes: u32,
+    pub last_reused: u32,
+    pub last_pending: u32,
+    /// Model passes that returned an error, since the sandbox was built.
+    pub failures: u64,
+    pub last_failure: Option<String>,
+}
+
 pub struct ImageSandbox {
     classifier: Option<ImageClassifier>,
     config: SandboxConfig,
     /// Screen frames only: each network image is classified once already.
     gate: Mutex<Gate>,
+    stats: Mutex<ScreenStats>,
 }
 
 impl ImageSandbox {
@@ -124,6 +142,7 @@ impl ImageSandbox {
                 preprocess: PreprocessConfig::default(),
             },
             gate: Mutex::new(Gate::new(GateConfig::default())),
+            stats: Mutex::default(),
         }
     }
 
@@ -132,6 +151,7 @@ impl ImageSandbox {
             classifier: Some(classifier),
             config,
             gate: Mutex::new(Gate::new(GateConfig::default())),
+            stats: Mutex::default(),
         }
     }
 
@@ -208,8 +228,21 @@ impl ImageSandbox {
             }
         };
 
+        self.scan_screen(&image.into_rgb8(), &mut |tile| classifier.classify(tile))
+    }
+
+    pub fn screen_stats(&self) -> ScreenStats {
+        self.stats.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn scan_screen(
+        &self,
+        image: &image::RgbImage,
+        classify: &mut dyn FnMut(&[f32]) -> Result<ClassifyResult, ClassifierError>,
+    ) -> ScoredVerdict {
+        let mut passes = 0;
         let scan = self.gate.lock().unwrap_or_else(PoisonError::into_inner).scan(
-            &image.into_rgb8(),
+            image,
             Instant::now(),
             &self.config.preprocess,
             &find,
@@ -217,22 +250,49 @@ impl ImageSandbox {
                 scores.explicit >= self.config.explicit_threshold
                     || scores.sexy >= self.config.sexy_threshold
             },
+            &|scores| scores.explicit >= self.config.explicit_threshold,
             &mut |tile| {
-                classifier
-                    .classify(tile)
+                passes += 1;
+                classify(tile)
                     .inspect_err(|error| {
                         tracing::warn!("image classification failed, allowing: {error}");
+                        let mut stats = self.stats.lock().unwrap_or_else(PoisonError::into_inner);
+                        stats.failures += 1;
+                        stats.last_failure = Some(error.to_string());
                     })
                     .ok()
             },
         );
+        {
+            let mut stats = self.stats.lock().unwrap_or_else(PoisonError::into_inner);
+            stats.scans += 1;
+            stats.passes += u64::from(passes);
+            stats.last_passes = passes;
+            stats.last_reused = u32::try_from(scan.reused).unwrap_or(u32::MAX);
+            stats.last_pending = u32::try_from(scan.pending).unwrap_or(u32::MAX);
+        }
         tracing::debug!(
             scored = scan.scored,
             reused = scan.reused,
             flat = scan.flat,
+            pending = scan.pending,
             "screen scan"
         );
-        self.screen_verdict(scan)
+        let scored = self.screen_verdict(scan);
+        let driving_levels = scan.scores.and_then(|scores| match scored.verdict {
+            ImageVerdict::Block { .. } => Some(scores.explicit_levels),
+            ImageVerdict::Warn { .. } => Some(scores.sexy_levels),
+            ImageVerdict::Allow => None,
+        });
+        let blocked_box = scan
+            .explicit_rect
+            .filter(|_| matches!(scored.verdict, ImageVerdict::Block { .. }));
+        {
+            let mut stats = self.stats.lock().unwrap_or_else(PoisonError::into_inner);
+            stats.driving_levels = driving_levels;
+            stats.blocked_box = blocked_box;
+        }
+        scored
     }
 
     /// A region that failed leaves a block or warn from another standing, but no clean score.
@@ -391,6 +451,71 @@ mod tests {
         assert_eq!(sandbox.check(&[]), ImageVerdict::Allow);
     }
 
+    fn textured() -> image::RgbImage {
+        image::RgbImage::from_fn(200, 200, |x, y| {
+            image::Rgb([(x * 7 + y * 13) as u8, (x * 3) as u8, (y * 5) as u8])
+        })
+    }
+
+    #[test]
+    fn a_failed_inference_on_the_screen_is_counted_and_kept() {
+        let sandbox = ImageSandbox { config: config(0.3, 0.5), ..ImageSandbox::disabled() };
+
+        let scored = sandbox.scan_screen(&textured(), &mut |_| Err(ClassifierError::Unavailable));
+
+        assert_eq!(scored, ScoredVerdict::unscored_allow());
+        let stats = sandbox.screen_stats();
+        assert!(stats.failures > 0);
+        assert_eq!(stats.last_failure, Some(ClassifierError::Unavailable.to_string()));
+    }
+
+    #[test]
+    fn a_screen_scan_counts_the_passes_it_made_and_what_it_reused() {
+        let sandbox = ImageSandbox { config: config(0.3, 0.5), ..ImageSandbox::disabled() };
+        let calls = std::cell::Cell::new(0);
+        let mut clean = |_: &[f32]| {
+            calls.set(calls.get() + 1);
+            Ok(ClassifyResult { safe_score: 1.0, sexy_score: 0.0, explicit_score: 0.0, levels: [0.0; 4] })
+        };
+
+        sandbox.scan_screen(&textured(), &mut clean);
+        let first = sandbox.screen_stats();
+        sandbox.scan_screen(&textured(), &mut clean);
+        let second = sandbox.screen_stats();
+
+        assert!(calls.get() > 0);
+        assert_eq!((first.scans, first.passes, u64::from(first.last_passes)), (1, calls.get(), calls.get()));
+        assert_eq!((second.scans, second.passes, second.last_passes), (2, calls.get(), 0));
+        assert!(second.last_reused > 0);
+        assert_eq!((second.last_pending, second.failures), (0, 0));
+    }
+
+    #[test]
+    fn the_levels_behind_a_warn_or_a_block_are_kept() {
+        let levels = [0.05, 0.05, 0.3, 0.6];
+        let answer = |sexy_score, explicit_score| {
+            move |_: &[f32]| {
+                Ok(ClassifyResult { safe_score: 0.0, sexy_score, explicit_score, levels })
+            }
+        };
+        let kept = |sexy, explicit| {
+            let sandbox = ImageSandbox { config: config(0.3, 0.5), ..ImageSandbox::disabled() };
+            sandbox.scan_screen(&textured(), &mut answer(sexy, explicit));
+            sandbox.screen_stats().driving_levels
+        };
+
+        let place = |explicit| {
+            let sandbox = ImageSandbox { config: config(0.3, 0.5), ..ImageSandbox::disabled() };
+            sandbox.scan_screen(&textured(), &mut answer(explicit, explicit));
+            sandbox.screen_stats().blocked_box
+        };
+        assert_eq!(place(0.9), Some(Rect::new(0, 0, 200, 200)));
+        assert_eq!(place(0.4), None);
+        assert_eq!(kept(0.95, 0.9), Some(levels));
+        assert_eq!(kept(0.4, 0.1), Some(levels));
+        assert_eq!(kept(0.1, 0.1), None);
+    }
+
     #[test]
     fn a_screen_scan_with_a_failed_region_reports_no_clean_score() {
         let sandbox = ImageSandbox {
@@ -398,11 +523,13 @@ mod tests {
             ..ImageSandbox::disabled()
         };
         let scan = |explicit| Scan {
-            scores: Some(Scores { sexy: 0.0, explicit }),
+            scores: Some(Scores { explicit, ..Scores::default() }),
             complete: false,
             scored: 1,
             reused: 0,
             flat: 0,
+            pending: 0,
+            explicit_rect: None,
         };
 
         assert_eq!(sandbox.screen_verdict(scan(0.1)), ScoredVerdict::unscored_allow());

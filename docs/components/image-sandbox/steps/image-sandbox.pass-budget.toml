@@ -1,7 +1,7 @@
 id = "image-sandbox.pass-budget"
 title = "bound the model passes per scan"
-status = "pending"
-evidence = ""
+status = "done"
+evidence = "cargo test with coreml, onnx, both and neither; clippy clean in each. Latency on a real screen not observed"
 acceptance = "code"
 verify = "cargo test --manifest-path packages/image-sandbox/Cargo.toml"
 depends_on = ["image-sandbox.freepik-contract"]

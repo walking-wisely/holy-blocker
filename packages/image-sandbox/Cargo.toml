@@ -14,8 +14,33 @@ default = []
 # Runtime present; `ort` fetches a prebuilt runtime at *build* time, which is
 # not a runtime network path and so does not break the local-first rule.
 onnx = ["dep:ort"]
+# Core ML inference on macOS. Takes precedence over `onnx` there.
+coreml = ["dep:block2", "dep:objc2", "dep:objc2-core-ml", "dep:objc2-foundation"]
 
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 ort = { version = "2.0.0-rc.10", optional = true }
 tracing = "0.1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = { version = "0.6", optional = true }
+objc2 = { version = "0.6", optional = true }
+objc2-core-ml = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "MLDictionaryFeatureProvider",
+    "MLFeatureProvider",
+    "MLFeatureValue",
+    "MLModel",
+    "MLModelConfiguration",
+    "MLMultiArray",
+], optional = true }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSArray",
+    "NSDictionary",
+    "NSError",
+    "NSString",
+    "NSURL",
+    "NSValue",
+], optional = true }

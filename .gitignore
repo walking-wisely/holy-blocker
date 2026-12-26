@@ -20,6 +20,9 @@ __pycache__/
 **/data/eval/
 **/data/train/
 **/data/val/
+/data/models/
+*.mlpackage/
+*.mlmodelc/
 # Extracted feature vectors — derived from explicit corpora, never committed.
 *.npz
 artifacts/

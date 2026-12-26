@@ -1,0 +1,8 @@
+{
+  "model": "Freepik/nsfw_image_detector",
+  "revision": "15b85477e4fd2000db76ae9aae0f89a72f95e2e3",
+  "geometry": "tile-max-448",
+  "sexy_threshold": 0.5,
+  "explicit_threshold": 0.5,
+  "compute_unit": "neural-engine"
+}

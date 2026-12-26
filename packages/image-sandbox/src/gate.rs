@@ -1,5 +1,6 @@
 //! Keeps the classifier off screen regions it has already answered for.
 
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::time::{Duration, Instant};
@@ -7,7 +8,7 @@ use std::time::{Duration, Instant};
 use image::{DynamicImage, RgbImage, imageops};
 
 use crate::classifier::ClassifyResult;
-use crate::preprocess::{PreprocessConfig, admissible, preprocess_tiles};
+use crate::preprocess::{PreprocessConfig, admissible, preprocess_tiles, tile_count};
 use crate::regions::{Rect, admissible_parts, share_crops};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -16,7 +17,12 @@ pub struct GateConfig {
     pub whole_frame_interval: Duration,
     /// A region is flat when no block of it has a channel spanning more than this.
     pub flat_block_range: u8,
+    /// Model passes a scan stops at. Regions left over are taken by later scans.
+    pub pass_budget: usize,
 }
+
+/// A scan every 500 ms at about 74 ms a pass on the Neural Engine of an M5.
+pub const PASS_BUDGET: usize = 6;
 
 /// Block edge in frame pixels. Judging blocks rather than the region keeps a small picture on a
 /// plain background from being averaged away.
@@ -27,15 +33,20 @@ impl Default for GateConfig {
         Self {
             whole_frame_interval: Duration::from_secs(30),
             flat_block_range: 8,
+            pass_budget: PASS_BUDGET,
         }
     }
 }
 
 /// Per-class maxima over every region that has a score.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Scores {
     pub sexy: f32,
     pub explicit: f32,
+    /// The four level probabilities of the input with the highest `sexy`, and of the one with
+    /// the highest `explicit`.
+    pub sexy_levels: [f32; 4],
+    pub explicit_levels: [f32; 4],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -48,6 +59,10 @@ pub struct Scan {
     pub reused: usize,
     /// Regions skipped for having nothing in them.
     pub flat: usize,
+    /// Regions on this frame that still wait for a pass.
+    pub pending: usize,
+    /// The crop the highest `explicit` score came from.
+    pub explicit_rect: Option<Rect>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -60,6 +75,20 @@ struct Key {
 /// Positive scores kept after their pixels leave the screen.
 const REMEMBERED_POSITIVES: usize = 1024;
 
+/// How long a positive place whose pixels changed keeps counting when it cannot be rescored.
+const HOLD_LIMIT: Duration = Duration::from_secs(10);
+
+/// A place scored positive. It counts until the pixels now there are scored.
+#[derive(Debug, Clone, Copy)]
+struct Held {
+    rect: Rect,
+    key: Key,
+    scores: Scores,
+    changed_since: Option<Instant>,
+    /// Since when every scan has asked the model about the changed pixels and had no answer.
+    failing_since: Option<Instant>,
+}
+
 /// Holds scores in memory only, keyed by a hash of every source pixel of a region.
 pub struct Gate {
     config: GateConfig,
@@ -69,6 +98,11 @@ pub struct Gate {
     /// Scores that would act, oldest first. Only the whole-frame pass may have seen one, so
     /// forgetting it would lift a block when the same pixels return.
     positives: VecDeque<(Key, Scores)>,
+    /// Regions waiting for a pass. Nothing joins until it is empty, so whatever was in it when
+    /// it was filled is reached, however much changes meanwhile.
+    sweep: VecDeque<Rect>,
+    /// Places scored positive, whether or not the finder still boxes them the same way.
+    held: Vec<Held>,
     /// Frame hash, the crops found in it and how many of its boxes were flat.
     found: Option<(Key, Vec<Rect>, usize)>,
     last_whole: Option<Instant>,
@@ -83,6 +117,8 @@ impl Gate {
             geometry: None,
             cache: HashMap::new(),
             positives: VecDeque::new(),
+            sweep: VecDeque::new(),
+            held: Vec::new(),
             found: None,
             last_whole: None,
             whole_positive: false,
@@ -93,13 +129,23 @@ impl Gate {
         self.geometry = None;
         self.cache.clear();
         self.positives.clear();
+        self.sweep.clear();
+        self.held.clear();
         self.found = None;
         self.last_whole = None;
         self.whole_positive = false;
     }
 
     /// `find` returning `None` classifies the whole frame. `positive` says whether a score
-    /// would act, which keeps the whole-frame pass running until it comes back clean.
+    /// would act, which keeps the whole-frame pass running until it comes back clean, and
+    /// `blocks` whether it is enough to answer at once.
+    ///
+    /// A positive place keeps counting until what is there now scores clean or has nothing in
+    /// it. Changed places are rescored before anything else.
+    ///
+    /// A scan stops at the pass budget. When the regions waiting need more than that, the whole
+    /// frame is scored first and the rest are carried over, largest first.
+    #[allow(clippy::too_many_arguments)]
     pub fn scan(
         &mut self,
         frame: &RgbImage,
@@ -107,6 +153,7 @@ impl Gate {
         preprocess: &PreprocessConfig,
         find: &dyn Fn(&RgbImage) -> Option<Vec<Rect>>,
         positive: &dyn Fn(Scores) -> bool,
+        blocks: &dyn Fn(Scores) -> bool,
         classify: &mut dyn FnMut(&[f32]) -> Option<ClassifyResult>,
     ) -> Scan {
         let (width, height) = frame.dimensions();
@@ -120,6 +167,8 @@ impl Gate {
             scored: 0,
             reused: 0,
             flat: 0,
+            pending: 0,
+            explicit_rect: None,
         };
         if admissible(width, height, preprocess).is_err() {
             return pass;
@@ -148,30 +197,181 @@ impl Gate {
         let due = self
             .last_whole
             .is_none_or(|last| now.duration_since(last) >= self.config.whole_frame_interval);
-        if due {
-            self.cache.remove(&frame_key);
-            self.positives.retain(|(key, _)| *key != frame_key);
-        }
-        let ran_whole = due || self.whole_positive || self.known(frame_key).is_some();
-        if ran_whole
-            && let Some(scores) =
-                self.score(frame, whole, frame_key, preprocess, classify, &mut pass)
-        {
-            self.whole_positive = positive(scores);
-            if due {
-                self.last_whole = Some(now);
+        let mut used = HashSet::from([frame_key]);
+        let mut waiting = Vec::new();
+        for &region in regions.iter().filter(|&&region| region != whole) {
+            let key = self.key(frame, region);
+            used.insert(key);
+            match self.known(key) {
+                Some(scores) => {
+                    pass.reused += 1;
+                    self.cache.insert(key, scores);
+                    pass.include(scores, region);
+                    if positive(scores) {
+                        self.hold(region, key, scores);
+                    }
+                }
+                None => waiting.push((region, key)),
             }
         }
 
-        let mut used = HashSet::from([frame_key]);
-        for region in regions {
-            if ran_whole && region == whole {
+        let cost = |rect: Rect| tile_count(rect.width, rect.height, preprocess);
+        let mut spent = 0;
+        let mut changed = Vec::new();
+        for mut held in std::mem::take(&mut self.held) {
+            let key = self.key(frame, held.rect);
+            if key == held.key {
+                held.changed_since = None;
+                held.failing_since = None;
+            } else if is_flat(frame, held.rect, self.config.flat_block_range) {
+                continue;
+            } else if let Some(scores) = self.known(key) {
+                if !positive(scores) {
+                    continue;
+                }
+                held = Held {
+                    key,
+                    scores,
+                    changed_since: None,
+                    failing_since: None,
+                    ..held
+                };
+            } else {
+                held.changed_since.get_or_insert(now);
+                changed.push((held, key));
+            }
+            if held.changed_since.is_none() {
+                used.insert(held.key);
+                pass.include(held.scores, held.rect);
+            }
+            self.held.push(held);
+        }
+
+        changed.sort_by_key(|(held, _)| (!blocks(held.scores), held.changed_since));
+        let mut stopped = false;
+        for (held, key) in changed {
+            stopped |= pass.scores.is_some_and(blocks)
+                || (spent > 0 && spent + cost(held.rect) > self.config.pass_budget);
+            if stopped {
+                if let Some(h) = self.held.iter_mut().find(|h| h.rect == held.rect) {
+                    h.failing_since = None;
+                }
                 continue;
             }
-            let key = self.key(frame, region);
-            used.insert(key);
-            self.score(frame, region, key, preprocess, classify, &mut pass);
+            spent += cost(held.rect);
+            if let Some(scores) = self.score(frame, held.rect, key, preprocess, classify, &mut pass)
+            {
+                used.insert(key);
+                self.held.retain(|h| h.rect != held.rect);
+                if positive(scores) {
+                    self.hold(held.rect, key, scores);
+                }
+            } else if let Some(i) = self.held.iter().position(|h| h.rect == held.rect) {
+                let since = *self.held[i].failing_since.get_or_insert(now);
+                if now.duration_since(since) > HOLD_LIMIT {
+                    self.held.remove(i);
+                }
+            }
         }
+        for held in &self.held {
+            pass.include(held.scores, held.rect);
+        }
+
+        let whole_cost = if due || self.known(frame_key).is_none() {
+            cost(whole)
+        } else {
+            0
+        };
+        let wanted = due || self.whole_positive || whole_cost == 0 || regions.contains(&whole);
+        let unscored = waiting.iter().filter(|(_, key)| self.known(*key).is_none());
+        let overflow = spent
+            + unscored.map(|&(rect, _)| cost(rect)).sum::<usize>()
+            + if wanted { whole_cost } else { 0 }
+            > self.config.pass_budget;
+
+        // Nothing is spent once the answer is already a block.
+        let mut blocked = pass.scores.is_some_and(blocks);
+        if (wanted || overflow) && (!blocked || whole_cost == 0) {
+            spent += whole_cost;
+            // A due pass that fails leaves the earlier answer for these pixels standing.
+            let fresh = due
+                .then(|| classify_crop(frame, whole, preprocess, classify))
+                .flatten();
+            let scores = match fresh {
+                Some(scores) => {
+                    pass.scored += 1;
+                    self.positives.retain(|(key, _)| *key != frame_key);
+                    self.cache.insert(frame_key, scores);
+                    pass.include(scores, whole);
+                    self.last_whole = Some(now);
+                    Some(scores)
+                }
+                None if due => {
+                    pass.complete = false;
+                    let earlier = self.known(frame_key);
+                    if let Some(scores) = earlier {
+                        self.cache.insert(frame_key, scores);
+                        pass.include(scores, whole);
+                    }
+                    earlier
+                }
+                None => self.score(frame, whole, frame_key, preprocess, classify, &mut pass),
+            };
+            if let Some(scores) = scores {
+                self.whole_positive = positive(scores);
+                if self.whole_positive {
+                    self.hold(whole, frame_key, scores);
+                } else {
+                    self.held.retain(|h| h.rect != whole);
+                }
+                blocked |= blocks(scores);
+            }
+        }
+
+        let mut taken = false;
+        let mut refilled = false;
+        while !blocked {
+            let Some(&rect) = self.sweep.front() else {
+                if refilled {
+                    break;
+                }
+                refilled = true;
+                let mut next: Vec<Rect> = waiting
+                    .iter()
+                    .filter(|(_, key)| self.known(*key).is_none())
+                    .map(|&(rect, _)| rect)
+                    .collect();
+                next.sort_by_key(|r| Reverse(u64::from(r.width) * u64::from(r.height)));
+                self.sweep.extend(next);
+                continue;
+            };
+            let key = self.key(frame, rect);
+            if self.known(key).is_some() || is_flat(frame, rect, self.config.flat_block_range) {
+                self.sweep.pop_front();
+                continue;
+            }
+            // One region goes through whatever it costs, so that the sweep always advances.
+            if taken && spent + cost(rect) > self.config.pass_budget {
+                break;
+            }
+            self.sweep.pop_front();
+            taken = true;
+            spent += cost(rect);
+            if let Some(scores) = self.score(frame, rect, key, preprocess, classify, &mut pass) {
+                used.insert(key);
+                if positive(scores) {
+                    self.hold(rect, key, scores);
+                }
+                blocked = blocks(scores);
+            }
+        }
+
+        pass.pending = waiting
+            .iter()
+            .filter(|(_, key)| self.known(*key).is_none())
+            .count();
+        pass.complete &= pass.pending == 0;
+
         for (key, scores) in std::mem::take(&mut self.cache) {
             if used.contains(&key) {
                 self.cache.insert(key, scores);
@@ -183,6 +383,19 @@ impl Gate {
             }
         }
         pass
+    }
+
+    fn hold(&mut self, rect: Rect, key: Key, scores: Scores) {
+        self.held.retain(|h| h.rect != rect);
+        if self.held.len() < REMEMBERED_POSITIVES {
+            self.held.push(Held {
+                rect,
+                key,
+                scores,
+                changed_since: None,
+                failing_since: None,
+            });
+        }
     }
 
     fn known(&self, key: Key) -> Option<Scores> {
@@ -232,17 +445,29 @@ impl Gate {
                 scores
             }
         };
-        pass.scores = Some(pass.scores.map_or(scores, |max| max.max(scores)));
+        pass.include(scores, rect);
         Some(scores)
     }
 }
 
-impl Scores {
-    fn max(self, other: Self) -> Self {
-        Self {
-            sexy: self.sexy.max(other.sexy),
-            explicit: self.explicit.max(other.explicit),
+impl Scan {
+    fn include(&mut self, scores: Scores, rect: Rect) {
+        if self.scores.is_none_or(|max| scores.explicit > max.explicit) {
+            self.explicit_rect = Some(rect);
         }
+        self.scores = Some(self.scores.map_or(scores, |max| max.max(scores)));
+    }
+}
+
+impl Scores {
+    fn max(mut self, other: Self) -> Self {
+        if other.sexy > self.sexy {
+            (self.sexy, self.sexy_levels) = (other.sexy, other.sexy_levels);
+        }
+        if other.explicit > self.explicit {
+            (self.explicit, self.explicit_levels) = (other.explicit, other.explicit_levels);
+        }
+        self
     }
 }
 
@@ -282,15 +507,14 @@ fn classify_crop(
         ..*preprocess
     };
     let tiles = preprocess_tiles(&DynamicImage::ImageRgb8(crop), &enlarging).ok()?;
-    let mut max = Scores {
-        sexy: 0.0,
-        explicit: 0.0,
-    };
+    let mut max = Scores::default();
     for tile in &tiles {
         let result = classify(tile)?;
         max = max.max(Scores {
             sexy: result.sexy_score,
             explicit: result.explicit_score,
+            sexy_levels: result.levels,
+            explicit_levels: result.levels,
         });
     }
     Some(max)
@@ -316,7 +540,7 @@ mod tests {
 
     /// Too far apart to share a crop.
     fn halves(_: &RgbImage) -> Option<Vec<Rect>> {
-        Some(vec![Rect::new(0, 0, 200, 200), Rect::new(440, 0, 200, 200)])
+        Some(vec![Rect::new(0, 0, 100, 100), Rect::new(500, 60, 100, 100)])
     }
 
     struct Fake {
@@ -324,6 +548,7 @@ mod tests {
         start: Instant,
         calls: Cell<usize>,
         explicit: f32,
+        blocks_at: f32,
         broken: bool,
     }
 
@@ -334,6 +559,7 @@ mod tests {
                 start: Instant::now(),
                 calls: Cell::new(0),
                 explicit: 0.1,
+                blocks_at: 0.5,
                 broken: false,
             }
         }
@@ -350,6 +576,7 @@ mod tests {
         ) -> (Scan, usize) {
             let before = self.calls.get();
             let (explicit, broken) = (self.explicit, self.broken);
+            let blocks_at = self.blocks_at;
             let calls = &self.calls;
             let scan = self.gate.scan(
                 frame,
@@ -357,12 +584,14 @@ mod tests {
                 &PreprocessConfig::default(),
                 find,
                 &|s| s.explicit >= 0.5,
+                &|s| s.explicit >= blocks_at,
                 &mut |_| {
                     calls.set(calls.get() + 1);
                     (!broken).then_some(ClassifyResult {
                         safe_score: 1.0 - explicit,
                         sexy_score: 0.0,
                         explicit_score: explicit,
+                        levels: [1.0 - explicit, 0.0, 0.0, explicit],
                     })
                 },
             );
@@ -456,6 +685,27 @@ mod tests {
 
         frame.get_pixel_mut(0, 0).0[0] ^= 1;
         assert_eq!(fake.scan_with(&frame, 3, &nothing).1, 0);
+    }
+
+    #[test]
+    fn a_whole_frame_rescore_that_fails_leaves_the_earlier_positive() {
+        let nothing = |_: &RgbImage| Some(Vec::new());
+        let frame = noise(WIDTH, HEIGHT);
+        let mut fake = Fake::new();
+        fake.explicit = 0.9;
+        fake.blocks_at = 0.95;
+        fake.scan_with(&frame, 0, &nothing);
+        fake.broken = true;
+
+        let (failed, _) = fake.scan_with(&frame, 30, &nothing);
+        fake.broken = false;
+        fake.explicit = 0.1;
+        let (_, calls) = fake.scan_with(&frame, 31, &nothing);
+        let (after, _) = fake.scan_with(&frame, 32, &nothing);
+
+        assert_eq!(failed.scores.map(|s| s.explicit), Some(0.9));
+        assert!(!failed.complete);
+        assert_eq!((calls, after.scores.unwrap().explicit), (3, 0.1));
     }
 
     #[test]
@@ -604,5 +854,406 @@ mod tests {
         let (_, calls) = fake.scan(&frame, 2);
 
         assert_eq!(calls, 0);
+    }
+
+    // --- the pass budget ---------------------------------------------------
+
+    /// A small model geometry, so that a screen of regions stays cheap to build.
+    fn small() -> PreprocessConfig {
+        PreprocessConfig {
+            input_size: 64,
+            min_dimension: 32,
+            ..PreprocessConfig::default()
+        }
+    }
+
+    /// Eight 40 px boxes, too far apart to share a crop.
+    fn spots() -> Vec<Rect> {
+        (0..8)
+            .map(|i| Rect::new(60 + (i % 4) * 240, 60 + (i / 4) * 240, 40, 40))
+            .collect()
+    }
+
+    fn page(boxes: &[Rect]) -> RgbImage {
+        let mut frame = RgbImage::from_pixel(1000, 500, Rgb([30, 30, 30]));
+        for (i, &b) in boxes.iter().enumerate() {
+            paint(&mut frame, b, i as u32);
+        }
+        frame
+    }
+
+    fn paint(frame: &mut RgbImage, rect: Rect, seed: u32) {
+        let picture = RgbImage::from_fn(rect.width, rect.height, |x, y| {
+            let v = if (x / 4 + y / 4 + seed).is_multiple_of(2) { 40 } else { 90 + seed as u8 % 100 };
+            Rgb([v, v, v])
+        });
+        imageops::replace(frame, &picture, rect.x.into(), rect.y.into());
+    }
+
+    /// What the fake classifier calls explicit: mostly red.
+    fn paint_explicit(frame: &mut RgbImage, rect: Rect) {
+        let picture = RgbImage::from_fn(rect.width, rect.height, |x, y| {
+            Rgb([if (x / 4 + y / 4).is_multiple_of(2) { 255 } else { 200 }, 0, 0])
+        });
+        imageops::replace(frame, &picture, rect.x.into(), rect.y.into());
+    }
+
+    struct Budgeted {
+        gate: Gate,
+        now: Instant,
+        broken: bool,
+    }
+
+    impl Budgeted {
+        fn new() -> Self {
+            Self {
+                gate: Gate::new(GateConfig {
+                    pass_budget: 6,
+                    ..GateConfig::default()
+                }),
+                now: Instant::now(),
+                broken: false,
+            }
+        }
+
+        /// The scan and the model passes it cost.
+        fn scan(&mut self, frame: &RgbImage, boxes: &[Rect]) -> (Scan, usize) {
+            let mut calls = 0;
+            let red = |tensor: &[f32]| {
+                let size = tensor.len() / 3;
+                let mean = |c: usize| tensor[c * size..(c + 1) * size].iter().sum::<f32>() / size as f32;
+                mean(0) > 1.0 && mean(1) < -1.0
+            };
+            let green = |tensor: &[f32]| {
+                let size = tensor.len() / 3;
+                let mean =
+                    |c: usize| tensor[c * size..(c + 1) * size].iter().sum::<f32>() / size as f32;
+                mean(1) > 1.0 && mean(0) < -1.0
+            };
+            let broken = self.broken;
+            self.now += Duration::from_millis(500);
+            let scan = self.gate.scan(
+                frame,
+                self.now,
+                &small(),
+                &|_| Some(boxes.to_vec()),
+                &|s| s.explicit >= 0.5 || s.sexy >= 0.5,
+                &|s| s.explicit >= 0.5,
+                &mut |tensor| {
+                    calls += 1;
+                    let explicit = if red(tensor) { 0.9 } else { 0.1 };
+                    let sexy = if green(tensor) { 0.9 } else { explicit };
+                    (!broken).then_some(ClassifyResult {
+                        safe_score: 1.0 - sexy,
+                        sexy_score: sexy,
+                        explicit_score: explicit,
+                        levels: [1.0 - explicit, 0.0, 0.0, explicit],
+                    })
+                },
+            );
+            (scan, calls)
+        }
+    }
+
+    fn explicit(scan: Scan) -> f32 {
+        scan.scores.map_or(0.0, |s| s.explicit)
+    }
+
+    #[test]
+    fn a_scan_over_the_budget_takes_the_whole_frame_first_and_leaves_the_rest_pending() {
+        let boxes = spots();
+        let mut gate = Budgeted::new();
+
+        let (scan, calls) = gate.scan(&page(&boxes), &boxes);
+
+        assert_eq!(calls, 6, "three whole-frame tiles and three regions");
+        assert_eq!((scan.scored, scan.pending, scan.complete), (4, 5, false));
+    }
+
+    #[test]
+    fn carried_over_regions_are_each_scored_once_in_following_scans() {
+        let boxes = spots();
+        let frame = page(&boxes);
+        let mut gate = Budgeted::new();
+
+        let passes: Vec<usize> = (0..4).map(|_| gate.scan(&frame, &boxes).1).collect();
+        let (scan, _) = gate.scan(&frame, &boxes);
+
+        assert_eq!(passes, [6, 5, 0, 0]);
+        assert_eq!((scan.pending, scan.complete, scan.reused), (0, true, 9));
+    }
+
+    #[test]
+    fn a_block_is_returned_as_soon_as_one_region_crosses() {
+        let boxes = spots();
+        let mut frame = page(&boxes);
+        paint_explicit(&mut frame, boxes[0]);
+        let mut gate = Budgeted::new();
+
+        let (scan, calls) = gate.scan(&frame, &boxes);
+
+        assert_eq!((explicit(scan), calls), (0.9, 4));
+        assert_eq!(scan.pending, 7);
+    }
+
+    #[test]
+    fn a_block_already_on_screen_costs_no_further_pass() {
+        let boxes = spots();
+        let mut frame = page(&boxes);
+        paint_explicit(&mut frame, boxes[0]);
+        let mut gate = Budgeted::new();
+        gate.scan(&frame, &boxes);
+
+        let (scan, calls) = gate.scan(&frame, &boxes);
+
+        assert_eq!((explicit(scan), calls, scan.pending), (0.9, 0, 7));
+    }
+
+    #[test]
+    fn a_scan_says_where_its_highest_explicit_score_was() {
+        let boxes = spots();
+        let mut frame = page(&boxes);
+        paint_explicit(&mut frame, boxes[5]);
+        let mut gate = Budgeted::new();
+
+        let first = (0..4)
+            .map(|_| gate.scan(&frame, &boxes).0)
+            .find(|&scan| explicit(scan) >= 0.5)
+            .expect("reached");
+        let again = gate.scan(&frame, &boxes).0;
+
+        for scan in [first, again] {
+            let rect = scan.explicit_rect.expect("a place");
+            assert!(rect.x <= boxes[5].x && rect.x + rect.width >= boxes[5].x + boxes[5].width);
+            assert!(rect.width < frame.width(), "{rect:?}");
+        }
+    }
+
+    #[test]
+    fn larger_regions_are_scored_first() {
+        let mut boxes = spots();
+        boxes[7] = Rect::new(770, 290, 60, 60);
+        let mut frame = page(&boxes);
+        paint_explicit(&mut frame, boxes[7]);
+        let mut gate = Budgeted::new();
+
+        let (scan, calls) = gate.scan(&frame, &boxes);
+
+        assert_eq!((explicit(scan), calls), (0.9, 4));
+    }
+
+    #[test]
+    fn changing_decoys_do_not_starve_a_still_region() {
+        let boxes = spots();
+        let mut frame = page(&boxes);
+        paint_explicit(&mut frame, boxes[7]);
+        let mut gate = Budgeted::new();
+
+        let found = (0..6).position(|round| {
+            for (i, &decoy) in boxes[..7].iter().enumerate() {
+                paint(&mut frame, decoy, round * 8 + i as u32 + 1);
+            }
+            explicit(gate.scan(&frame, &boxes).0) >= 0.5
+        });
+
+        assert!(found.is_some(), "never reached");
+    }
+
+    #[test]
+    fn a_region_whose_box_keeps_moving_is_still_reached_and_stays_blocked() {
+        let boxes = spots();
+        let mut frame = page(&boxes);
+        paint_explicit(&mut frame, boxes[7]);
+        let mut gate = Budgeted::new();
+        let mut verdicts = Vec::new();
+
+        for round in 0..10 {
+            let shifted: Vec<Rect> = boxes
+                .iter()
+                .map(|b| Rect::new(b.x - round % 3, b.y, b.width + round % 3, b.height))
+                .collect();
+            paint(&mut frame, boxes[0], round);
+            verdicts.push(explicit(gate.scan(&frame, &shifted).0) >= 0.5);
+        }
+
+        let first = verdicts.iter().position(|&blocked| blocked).expect("reached");
+        assert!(verdicts[first..].iter().all(|&blocked| blocked), "{verdicts:?}");
+    }
+
+    /// Every box changes on every scan; `red` stays red through its changes.
+    fn churn(boxes: &[Rect], red: Option<usize>, tick: u32) -> RgbImage {
+        let mut frame = page(boxes);
+        for (i, &b) in boxes.iter().enumerate() {
+            paint(&mut frame, b, tick * 8 + i as u32);
+        }
+        if let Some(i) = red {
+            let mut b = boxes[i];
+            paint_explicit(&mut frame, b);
+            b.width = 1;
+            paint(&mut frame, b, tick);
+        }
+        frame
+    }
+
+    fn blocked(scan: Scan) -> bool {
+        explicit(scan) >= 0.5
+    }
+
+    #[test]
+    fn a_block_holds_while_the_positive_keeps_changing_among_others_that_do() {
+        let boxes = spots();
+        let mut gate = Budgeted::new();
+
+        let verdicts: Vec<bool> = (0..20)
+            .map(|tick| blocked(gate.scan(&churn(&boxes, Some(5), tick), &boxes).0))
+            .collect();
+
+        let first = verdicts.iter().position(|&b| b).expect("reached");
+        assert!(verdicts[first..].iter().all(|&b| b), "{verdicts:?}");
+    }
+
+    #[test]
+    fn a_held_block_lifts_as_soon_as_its_place_is_rescored_clean() {
+        let boxes = spots();
+        let mut gate = Budgeted::new();
+        for tick in 0..6 {
+            gate.scan(&churn(&boxes, Some(5), tick), &boxes);
+        }
+
+        let (scan, calls) = gate.scan(&churn(&boxes, None, 6), &boxes);
+
+        assert!(!blocked(scan));
+        assert!(calls > 0);
+    }
+
+    #[test]
+    fn a_held_block_lifts_when_its_place_goes_flat() {
+        let boxes = spots();
+        let mut gate = Budgeted::new();
+        for tick in 0..6 {
+            gate.scan(&churn(&boxes, Some(5), tick), &boxes);
+        }
+        let mut frame = churn(&boxes, None, 6);
+        let flat = RgbImage::from_pixel(boxes[5].width, boxes[5].height, Rgb([30, 30, 30]));
+        imageops::replace(&mut frame, &flat, boxes[5].x.into(), boxes[5].y.into());
+
+        assert!(!blocked(gate.scan(&frame, &[]).0));
+    }
+
+    #[test]
+    fn a_held_block_stands_while_the_model_fails_and_does_not_stand_for_good() {
+        let boxes = spots();
+        let mut gate = Budgeted::new();
+        for tick in 0..6 {
+            gate.scan(&churn(&boxes, Some(5), tick), &boxes);
+        }
+        gate.broken = true;
+
+        // Half a second a scan.
+        let verdicts: Vec<bool> = (6..30)
+            .map(|tick| blocked(gate.scan(&churn(&boxes, Some(5), tick), &boxes).0))
+            .collect();
+
+        assert!(verdicts[..19].iter().all(|&b| b), "{verdicts:?}");
+        assert!(!verdicts[23], "{verdicts:?}");
+    }
+
+    fn paint_warm(frame: &mut RgbImage, mut rect: Rect, tick: u32) {
+        let picture = RgbImage::from_fn(rect.width, rect.height, |x, y| {
+            Rgb([0, if (x / 4 + y / 4).is_multiple_of(2) { 255 } else { 200 }, 0])
+        });
+        imageops::replace(frame, &picture, rect.x.into(), rect.y.into());
+        rect.width = 1;
+        paint(frame, rect, tick);
+    }
+
+    #[test]
+    fn held_places_that_only_warn_do_not_stop_the_sweep() {
+        let boxes = spots();
+        let mut gate = Budgeted::new();
+        let mut found = false;
+
+        for tick in 0..12 {
+            let mut frame = churn(&boxes, None, tick);
+            for &b in &boxes[..6] {
+                paint_warm(&mut frame, b, tick);
+            }
+            paint_explicit(&mut frame, boxes[7]);
+            found |= blocked(gate.scan(&frame, &boxes).0);
+        }
+
+        assert!(found);
+    }
+
+    /// `boxes[0]` blocks and `boxes[5]`, held since it warned, has turned explicit and keeps
+    /// changing.
+    fn behind_another_block(gate: &mut Budgeted, boxes: &[Rect]) -> impl Fn(u32) -> RgbImage + use<> {
+        let mut frame = page(boxes);
+        paint_warm(&mut frame, boxes[5], 0);
+        for _ in 0..4 {
+            gate.scan(&frame, boxes);
+        }
+        paint_explicit(&mut frame, boxes[0]);
+        assert!(blocked(gate.scan(&frame, boxes).0));
+        let b = boxes[5];
+        move |tick| {
+            let mut frame = frame.clone();
+            paint_explicit(&mut frame, b);
+            paint(&mut frame, Rect { width: 1, ..b }, tick);
+            frame
+        }
+    }
+
+    fn flatten(frame: &mut RgbImage, rect: Rect) {
+        let flat = RgbImage::from_pixel(rect.width, rect.height, Rgb([30, 30, 30]));
+        imageops::replace(frame, &flat, rect.x.into(), rect.y.into());
+    }
+
+    #[test]
+    fn a_held_place_is_not_let_go_while_another_block_keeps_it_from_being_asked() {
+        let boxes = spots();
+        let mut gate = Budgeted::new();
+        let changing = behind_another_block(&mut gate, &boxes);
+        for tick in 1..30 {
+            gate.scan(&changing(tick), &boxes);
+        }
+
+        let mut frame = changing(30);
+        flatten(&mut frame, boxes[0]);
+
+        assert!(blocked(gate.scan(&frame, &[]).0));
+    }
+
+    #[test]
+    fn the_time_a_held_place_is_not_asked_does_not_count_against_it() {
+        let boxes = spots();
+        let mut gate = Budgeted::new();
+        let changing = behind_another_block(&mut gate, &boxes);
+        let alone = |tick| {
+            let mut frame = changing(tick);
+            flatten(&mut frame, boxes[0]);
+            frame
+        };
+        gate.broken = true;
+        gate.scan(&alone(1), &[]);
+        for tick in 2..30 {
+            gate.scan(&changing(tick), &boxes);
+        }
+
+        let scores = gate.scan(&alone(30), &[]).0.scores;
+        assert!(scores.is_some_and(|s| s.sexy >= 0.5), "{scores:?}");
+    }
+
+    #[test]
+    fn a_reset_drops_what_was_carried_over() {
+        let boxes = spots();
+        let frame = page(&boxes);
+        let mut gate = Budgeted::new();
+        gate.scan(&frame, &boxes);
+
+        gate.gate.reset();
+        let (scan, calls) = gate.scan(&frame, &boxes);
+
+        assert_eq!((calls, scan.pending), (6, 5));
     }
 }

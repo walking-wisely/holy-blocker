@@ -25,6 +25,8 @@ bindgen = ["uniffi/cli"]
 # is fallible and reports `Unavailable` loudly rather than silently allowing
 # everything.
 onnx = ["image-sandbox/onnx"]
+# Core ML inference on macOS, which is what the daemon ships with.
+coreml = ["image-sandbox/coreml"]
 
 [[bin]]
 name = "uniffi-bindgen"

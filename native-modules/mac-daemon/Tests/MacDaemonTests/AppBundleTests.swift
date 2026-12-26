@@ -231,15 +231,15 @@ struct BundleAssemblyTests {
         try withTemporaryDirectory { directory in
             let root = directory.appendingPathComponent("HolyBlockerDaemon.app")
             let identity = BundleIdentity.holyBlocker
-            let model = directory.appendingPathComponent(AppBundle.classifierModelName)
-            try Data([0x01, 0x02, 0x03]).write(to: model)
+            let model = directory.appendingPathComponent(ImageModel.compiledName)
+            try FileManager.default.createDirectory(at: model, withIntermediateDirectories: true)
 
             try AppBundle.assemble(
                 at: root, identity: identity, executable: try makeExecutable(in: directory),
                 resources: [model])
 
             let layout = AppBundle.layout(root: root, identity: identity)
-            let copied = layout.resources.appendingPathComponent(AppBundle.classifierModelName)
+            let copied = layout.resources.appendingPathComponent(ImageModel.compiledName)
             #expect(FileManager.default.fileExists(atPath: copied.path))
         }
     }

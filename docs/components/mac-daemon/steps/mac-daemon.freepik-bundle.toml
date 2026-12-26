@@ -1,6 +1,6 @@
 id = "mac-daemon.freepik-bundle"
 title = "seal the Freepik model and its manifest in the bundle"
-status = "pending"
-evidence = ""
+status = "done"
+evidence = "swift tests; bundle.sh run ad-hoc on an M5: codesign --verify passes, a changed manifest breaks the seal, image-scan from the bundle returns scores; the agent itself was not launched"
 acceptance = "observation"
 verify = "./scripts/test.sh from native-modules/mac-daemon, then ./scripts/bundle.sh"

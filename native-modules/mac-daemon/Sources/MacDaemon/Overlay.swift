@@ -1,3 +1,4 @@
+import Foundation
 import CoreGraphics
 
 /// A minimal, AppKit-free stand-in for `NSScreen`: one physical display's identity and frame.
@@ -209,5 +210,29 @@ public struct OverlayReconciliation: Equatable, Sendable {
             create: create,
             update: update,
             close: live.subtracting(seen).sorted())
+    }
+}
+
+/// Takes a cover down after a while and puts it back after a pause, so that a verdict that does
+/// not clear cannot leave the screen covered for good.
+public struct CoverLimit: Sendable {
+    private let covered: TimeInterval
+    private let released: TimeInterval
+    private var since: Date?
+
+    public init(covered: TimeInterval, released: TimeInterval) {
+        self.covered = covered
+        self.released = released
+    }
+
+    public mutating func shows(wanted: Bool, now: Date) -> Bool {
+        guard wanted else {
+            since = nil
+            return false
+        }
+        let start = since ?? now
+        since = start
+        return now.timeIntervalSince(start)
+            .truncatingRemainder(dividingBy: covered + released) < covered
     }
 }

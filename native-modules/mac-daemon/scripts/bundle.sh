@@ -41,10 +41,18 @@ swift build "${BUILD_ARGS[@]}"
 BINARY="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)/holy-blocker-macd"
 [[ -x "$BINARY" ]] || { echo "bundle.sh: no binary at $BINARY" >&2; exit 1; }
 
-# The classifier model is sealed inside the bundle. MODEL overrides where it comes from; the
-# default is the repository's gitignored artifact directory, and a missing one is reported by the
-# bundle verb rather than failing — the text path does not depend on it.
-MODEL="${MODEL:-$PWD/../../data/models/baseline-v0.onnx}"
+# The classifier model is sealed inside the bundle with its manifest and notices. MODEL_DIR is
+# what `machine-learning/bench/export.py` writes; without it the bundle verb warns and image
+# scanning is off.
+MODEL_DIR="${MODEL_DIR:-$PWD/../../data/models/freepik-nsfw}"
+MODEL="$PWD/.ffi/image-model"
+rm -rf "$MODEL"
+if [[ -d "$MODEL_DIR/model.mlpackage" ]]; then
+    mkdir -p "$MODEL"
+    xcrun coremlcompiler compile "$MODEL_DIR/model.mlpackage" "$MODEL"
+    mv "$MODEL/model.mlmodelc" "$MODEL/image-model.mlmodelc"
+    cp "$MODEL_DIR/model.json" "$MODEL_DIR"/LICENSE-*.txt image-model.json "$MODEL/"
+fi
 
 # The signed domain list is sealed the same way. BLOCKLIST_DIR is a `domain-blocklist` output
 # directory (current/ and previous/) and BLOCKLIST_KEY_DIR holds <key id>.pub raw public keys; set

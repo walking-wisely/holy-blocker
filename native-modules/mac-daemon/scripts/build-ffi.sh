@@ -16,9 +16,8 @@
 #
 # Prerequisites: rustup target add aarch64-apple-darwin (installed by default on Apple silicon).
 #
-# image-sandbox-ffi is built with --features onnx, which makes `ort` fetch a prebuilt ONNX Runtime
-# at build time. That is a build-time download, not a runtime network path, so it does not break the
-# local-first rule — but it does mean the first build of that crate needs network access.
+# image-sandbox-ffi is built with --features coreml, which runs the model through the system's
+# Core ML framework.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,7 +30,7 @@ packages_dir="$package_dir/../../packages"
 # name, so the C target must be named exactly `<lib>FFI`.
 crates=(
     "text-policy-ffi:text_policy_ffi:TextPolicyFFI:"
-    "image-sandbox-ffi:image_sandbox_ffi:ImageSandboxFFI:onnx"
+    "image-sandbox-ffi:image_sandbox_ffi:ImageSandboxFFI:coreml"
 )
 
 profile="${PROFILE:-release}"
