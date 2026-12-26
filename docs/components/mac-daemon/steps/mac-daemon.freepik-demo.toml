@@ -1,0 +1,7 @@
+id = "mac-daemon.freepik-demo"
+title = "demo: image scanning runs on the screen with the Freepik model"
+status = "pending"
+evidence = ""
+acceptance = "observation"
+verify = "the freepik e2e scenario on the development bundle"
+depends_on = ["mac-daemon.freepik-bundle"]

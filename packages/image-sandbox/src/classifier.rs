@@ -110,7 +110,10 @@ mod backend {
                 .map_err(ClassifierError::Session)?
                 .commit_from_file(model_path)
                 .map_err(ClassifierError::Session)?;
-            Ok(Self { session: Mutex::new(session), input_size })
+            let classifier = Self { session: Mutex::new(session), input_size };
+            // Inference errors fail open, so an unusable graph has to be refused here.
+            classifier.classify(&vec![0.0; 3 * (input_size * input_size) as usize])?;
+            Ok(classifier)
         }
 
         /// Run one NCHW tensor of `3 * input_size * input_size` floats.
@@ -135,13 +138,13 @@ mod backend {
             let (_, logits) = outputs[0]
                 .try_extract_tensor::<f32>()
                 .map_err(ClassifierError::Session)?;
-            if logits.len() < CLASS_COUNT {
+            if logits.len() != CLASS_COUNT {
                 return Err(ClassifierError::UnexpectedOutput(format!(
                     "{} values, expected {CLASS_COUNT}",
                     logits.len()
                 )));
             }
-            Ok(class_scores(&logits[..CLASS_COUNT]))
+            Ok(class_scores(logits))
         }
     }
 }

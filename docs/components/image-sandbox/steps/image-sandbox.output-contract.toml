@@ -1,0 +1,9 @@
+id = "image-sandbox.output-contract"
+title = "refuse a model whose output is not three classes at load, instead of allowing every image"
+status = "done"
+evidence = "tests/output_contract.rs; image-scan against the local two-class artifact reports 2 values, expected 3"
+kind = "bug"
+regressed_step = "image-sandbox.classifier"
+acceptance = "code"
+depends_on = ["image-sandbox.classifier"]
+verify = "cargo test --features onnx --test output_contract from packages/image-sandbox"

@@ -261,14 +261,20 @@ final class AgentRenderLoop {
         let modelURL = Bundle.main.url(
             forResource: AppBundle.classifierModelName, withExtension: nil)
         let classifier: ImageClassifying
-        if let modelURL, let sexyThreshold = imageSexyThreshold, let explicitThreshold = imageThreshold,
-            let loaded = try? RealImageClassifier(
-                modelPath: modelURL.path, sexyThreshold: sexyThreshold,
-                explicitThreshold: explicitThreshold)
+        if let modelURL, let sexyThreshold = imageSexyThreshold,
+            let explicitThreshold = imageThreshold
         {
-            classifier = loaded
-            self.imagePathStatus =
-                "on (sexy threshold \(loaded.sexyThreshold), explicit threshold \(loaded.threshold))"
+            do {
+                let loaded = try RealImageClassifier(
+                    modelPath: modelURL.path, sexyThreshold: sexyThreshold,
+                    explicitThreshold: explicitThreshold)
+                classifier = loaded
+                self.imagePathStatus =
+                    "on (sexy threshold \(loaded.sexyThreshold), explicit threshold \(loaded.threshold))"
+            } catch {
+                classifier = RealImageClassifier.disabled()
+                self.imagePathStatus = "off (model failed to load: \(error))"
+            }
         } else {
             classifier = RealImageClassifier.disabled()
             self.imagePathStatus =
@@ -276,9 +282,7 @@ final class AgentRenderLoop {
                 ? "off (no \(AppBundle.classifierModelName) in bundle)"
                 : imageThreshold == nil
                     ? "off (HOLY_BLOCKER_IMAGE_THRESHOLD not set)"
-                    : imageSexyThreshold == nil
-                        ? "off (HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD not set)"
-                        : "off (model failed to load)"
+                    : "off (HOLY_BLOCKER_IMAGE_SEXY_THRESHOLD not set)"
         }
         let imageScanner = ImageScanner(classifier: classifier)
         self.imageScanner = imageScanner
