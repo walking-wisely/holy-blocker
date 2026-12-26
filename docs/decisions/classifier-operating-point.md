@@ -1,5 +1,8 @@
 # Decision: Classifier Operating Point
 
+> Superseded in part by [freepik-image-model.md](freepik-image-model.md): the three-class contract is
+> now two cumulative scores, and provisional thresholds ship in the sealed model manifest.
+
 ## What was decided
 
 For the image classifier, **false negatives are the budget and false positives
