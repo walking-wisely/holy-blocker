@@ -2,7 +2,7 @@
 
 Language: Rust
 
-**No usable model: image classification allows everything.** The contract is three classes and the only local artifact (`data/models/baseline-v0.onnx`) emits two, so `ImageClassifier::load` refuses it and callers fall back to `disabled()`. The `tests/inference.rs` tests fail on a machine that has that artifact, for the same reason. The end-to-end observations below predate the three-class contract.
+**Screen frames are gated** (`gate.rs`, `regions.rs`): only picture-like rectangles are classified, an unchanged or flat one is skipped, and the whole frame is still classified on an interval. Measured on generated screens only — [the figures](../components/image-sandbox/plan.md#measured). Never run on a real captured frame.
 
 > **Recovery note.** The `CLAUDE.md` row for this package was saved truncated at 2000 characters (a literal `(line truncated to 2000 chars)` marker) by #61. The text above is the surviving post-#61 part; everything after 2000 characters is lost and must be re-derived from the PR #61 diff. The b09dfaa version below it is complete but older.
 

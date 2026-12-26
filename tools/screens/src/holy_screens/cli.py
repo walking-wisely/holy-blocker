@@ -71,7 +71,11 @@ def overlay(args) -> int:
 
 
 def score(args) -> int:
-    report = evaluate(load_truths(args.screens), json.loads(args.predictions.read_text()))
+    report = evaluate(
+        load_truths(args.screens),
+        json.loads(args.predictions.read_text()),
+        input_size=args.input_size,
+    )
     print(json.dumps(report, indent=2))
     return 0
 
@@ -101,6 +105,7 @@ def main() -> None:
     command = commands.add_parser("evaluate", help="score predicted boxes")
     command.add_argument("screens", type=Path)
     command.add_argument("predictions", type=Path)
+    command.add_argument("--input-size", type=int, default=224, help="model input, for `resolved`")
     command.set_defaults(run=score)
 
     command = commands.add_parser("build-list", help="rebuild the committed photo list")
