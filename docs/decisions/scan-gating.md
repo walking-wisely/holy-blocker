@@ -66,8 +66,21 @@ measured for the tiles does not carry over
 No explicit imagery is held ([image-corpus-custody.md](image-corpus-custody.md)). What can be
 measured is how often a picture placed on a synthetic screen reaches the classifier: small pictures,
 dark or faded ones, pictures behind or inside text, borderless and irregular ones, video frames. The
-worst case is reported beside the mean. Composites are built in memory and only numbers are written.
-This assumes the gates treat explicit pictures like benign ones, which cannot be checked.
+worst case is reported beside the mean. This assumes the gates treat explicit pictures like benign
+ones, which cannot be checked.
+
+The screens come from [`tools/screens`](../../tools/screens/README.md): generated pages with benign,
+person-free photos and ground truth taken from the DOM. A seed reproduces a set, which is written
+outside the repository so that boxes can be checked by eye, and deleted when done.
+
+Generated screens cannot show how often the finder boxes something on a real screen that is not a
+picture. For that the owner has decided to allow a debug-only mode that saves real captures on
+their own machine:
+
+- off unless switched on by hand, and absent from release builds;
+- stored outside the repository, readable by the owner alone, and excluded from backups;
+- never committed, logged or sent anywhere;
+- deleted after review.
 
 ## Rejected
 
