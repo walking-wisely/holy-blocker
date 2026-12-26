@@ -1,0 +1,7 @@
+id = "image-sandbox.gate-flat"
+title = "gate — do not classify flat regions"
+status = "pending"
+evidence = ""
+depends_on = ["image-sandbox.gate-unchanged"]
+acceptance = "observation"
+verify = "cargo test --manifest-path packages/image-sandbox/Cargo.toml"

@@ -1,0 +1,7 @@
+id = "image-sandbox.gate-recall"
+title = "synthetic-screen miss rate and model pass count"
+status = "pending"
+evidence = ""
+depends_on = ["image-sandbox.gate-flat", "image-sandbox.gate-regions"]
+acceptance = "observation"
+verify = "cargo test --manifest-path packages/image-sandbox/Cargo.toml"
