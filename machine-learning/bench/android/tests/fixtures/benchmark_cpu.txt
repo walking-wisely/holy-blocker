@@ -1,0 +1,60 @@
+INFO: STARTING!
+INFO: Log parameter values verbosely: [0]
+INFO: Min num runs: [3]
+INFO: Num threads: [4]
+INFO: Min warmup runs: [1]
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [benchmark_litert_model.cc:336] Loading model from: fp16-fused.tflite
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 1251 out of 1299 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 0 (main).
+INFO: [benchmark_litert_model.cc:413] 
+==== Delegate partition report (primary subgraph) ====
+Execution plan (61 entries):
+Partitions: 13 delegate partition(s) covering 1251 node(s); 48 fallback node(s) in 12 island(s)
+Boundary traffic (CPU <-> delegate):
+  partition 0: plan[0] TfLiteXNNPackDelegate (124 node(s)) in=2408448 B out=6291456 B to_delegate=345268224 B
+  partition 1: plan[5] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 2: plan[10] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 3: plan[15] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 4: plan[20] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 5: plan[25] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 6: plan[30] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 7: plan[35] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 8: plan[40] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 9: plan[45] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 10: plan[50] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 11: plan[55] TfLiteXNNPackDelegate (95 node(s)) in=6291456 B out=6291456 B to_delegate=12595200 B
+  partition 12: plan[60] TfLiteXNNPackDelegate (82 node(s)) in=6291456 B out=16 B
+  total: in=77905920 B out=75497488 B all=153403408 B (delegate->delegate: 483815424 B)
+PARTITION_REPORT partitions=13 delegated_nodes=1251 fallback_nodes=48 boundary_bytes=153403408 inter_partition_bytes=483815424 dynamic_boundary_tensors=0
+INFO: The input model file size (MB): 175.216
+INFO: Initialized session in 173.225ms.
+INFO: Running benchmark for at least 1 iterations and at least 0.5 seconds but terminate if exceeding 150 seconds.
+INFO: count=1 curr=774272 p5=774272 median=774272 p95=774272
+
+INFO: Running benchmark for at least 3 iterations and at least 1 seconds but terminate if exceeding 150 seconds.
+INFO: count=3 first=668121 curr=664110 min=664110 max=668121 avg=665802 std=1696 p5=664110 median=665176 p95=668121
+
+INFO: [benchmark_litert_model.h:89] 
+========== BENCHMARK RESULTS ==========
+INFO: [benchmark_litert_model.h:92] Signature name:       serving_default
+INFO: [benchmark_litert_model.h:94] Model initialization: 173.22 ms
+INFO: [benchmark_litert_model.h:96] Warmup (first):       774.27 ms
+INFO: [benchmark_litert_model.h:98] Warmup (avg):         774.27 ms (1 runs)
+INFO: [benchmark_litert_model.h:100] Inference (avg):      665.80 ms (3 runs)
+INFO: [benchmark_litert_model.h:104] Inference (min):      664.11 ms
+INFO: [benchmark_litert_model.h:106] Inference (max):      668.12 ms
+INFO: [benchmark_litert_model.h:108] Inference (std):      1.70
+INFO: [benchmark_litert_model.h:115] Throughput:           3.45 MB/s
+INFO: [benchmark_litert_model.h:124] 
+Memory Usage:
+INFO: [benchmark_litert_model.h:126] Init footprint:       504.55 MB
+INFO: [benchmark_litert_model.h:128] Overall footprint:    660.69 MB
+INFO: [benchmark_litert_model.h:135] Peak memory usage not available. (peak_mem_mb <= 0)
+INFO: [benchmark_litert_model.h:138] ======================================
+
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x0, name=CpuAccelerator

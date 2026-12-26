@@ -1,0 +1,271 @@
+INFO: STARTING!
+INFO: Log parameter values verbosely: [0]
+INFO: Min num runs: [1]
+INFO: Num threads: [4]
+INFO: Min warmup runs: [1]
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000744dacfcb0, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000744dacf460, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [benchmark_litert_model.cc:336] Loading model from: fp32-perhead.tflite
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+INFO: [ml_drift_cl_gl_accelerator.cc:119] OpenCL not supported on this platform. Using OpenGL instead.
+I0000 00:00:1798226786.889634    5383 delegate_opengl.cc:409] Benchmark mode is enabled.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+ERROR: Following operations are not supported by GPU delegate:
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_0/timm.models.eva.EvaAttention_attn;13
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_0/timm.models.eva.EvaAttention_attn;24
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_1/timm.models.eva.EvaAttention_attn;17
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_1/timm.models.eva.EvaAttention_attn;7
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_10/timm.models.eva.EvaAttention_attn;17
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_10/timm.models.eva.EvaAttention_attn;7
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_11/timm.models.eva.EvaAttention_attn;17
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_11/timm.models.eva.EvaAttention_attn;7
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_2/timm.models.eva.EvaAttention_attn;17
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_2/timm.models.eva.EvaAttention_attn;7
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_3/timm.models.eva.EvaAttention_attn;17
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_3/timm.models.eva.EvaAttention_attn;7
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_4/timm.models.eva.EvaAttention_attn;17
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_4/timm.models.eva.EvaAttention_attn;7
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_5/timm.models.eva.EvaAttention_attn;17
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_5/timm.models.eva.EvaAttention_attn;7
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_6/timm.models.eva.EvaAttention_attn;17
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_6/timm.models.eva.EvaAttention_attn;7
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_7/timm.models.eva.EvaAttention_attn;17
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_7/timm.models.eva.EvaAttention_attn;7
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_8/timm.models.eva.EvaAttention_attn;17
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_8/timm.models.eva.EvaAttention_attn;7
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_9/timm.models.eva.EvaAttention_attn;17
+CONCATENATION: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_9/timm.models.eva.EvaAttention_attn;7
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_0/timm.models.eva.EvaAttention_attn;13
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_0/timm.models.eva.EvaAttention_attn;14
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_0/timm.models.eva.EvaAttention_attn;15
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_0/timm.models.eva.EvaAttention_attn;24
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_0/timm.models.eva.EvaAttention_attn;25
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_0/timm.models.eva.EvaAttention_attn;26
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_1/timm.models.eva.EvaAttention_attn;17
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_1/timm.models.eva.EvaAttention_attn;18
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_1/timm.models.eva.EvaAttention_attn;19
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_1/timm.models.eva.EvaAttention_attn;7
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_1/timm.models.eva.EvaAttention_attn;8
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_1/timm.models.eva.EvaAttention_attn;9
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_10/timm.models.eva.EvaAttention_attn;17
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_10/timm.models.eva.EvaAttention_attn;18
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_10/timm.models.eva.EvaAttention_attn;19
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_10/timm.models.eva.EvaAttention_attn;7
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_10/timm.models.eva.EvaAttention_attn;8
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_10/timm.models.eva.EvaAttention_attn;9
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_11/timm.models.eva.EvaAttention_attn;17
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_11/timm.models.eva.EvaAttention_attn;18
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_11/timm.models.eva.EvaAttention_attn;19
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_11/timm.models.eva.EvaAttention_attn;7
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_11/timm.models.eva.EvaAttention_attn;8
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_11/timm.models.eva.EvaAttention_attn;9
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_2/timm.models.eva.EvaAttention_attn;17
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_2/timm.models.eva.EvaAttention_attn;18
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_2/timm.models.eva.EvaAttention_attn;19
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_2/timm.models.eva.EvaAttention_attn;7
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_2/timm.models.eva.EvaAttention_attn;8
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_2/timm.models.eva.EvaAttention_attn;9
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_3/timm.models.eva.EvaAttention_attn;17
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_3/timm.models.eva.EvaAttention_attn;18
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_3/timm.models.eva.EvaAttention_attn;19
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_3/timm.models.eva.EvaAttention_attn;7
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_3/timm.models.eva.EvaAttention_attn;8
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_3/timm.models.eva.EvaAttention_attn;9
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_4/timm.models.eva.EvaAttention_attn;17
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_4/timm.models.eva.EvaAttention_attn;18
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_4/timm.models.eva.EvaAttention_attn;19
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_4/timm.models.eva.EvaAttention_attn;7
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_4/timm.models.eva.EvaAttention_attn;8
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_4/timm.models.eva.EvaAttention_attn;9
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_5/timm.models.eva.EvaAttention_attn;17
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_5/timm.models.eva.EvaAttention_attn;18
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_5/timm.models.eva.EvaAttention_attn;19
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_5/timm.models.eva.EvaAttention_attn;7
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_5/timm.models.eva.EvaAttention_attn;8
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_5/timm.models.eva.EvaAttention_attn;9
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_6/timm.models.eva.EvaAttention_attn;17
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_6/timm.models.eva.EvaAttention_attn;18
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_6/timm.models.eva.EvaAttention_attn;19
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_6/timm.models.eva.EvaAttention_attn;7
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_6/timm.models.eva.EvaAttention_attn;8
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_6/timm.models.eva.EvaAttention_attn;9
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_7/timm.models.eva.EvaAttention_attn;17
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_7/timm.models.eva.EvaAttention_attn;18
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_7/timm.models.eva.EvaAttention_attn;19
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_7/timm.models.eva.EvaAttention_attn;7
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_7/timm.models.eva.EvaAttention_attn;8
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_7/timm.models.eva.EvaAttention_attn;9
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_8/timm.models.eva.EvaAttention_attn;17
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_8/timm.models.eva.EvaAttention_attn;18
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_8/timm.models.eva.EvaAttention_attn;19
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_8/timm.models.eva.EvaAttention_attn;7
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_8/timm.models.eva.EvaAttention_attn;8
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_8/timm.models.eva.EvaAttention_attn;9
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_9/timm.models.eva.EvaAttention_attn;17
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_9/timm.models.eva.EvaAttention_attn;18
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_9/timm.models.eva.EvaAttention_attn;19
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_9/timm.models.eva.EvaAttention_attn;7
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_9/timm.models.eva.EvaAttention_attn;8
+RESHAPE: Tensor dimensions must be less than 5. timm.models.eva.Eva/timm.models.eva.EvaBlock_9/timm.models.eva.EvaAttention_attn;9
+332 operations will run on the GPU, and the remaining 3773 operations will run on the CPU.
+VERBOSE: Replacing 332 out of 4105 node(s) with delegate (LITERT_OPENGL) node, yielding 3 partitions for subgraph 0 (main).
+I0000 00:00:1798226786.923445    5383 delegate_kernel.cc:1244] Initializing OpenGL-based API from graph.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 3718 out of 3774 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 47 partitions for subgraph 0 (main).
+INFO: [benchmark_litert_model.cc:413] 
+==== Delegate partition report (primary subgraph) ====
+Execution plan (80 entries):
+  [   0] node 4106 DELEGATE(TfLiteXNNPackDelegate) replaces 85 node(s)
+  [   1] node   34 STRIDED_SLICE
+  [   2] node   36 STRIDED_SLICE
+  [   3] node   47 STRIDED_SLICE
+  [   4] node   49 STRIDED_SLICE
+  [   5] node 4107 DELEGATE(TfLiteXNNPackDelegate) replaces 10 node(s)
+  [   6] node 4105 DELEGATE(LITERT_OPENGL) replaces 332 node(s)
+  [   7] node 4108 DELEGATE(TfLiteXNNPackDelegate) replaces 218 node(s)
+  [   8] node  649 CONCATENATION
+  [   9] node 4109 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  10] node  714 STRIDED_SLICE
+  [  11] node  716 STRIDED_SLICE
+  [  12] node  727 STRIDED_SLICE
+  [  13] node  729 STRIDED_SLICE
+  [  14] node 4110 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  15] node  989 CONCATENATION
+  [  16] node 4111 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  17] node 1054 STRIDED_SLICE
+  [  18] node 1056 STRIDED_SLICE
+  [  19] node 1067 STRIDED_SLICE
+  [  20] node 1069 STRIDED_SLICE
+  [  21] node 4112 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  22] node 1329 CONCATENATION
+  [  23] node 4113 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  24] node 1394 STRIDED_SLICE
+  [  25] node 1396 STRIDED_SLICE
+  [  26] node 1407 STRIDED_SLICE
+  [  27] node 1409 STRIDED_SLICE
+  [  28] node 4114 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  29] node 1669 CONCATENATION
+  [  30] node 4115 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  31] node 1734 STRIDED_SLICE
+  [  32] node 1736 STRIDED_SLICE
+  [  33] node 1747 STRIDED_SLICE
+  [  34] node 1749 STRIDED_SLICE
+  [  35] node 4116 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  36] node 2009 CONCATENATION
+  [  37] node 4117 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  38] node 2074 STRIDED_SLICE
+  [  39] node 2076 STRIDED_SLICE
+  [  40] node 2087 STRIDED_SLICE
+  [  41] node 2089 STRIDED_SLICE
+  [  42] node 4118 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  43] node 2349 CONCATENATION
+  [  44] node 4119 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  45] node 2414 STRIDED_SLICE
+  [  46] node 2416 STRIDED_SLICE
+  [  47] node 2427 STRIDED_SLICE
+  [  48] node 2429 STRIDED_SLICE
+  [  49] node 4120 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  50] node 2689 CONCATENATION
+  [  51] node 4121 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  52] node 2754 STRIDED_SLICE
+  [  53] node 2756 STRIDED_SLICE
+  [  54] node 2767 STRIDED_SLICE
+  [  55] node 2769 STRIDED_SLICE
+  [  56] node 4122 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  57] node 3029 CONCATENATION
+  [  58] node 4123 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  59] node 3094 STRIDED_SLICE
+  [  60] node 3096 STRIDED_SLICE
+  [  61] node 3107 STRIDED_SLICE
+  [  62] node 3109 STRIDED_SLICE
+  [  63] node 4124 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  64] node 3369 CONCATENATION
+  [  65] node 4125 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  66] node 3434 STRIDED_SLICE
+  [  67] node 3436 STRIDED_SLICE
+  [  68] node 3447 STRIDED_SLICE
+  [  69] node 3449 STRIDED_SLICE
+  [  70] node 4126 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  71] node 3709 CONCATENATION
+  [  72] node 4127 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  73] node 3774 STRIDED_SLICE
+  [  74] node 3776 STRIDED_SLICE
+  [  75] node 3787 STRIDED_SLICE
+  [  76] node 3789 STRIDED_SLICE
+  [  77] node 4128 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  78] node 4049 CONCATENATION
+  [  79] node 4129 DELEGATE(TfLiteXNNPackDelegate) replaces 55 node(s)
+Partitions: 25 delegate partition(s) covering 4050 node(s); 55 fallback node(s) in 22 island(s)
+  island 0: plan[1..4] 4 node(s): STRIDED_SLICE x4
+  island 1: plan[8..8] 1 node(s): CONCATENATION x1
+  island 2: plan[10..13] 4 node(s): STRIDED_SLICE x4
+  island 3: plan[15..15] 1 node(s): CONCATENATION x1
+  island 4: plan[17..20] 4 node(s): STRIDED_SLICE x4
+  island 5: plan[22..22] 1 node(s): CONCATENATION x1
+  island 6: plan[24..27] 4 node(s): STRIDED_SLICE x4
+  island 7: plan[29..29] 1 node(s): CONCATENATION x1
+  island 8: plan[31..34] 4 node(s): STRIDED_SLICE x4
+  island 9: plan[36..36] 1 node(s): CONCATENATION x1
+  island 10: plan[38..41] 4 node(s): STRIDED_SLICE x4
+  island 11: plan[43..43] 1 node(s): CONCATENATION x1
+  island 12: plan[45..48] 4 node(s): STRIDED_SLICE x4
+  island 13: plan[50..50] 1 node(s): CONCATENATION x1
+  island 14: plan[52..55] 4 node(s): STRIDED_SLICE x4
+  island 15: plan[57..57] 1 node(s): CONCATENATION x1
+  island 16: plan[59..62] 4 node(s): STRIDED_SLICE x4
+  island 17: plan[64..64] 1 node(s): CONCATENATION x1
+  island 18: plan[66..69] 4 node(s): STRIDED_SLICE x4
+  island 19: plan[71..71] 1 node(s): CONCATENATION x1
+  island 20: plan[73..76] 4 node(s): STRIDED_SLICE x4
+  island 21: plan[78..78] 1 node(s): CONCATENATION x1
+Boundary traffic (CPU <-> delegate):
+  partition 0: plan[0] TfLiteXNNPackDelegate (85 node(s)) in=2408448 B out=6291456 B to_delegate=12595200 B
+  partition 1: plan[5] TfLiteXNNPackDelegate (10 node(s)) in=6291456 B out=0 B to_delegate=6291456 B
+  partition 2: plan[6] LITERT_OPENGL (332 node(s)) in=0 B out=0 B to_delegate=18886656 B
+  partition 3: plan[7] TfLiteXNNPackDelegate (218 node(s)) in=0 B out=3148800 B
+  partition 4: plan[9] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 5: plan[14] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 6: plan[16] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 7: plan[21] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 8: plan[23] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 9: plan[28] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 10: plan[30] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 11: plan[35] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 12: plan[37] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 13: plan[42] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 14: plan[44] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 15: plan[49] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 16: plan[51] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 17: plan[56] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 18: plan[58] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 19: plan[63] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 20: plan[65] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 21: plan[70] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 22: plan[72] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 23: plan[77] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 24: plan[79] TfLiteXNNPackDelegate (55 node(s)) in=3148800 B out=16 B
+  total: in=106251264 B out=103842832 B all=210094096 B (delegate->delegate: 163725312 B)
+PARTITION_REPORT partitions=25 delegated_nodes=4050 fallback_nodes=55 boundary_bytes=210094096 inter_partition_bytes=163725312 dynamic_boundary_tensors=0
+INFO: The input model file size (MB): 346.581
+INFO: Running benchmark for at least 1 iterations and at least 0.5 seconds but terminate if exceeding 150 seconds.
+
+INFO: Running benchmark for at least 1 iterations and at least 1 seconds but terminate if exceeding 150 seconds.
+
+INFO: [benchmark_litert_model.h:89] 
+========== BENCHMARK RESULTS ==========
+INFO: [benchmark_litert_model.h:92] Signature name:       serving_default
+INFO: [benchmark_litert_model.h:124] 
+Memory Usage:
+INFO: [benchmark_litert_model.h:126] Init footprint:       738.50 MB
+INFO: [benchmark_litert_model.h:128] Overall footprint:    834.75 MB
+INFO: [benchmark_litert_model.h:135] Peak memory usage not available. (peak_mem_mb <= 0)
+INFO: [benchmark_litert_model.h:138] ======================================
+
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000744dacf460, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000744dacfcb0, name=LiteRT GPU

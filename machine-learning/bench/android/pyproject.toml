@@ -1,0 +1,24 @@
+[project]
+name = "holy-blocker-android-bench"
+version = "0.1.0"
+requires-python = "==3.13.*"
+dependencies = [
+    "ai-edge-litert==2.5.0",
+    "litert-converter==0.7.0",
+    "litert-quantizer==0.13.0",
+    "litert-torch==0.12.0",
+    "safetensors",
+    "timm",
+    "torch==2.12.1",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", ".."]
+testpaths = ["tests"]

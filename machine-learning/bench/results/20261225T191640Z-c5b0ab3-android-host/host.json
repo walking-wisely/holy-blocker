@@ -1,0 +1,13 @@
+{
+ "threads": 4,
+ "results": [
+  {"name": "torch-fused-fp32", "median_ms": 204.83258300009766, "min_ms": 195.0842089991056, "max_ms": 215.06566599964572, "runs": 15},
+  {"name": "torch-perhead-fp32", "median_ms": 264.205707999281, "min_ms": 259.7903750011028, "max_ms": 278.8862920006068, "runs": 15},
+  {"name": "litert-fp32-fused", "median_ms": 227.856375000556, "min_ms": 223.41279099964595, "max_ms": 239.1299170012644, "runs": 15},
+  {"name": "litert-fp16-fused", "median_ms": 230.1124580008036, "min_ms": 224.07812499841384, "max_ms": 241.39637500047684, "runs": 15},
+  {"name": "litert-fp32-perhead", "median_ms": 260.5860000003304, "min_ms": 255.71995799873548, "max_ms": 269.70329100004165, "runs": 15},
+  {"name": "litert-fp16-perhead", "median_ms": 261.9910829998844, "min_ms": 255.29487499989045, "max_ms": 283.11262500028533, "runs": 15},
+  {"name": "litert-fp32-rank4", "median_ms": 186.10266699943168, "min_ms": 179.16533300012816, "max_ms": 189.84937500135857, "runs": 15},
+  {"name": "litert-fp16-rank4", "median_ms": 187.50541700137546, "min_ms": 185.02433399953588, "max_ms": 199.05412499974773, "runs": 15}
+ ]
+}

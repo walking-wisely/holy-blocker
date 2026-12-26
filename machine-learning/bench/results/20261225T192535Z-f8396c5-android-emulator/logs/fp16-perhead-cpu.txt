@@ -1,0 +1,170 @@
+INFO: STARTING!
+INFO: Log parameter values verbosely: [0]
+INFO: Min num runs: [1]
+INFO: Num threads: [4]
+INFO: Min warmup runs: [1]
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006efbf989e0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [benchmark_litert_model.cc:336] Loading model from: fp16-perhead.tflite
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 4131 out of 4191 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 49 partitions for subgraph 0 (main).
+INFO: [benchmark_litert_model.cc:413] 
+==== Delegate partition report (primary subgraph) ====
+Execution plan (85 entries):
+  [   0] node 4191 DELEGATE(TfLiteXNNPackDelegate) replaces 171 node(s)
+  [   1] node   38 STRIDED_SLICE
+  [   2] node   40 STRIDED_SLICE
+  [   3] node   51 STRIDED_SLICE
+  [   4] node   53 STRIDED_SLICE
+  [   5] node 4192 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [   6] node  313 CONCATENATION
+  [   7] node 4193 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [   8] node  385 STRIDED_SLICE
+  [   9] node  387 STRIDED_SLICE
+  [  10] node  398 STRIDED_SLICE
+  [  11] node  400 STRIDED_SLICE
+  [  12] node 4194 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  13] node  660 CONCATENATION
+  [  14] node 4195 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  15] node  732 STRIDED_SLICE
+  [  16] node  734 STRIDED_SLICE
+  [  17] node  745 STRIDED_SLICE
+  [  18] node  747 STRIDED_SLICE
+  [  19] node 4196 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  20] node 1007 CONCATENATION
+  [  21] node 4197 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  22] node 1079 STRIDED_SLICE
+  [  23] node 1081 STRIDED_SLICE
+  [  24] node 1092 STRIDED_SLICE
+  [  25] node 1094 STRIDED_SLICE
+  [  26] node 4198 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  27] node 1354 CONCATENATION
+  [  28] node 4199 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  29] node 1426 STRIDED_SLICE
+  [  30] node 1428 STRIDED_SLICE
+  [  31] node 1439 STRIDED_SLICE
+  [  32] node 1441 STRIDED_SLICE
+  [  33] node 4200 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  34] node 1701 CONCATENATION
+  [  35] node 4201 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  36] node 1773 STRIDED_SLICE
+  [  37] node 1775 STRIDED_SLICE
+  [  38] node 1786 STRIDED_SLICE
+  [  39] node 1788 STRIDED_SLICE
+  [  40] node 4202 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  41] node 2048 CONCATENATION
+  [  42] node 4203 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  43] node 2120 STRIDED_SLICE
+  [  44] node 2122 STRIDED_SLICE
+  [  45] node 2133 STRIDED_SLICE
+  [  46] node 2135 STRIDED_SLICE
+  [  47] node 4204 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  48] node 2395 CONCATENATION
+  [  49] node 4205 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  50] node 2467 STRIDED_SLICE
+  [  51] node 2469 STRIDED_SLICE
+  [  52] node 2480 STRIDED_SLICE
+  [  53] node 2482 STRIDED_SLICE
+  [  54] node 4206 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  55] node 2742 CONCATENATION
+  [  56] node 4207 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  57] node 2814 STRIDED_SLICE
+  [  58] node 2816 STRIDED_SLICE
+  [  59] node 2827 STRIDED_SLICE
+  [  60] node 2829 STRIDED_SLICE
+  [  61] node 4208 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  62] node 3089 CONCATENATION
+  [  63] node 4209 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  64] node 3161 STRIDED_SLICE
+  [  65] node 3163 STRIDED_SLICE
+  [  66] node 3174 STRIDED_SLICE
+  [  67] node 3176 STRIDED_SLICE
+  [  68] node 4210 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  69] node 3436 CONCATENATION
+  [  70] node 4211 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  71] node 3508 STRIDED_SLICE
+  [  72] node 3510 STRIDED_SLICE
+  [  73] node 3521 STRIDED_SLICE
+  [  74] node 3523 STRIDED_SLICE
+  [  75] node 4212 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  76] node 3783 CONCATENATION
+  [  77] node 4213 DELEGATE(TfLiteXNNPackDelegate) replaces 115 node(s)
+  [  78] node 3855 STRIDED_SLICE
+  [  79] node 3857 STRIDED_SLICE
+  [  80] node 3868 STRIDED_SLICE
+  [  81] node 3870 STRIDED_SLICE
+  [  82] node 4214 DELEGATE(TfLiteXNNPackDelegate) replaces 220 node(s)
+  [  83] node 4130 CONCATENATION
+  [  84] node 4215 DELEGATE(TfLiteXNNPackDelegate) replaces 55 node(s)
+Partitions: 25 delegate partition(s) covering 4131 node(s); 60 fallback node(s) in 24 island(s)
+  island 0: plan[1..4] 4 node(s): STRIDED_SLICE x4
+  island 1: plan[6..6] 1 node(s): CONCATENATION x1
+  island 2: plan[8..11] 4 node(s): STRIDED_SLICE x4
+  island 3: plan[13..13] 1 node(s): CONCATENATION x1
+  island 4: plan[15..18] 4 node(s): STRIDED_SLICE x4
+  island 5: plan[20..20] 1 node(s): CONCATENATION x1
+  island 6: plan[22..25] 4 node(s): STRIDED_SLICE x4
+  island 7: plan[27..27] 1 node(s): CONCATENATION x1
+  island 8: plan[29..32] 4 node(s): STRIDED_SLICE x4
+  island 9: plan[34..34] 1 node(s): CONCATENATION x1
+  island 10: plan[36..39] 4 node(s): STRIDED_SLICE x4
+  island 11: plan[41..41] 1 node(s): CONCATENATION x1
+  island 12: plan[43..46] 4 node(s): STRIDED_SLICE x4
+  island 13: plan[48..48] 1 node(s): CONCATENATION x1
+  island 14: plan[50..53] 4 node(s): STRIDED_SLICE x4
+  island 15: plan[55..55] 1 node(s): CONCATENATION x1
+  island 16: plan[57..60] 4 node(s): STRIDED_SLICE x4
+  island 17: plan[62..62] 1 node(s): CONCATENATION x1
+  island 18: plan[64..67] 4 node(s): STRIDED_SLICE x4
+  island 19: plan[69..69] 1 node(s): CONCATENATION x1
+  island 20: plan[71..74] 4 node(s): STRIDED_SLICE x4
+  island 21: plan[76..76] 1 node(s): CONCATENATION x1
+  island 22: plan[78..81] 4 node(s): STRIDED_SLICE x4
+  island 23: plan[83..83] 1 node(s): CONCATENATION x1
+Boundary traffic (CPU <-> delegate):
+  partition 0: plan[0] TfLiteXNNPackDelegate (171 node(s)) in=2408448 B out=6291456 B to_delegate=345268224 B
+  partition 1: plan[5] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 2: plan[7] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 3: plan[12] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 4: plan[14] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 5: plan[19] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 6: plan[21] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 7: plan[26] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 8: plan[28] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 9: plan[33] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 10: plan[35] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 11: plan[40] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 12: plan[42] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 13: plan[47] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 14: plan[49] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 15: plan[54] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 16: plan[56] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 17: plan[61] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 18: plan[63] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 19: plan[68] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 20: plan[70] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 21: plan[75] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 22: plan[77] TfLiteXNNPackDelegate (115 node(s)) in=3148800 B out=6291456 B to_delegate=12595200 B
+  partition 23: plan[82] TfLiteXNNPackDelegate (220 node(s)) in=6291456 B out=3148800 B
+  partition 24: plan[84] TfLiteXNNPackDelegate (55 node(s)) in=3148800 B out=16 B
+  total: in=115691520 B out=113283088 B all=228974608 B (delegate->delegate: 483815424 B)
+PARTITION_REPORT partitions=25 delegated_nodes=4131 fallback_nodes=60 boundary_bytes=228974608 inter_partition_bytes=483815424 dynamic_boundary_tensors=0
+INFO: The input model file size (MB): 175.797
+INFO: Running benchmark for at least 1 iterations and at least 0.5 seconds but terminate if exceeding 150 seconds.
+
+INFO: Running benchmark for at least 1 iterations and at least 1 seconds but terminate if exceeding 150 seconds.
+
+INFO: [benchmark_litert_model.h:89] 
+========== BENCHMARK RESULTS ==========
+INFO: [benchmark_litert_model.h:92] Signature name:       serving_default
+INFO: [benchmark_litert_model.h:124] 
+Memory Usage:
+INFO: [benchmark_litert_model.h:126] Init footprint:       514.89 MB
+INFO: [benchmark_litert_model.h:128] Overall footprint:    712.80 MB
+INFO: [benchmark_litert_model.h:135] Peak memory usage not available. (peak_mem_mb <= 0)
+INFO: [benchmark_litert_model.h:138] ======================================
+
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006efbf989e0, name=CpuAccelerator
