@@ -678,8 +678,8 @@ only.
 
 ## Preprocessing cost
 
-Resizing was about half of the macOS daemon's busy CPU. The step is pending until that is measured
-again on a running daemon.
+Resizing was about half of the macOS daemon's busy CPU. The step is pending until a running daemon
+is measured with this change alone.
 
 - **Cheaper preprocessing.** `fast_image_resize` resizes with the same bicubic filter, one axis at a
   time, straight from the borrowed framebuffer, and the Core ML input is Float16.
@@ -697,6 +697,18 @@ and on noise.
 | 600x600   | 5.1       | 0.8      | 1                        |
 | 448x448   | 0.38      | 0.29     | 0                        |
 | 300x200   | 3.9       | 1.0      | 2                        |
+
+Offline replay of a drawn scrolling feed with
+[`tools/screen_replay`](../../../tools/screen_replay/run.py) on an M5, three rounds of 120 scans,
+this change against the previous code, with the same passes and reuse counts:
+
+| Measure        | Before | After |
+| -------------- | ------ | ----- |
+| CPU ms a scan  | 115.8  | 45.4  |
+| CPU ms a pass  | 19.3   | 7.6   |
+
+Every scan leaves tiles pending, so most scores are null and the replay does not show that the scores
+agree. Scores on real content were not compared.
 
 ### Assumption audit, preprocessing cost
 
