@@ -171,6 +171,9 @@ private final class RecordingGuard: ImageGuardProtocol, @unchecked Sendable {
 
 @Test func aScanWithNoAnswerKeepsTheBlockAndIsRetried() throws {
     let classifier = FakeImageClassifier(outcome: .block(score: 0.9))
+    classifier.stats = FrameStats(
+        blockedBox: nil, drivingLevels: nil, scans: 1, passes: 1, lastPasses: 1, lastReused: 0,
+        lastPending: 0, unfinished: false, failures: 0, lastFailure: nil)
     var second: TimeInterval = 1000
     let scanner = ImageScanner(
         classifier: classifier, dispatcher: InlineClassificationDispatcher(),
