@@ -374,7 +374,9 @@ impl Gate {
             .filter(|(_, key)| self.known(*key).is_none())
             .count();
         pass.complete &= pass.pending == 0;
-        pass.unfinished = !pass.complete || self.held.iter().any(|h| h.changed_since.is_some());
+        pass.unfinished = !pass.complete
+            || !self.sweep.is_empty()
+            || self.held.iter().any(|h| h.changed_since.is_some());
 
         for (key, scores) in std::mem::take(&mut self.cache) {
             if used.contains(&key) {
@@ -1306,5 +1308,27 @@ mod tests {
         let (scan, _) = fake.scan_with(&frame, 1, &whole_only);
 
         assert_eq!((scan.pending, scan.unfinished), (0, true));
+    }
+
+    #[test]
+    fn regions_still_queued_ask_for_another_scan_when_none_is_pending() {
+        let boxes = spots();
+        let mut gate = Budgeted::new();
+        gate.scan(&page(&boxes), &boxes);
+        gate.gate.config.pass_budget = 1;
+        let mut next = page(&boxes);
+        for &b in &boxes {
+            paint(&mut next, b, 50);
+        }
+        paint_explicit(&mut next, boxes[7]);
+
+        let mut scan = gate.scan(&next, &[]).0;
+        for _ in 0..10 {
+            if scan.unfinished {
+                scan = gate.scan(&next, &[]).0;
+            }
+        }
+
+        assert!(blocked(scan), "{scan:?}");
     }
 }
