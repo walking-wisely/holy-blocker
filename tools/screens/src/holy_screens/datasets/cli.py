@@ -1,3 +1,4 @@
+import argparse
 import json
 from pathlib import Path
 
@@ -44,6 +45,13 @@ def _audit_score(args) -> int:
     return 0
 
 
+def _name(value: str) -> str:
+    """`choices` would refuse the default list on some Python versions."""
+    if value not in {f.dataset for f in FILES}:
+        raise argparse.ArgumentTypeError(f"unknown dataset {value!r}")
+    return value
+
+
 def register(commands) -> None:
     parser = commands.add_parser("datasets", help="measure the finder on public GUI datasets")
     parser.add_argument("--root", type=Path, default=ROOT)
@@ -51,11 +59,11 @@ def register(commands) -> None:
     names = sorted({f.dataset for f in FILES})
 
     command = steps.add_parser("download", help="fetch the pinned files")
-    command.add_argument("datasets", nargs="*", default=names)
+    command.add_argument("datasets", nargs="*", default=names, type=_name)
     command.set_defaults(run=_download)
 
     command = steps.add_parser("prepare", help="write screenshots and truth files")
-    command.add_argument("datasets", nargs="*", default=names)
+    command.add_argument("datasets", nargs="*", default=names, type=_name)
     command.set_defaults(run=_prepare)
 
     command = steps.add_parser("run", help="run the finder on every prepared set")

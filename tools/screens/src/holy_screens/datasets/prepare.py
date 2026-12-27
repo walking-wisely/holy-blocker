@@ -25,6 +25,8 @@ DATASETS = ("screen2ax", "webui", "rico")
 
 
 def prepare(dataset: str, root: Path) -> dict:
+    if dataset not in DATASETS:
+        raise ValueError(f"unknown dataset {dataset!r}")
     out = private_dir(root) / dataset
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(mode=0o700)
