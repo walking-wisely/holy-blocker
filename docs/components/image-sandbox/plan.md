@@ -674,9 +674,10 @@ the columns do not compare platforms, and none of them is the macOS daemon's rat
 | Rico                          | 18.3 at 540x960       | 46.4 at 1080x1920      |
 
 - On a cold scan every miss above is "covered but shrunk", because the whole-frame pass covers the
-  screen. In a live stream that pass runs only when it is due (every 30 s), after a positive answer,
-  when a scan is over budget or when a crop is the whole frame, so a picture the finder's crops miss
-  can go unlooked at for up to 30 s. Pictures 96 px and up less than 90% covered by those crops
+  screen. In a live stream that pass runs only when it is due (every 30 s), while its last score was
+  positive, when a scan is over budget or when a crop is the whole frame, so a picture the finder's
+  crops miss can go unlooked at until the pass is next due: 30 s, or a few more on a still screen,
+  which the macOS daemon resends every 5 s. Pictures 96 px and up less than 90% covered by those crops
   alone: Screen2AX 3.6%, WebUI 5.7% (every 20th screen), Rico 3.2% (every 60th), drawn art 13.9%.
   "Shrunk" mixes a crop still queued past the budget with one that really is too small; the gap
   between the first two rows is the queued part.
