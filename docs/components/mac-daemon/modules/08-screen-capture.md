@@ -60,7 +60,7 @@ Four traps, all of which produce plausible-looking wrong output rather than an e
 ## What was built, and what is still outstanding
 
 `ScreenCapture.swift` ships `CapturedFrame` as specified, which lends the stream's buffer with its
-stride ([borrowed frames](../plan.md#borrowed-frames)), `FrameDeliveryStatus` + `FrameCache` (the retention fix for trap 2,
+stride ([borrowed frames](../plan.md#borrowed-frames-done)), `FrameDeliveryStatus` + `FrameCache` (the retention fix for trap 2,
 kept independent of `ScreenCaptureKit` types so it is testable without linking the framework), and
 `FrameAnalysis.isAllBlack` (the DRM-black-as-signal note, turned into a callable check rather than
 left as a comment). `ScreenCapturing` is the edge protocol, mirroring `CommandRunner` and

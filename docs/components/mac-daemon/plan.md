@@ -860,7 +860,7 @@ Screen Recording grant is expected to outlive a rebuild.
 - The frame fingerprint is computed only when there is a text scanner to use it.
 
 Keeping the capture buffer instead of copying it, and converting only what is scored, are the
-[borrowed frames](#borrowed-frames) step. Measured with `scripts/measure-cpu.sh` on a still screen and a moving one.
+[borrowed frames](#borrowed-frames-done) step. Measured with `scripts/measure-cpu.sh` on a still screen and a moving one.
 
 ### Rescans under a block <!-- step: mac-daemon.blocked-screen-rescans -->
 
@@ -868,7 +868,7 @@ While a block stands with regions pending, the sweep does not advance and the sc
 calling. Stopping those calls must not apply when the block rests only on changed places the pass
 budget has not reached, or a block on content that has gone stays up until the periodic call.
 
-### Borrowed frames <!-- step: mac-daemon.borrowed-frames -->
+### ~~Borrowed frames~~ **Done.** <!-- step: mac-daemon.borrowed-frames -->
 
 The daemon keeps the latest `CVPixelBuffer` instead of a copy of its pixels, and lends Rust its
 base address and stride when a scan sends it. Rust reads BGRA rows in place and converts to RGB
@@ -885,6 +885,10 @@ Rules, from claims observed on macOS 27.2 on 2026-12-27:
 | Alpha is below 255 in a scaled capture | No colour, flat or hash reads it |
 
 Not observed: what becomes of a held buffer across sleep, lock or unplugging the display.
+
+Measured 2026-12-27 on an M5, debug Swift build, one 60 s run each at 4.0 frames a second of
+`scripts/motion-window.swift`: daemon CPU 13.8% of one core before, 8.7% after. A live block on the
+borrowed path has not been observed.
 
 Reference documents:
 
