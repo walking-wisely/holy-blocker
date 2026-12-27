@@ -10,19 +10,22 @@
 #                                recorder can reportedly still save the window. Scanning pauses
 #                                while it is open: it closes on losing focus, and after 60 s
 #
-# A rebuild changes an ad-hoc signature, and macOS then asks for Screen Recording again.
+# The app is signed with HOLY_BLOCKER_SIGNING_IDENTITY, or "Holy Blocker Dev" where the keychain
+# has it. Without either it is signed ad-hoc, and macOS asks for Screen Recording after every build.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# One place for every worktree, so that the app macOS holds a grant for is the app that runs.
 # Resolved, because a process is listed by the real path of its executable.
-OUTPUT="$(pwd -P)/.build/try"
+mkdir -p "$HOME/Applications" "$HOME/Library/Logs/HolyBlockerDaemonDev"
+OUTPUT="$(cd "$HOME/Applications" && pwd -P)"
 APP="$OUTPUT/HolyBlockerDaemonDev.app"
 AGENT="$APP/Contents/MacOS/holy-blocker-macd agent --try-image"
 # The whole command line and nothing else, so that stopping cannot reach another process that
 # merely mentions this one.
 PATTERN="^$(printf '%s' "$AGENT" | sed 's/[][\.*^$+?(){}|]/\\&/g')\$"
-LOG="$OUTPUT/try-image.log"
+LOG="$HOME/Library/Logs/HolyBlockerDaemonDev/try-image.log"
 
 stop() {
     pkill -f "$PATTERN" || true
@@ -49,6 +52,10 @@ if pgrep -f "$PATTERN" >/dev/null; then
 fi
 
 if [[ "${1:-}" == "--rebuild" || ! -x "$APP/Contents/MacOS/holy-blocker-macd" ]]; then
+    if [[ -z "${HOLY_BLOCKER_SIGNING_IDENTITY:-}" ]] &&
+        security find-identity -v -p codesigning | grep -q '"Holy Blocker Dev"'; then
+        export HOLY_BLOCKER_SIGNING_IDENTITY="Holy Blocker Dev"
+    fi
     HOLY_BLOCKER_BUNDLE_FLAVOR=development HOLY_BLOCKER_ALLOW_NO_BLOCKLIST=1 \
         OUTPUT="$OUTPUT" ./scripts/bundle.sh
 fi
