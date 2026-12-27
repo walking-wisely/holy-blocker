@@ -841,7 +841,7 @@ alone, for a person to watch. It installs nothing and does not count as this ste
 Proved by layer: score mapping, geometry and the pass budget by unit tests; the Core ML backend against
 the converted model by an integration test on a Mac; the wiring by this scenario.
 
-### Capture frame rate <!-- step: mac-daemon.capture-frame-rate -->
+### ~~Capture frame rate~~ **Done.** <!-- step: mac-daemon.capture-frame-rate -->
 
 The stream sets `minimumFrameInterval` to the scanner's tick, so a moving screen costs no copies
 that nothing reads. `scripts/measure-cpu.sh` measures it, with `scripts/motion-window.swift` as the
