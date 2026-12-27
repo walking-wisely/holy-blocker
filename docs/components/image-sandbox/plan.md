@@ -665,6 +665,14 @@ over 99% are missed in the first 6 passes.
 
 By label type: `AXImage` 50.0, `img` 41.1, `figure` 26.2, CLAY `IMAGE` 42.6.
 
+The miss rate depends strongly on screenshot resolution, and each set has its own mix of them, so
+the columns do not compare platforms, and none of them is the macOS daemon's rate.
+
+| Miss in the first 6 passes, % | Smaller screenshot    | Larger screenshot      |
+| ----------------------------- | --------------------- | ---------------------- |
+| WebUI                         | 16.5 at 1280x720      | 64.8 at 1920x1080      |
+| Rico                          | 18.3 at 540x960       | 46.4 at 1080x1920      |
+
 - On a cold scan every miss above is "covered but shrunk", because the whole-frame pass covers the
   screen. In a live stream that pass runs only when it is due (every 30 s), after a positive answer,
   when a scan is over budget or when a crop is the whole frame, so a picture the finder's crops miss
@@ -673,8 +681,9 @@ By label type: `AXImage` 50.0, `img` 41.1, `figure` 26.2, CLAY `IMAGE` 42.6.
   "Shrunk" mixes a crop still queued past the budget with one that really is too small; the gap
   between the first two rows is the queued part.
 - Over-budget screens are the rule here, unlike on the generated ones (33.5%).
-- The false figures count every unlabelled picture as false. No audit answer is filled in yet, so
-  they are upper bounds, not a false-box rate.
+- The false figures count every unlabelled picture as false. They also count a crop that wholly
+  holds a labelled picture under half its area: 10.8, 14.9 and 6.1% of the false crops. No audit
+  answer is filled in yet, so they are upper bounds, not a false-box rate.
 - Finder CPU time was taken with six processes running beside a trial app.
 
 **Drawn art.** The same 480 generated layouts (seed 5, 1893 pictures) with photos, drawn
