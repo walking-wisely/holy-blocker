@@ -1,0 +1,7 @@
+id = "mac-daemon.borrowed-frames"
+title = "Every captured frame is copied out of its buffer, depadded and converted to RGB whole"
+status = "pending"
+evidence = ""
+depends_on = ["mac-daemon.scan-handover"]
+acceptance = "observation"
+verify = "./scripts/test.sh from native-modules/mac-daemon; cargo test from packages/image-sandbox and packages/image-sandbox-ffi"
