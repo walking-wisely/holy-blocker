@@ -9,6 +9,7 @@ use crate::classifier::ClassifyResult;
 use crate::preprocess::{PreprocessConfig, admissible, preprocess_rows, tile_count};
 use crate::raw::Frame;
 use crate::regions::{Rect, admissible_parts, share_crops};
+use crate::tile::Tile;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GateConfig {
@@ -155,7 +156,7 @@ impl Gate {
         find: &dyn Fn(&F) -> Option<Vec<Rect>>,
         positive: &dyn Fn(Scores) -> bool,
         blocks: &dyn Fn(Scores) -> bool,
-        classify: &mut dyn FnMut(&[f32]) -> Option<ClassifyResult>,
+        classify: &mut dyn FnMut(&Tile) -> Option<ClassifyResult>,
     ) -> Scan {
         let (width, height) = frame.dimensions();
         if self.geometry != Some((width, height)) {
@@ -429,7 +430,7 @@ impl Gate {
         rect: Rect,
         key: Key,
         preprocess: &PreprocessConfig,
-        classify: &mut dyn FnMut(&[f32]) -> Option<ClassifyResult>,
+        classify: &mut dyn FnMut(&Tile) -> Option<ClassifyResult>,
         pass: &mut Scan,
     ) -> Option<Scores> {
         let scores = match self.known(key) {
@@ -500,7 +501,7 @@ fn classify_crop<F: Frame>(
     frame: &F,
     rect: Rect,
     preprocess: &PreprocessConfig,
-    classify: &mut dyn FnMut(&[f32]) -> Option<ClassifyResult>,
+    classify: &mut dyn FnMut(&Tile) -> Option<ClassifyResult>,
 ) -> Option<Scores> {
     let enlarging = PreprocessConfig {
         min_dimension: 1,
@@ -940,8 +941,9 @@ mod tests {
                 &|_| Some(boxes.to_vec()),
                 &|s| s.explicit >= 0.5 || s.sexy >= 0.5,
                 &|s| s.explicit >= 0.5,
-                &mut |tensor| {
+                &mut |tile| {
                     calls += 1;
+                    let tensor = &tile.to_tensor()[..];
                     let explicit = if red(tensor) { 0.9 } else { 0.1 };
                     let sexy = if green(tensor) { 0.9 } else { explicit };
                     (!broken).then_some(ClassifyResult {
@@ -1373,8 +1375,8 @@ mod tests {
             &crate::regions::find,
             &|s| s.explicit >= 0.5,
             &|s| s.explicit >= 0.5,
-            &mut |tensor| {
-                tensors.push(tensor.to_vec());
+            &mut |tile| {
+                tensors.push(tile.to_tensor());
                 Some(ClassifyResult {
                     safe_score: 0.9,
                     sexy_score: 0.0,

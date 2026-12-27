@@ -2,7 +2,7 @@
 //!
 //! `data/models/` is gitignored, so without the artifact these report that they did not run.
 //! Build it with `machine-learning/bench/export.py`, or point `HOLY_BLOCKER_COREML_PACKAGE` at
-//! an `.mlpackage`.
+//! an `.mlpackage`. The comparisons with the tensor input are unit tests in `src/coreml.rs`.
 
 #![cfg(all(feature = "coreml", target_os = "macos"))]
 
@@ -10,9 +10,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
+use image_sandbox::preprocess::MEAN;
 use image_sandbox::{
     ComputeUnit, ImageClassifier, ImageSandbox, ImageVerdict, PixelLayout, PreprocessConfig,
-    SandboxConfig, preprocess_tiles,
+    SandboxConfig, Tile, preprocess_tiles,
 };
 
 fn compiled_model() -> Option<&'static Path> {
@@ -101,13 +102,17 @@ fn the_neural_engine_and_the_cpu_agree() {
     assert!(a.explicit_score <= a.sexy_score);
 }
 
-/// The probabilities for an all-zero tensor, read from the same package through Core ML from
-/// Swift. It catches a swapped output order or a tensor that never reached the model.
+/// The probabilities for the mean colour, a zero tensor after normalisation, read from the same
+/// weights through Core ML from Swift. It catches a swapped output order or an input that never
+/// reached the model.
 #[test]
-fn a_blank_tensor_scores_as_it_does_outside_this_crate() {
+fn a_mean_colour_tile_scores_as_it_does_outside_this_crate() {
     let Some(classifier) = load(ComputeUnit::NeuralEngine) else { return };
+    let mean = image::Rgb(MEAN.map(|value| (value * 255.0).round() as u8));
 
-    let result = classifier.classify(&vec![0.0; 3 * 448 * 448]).unwrap();
+    let result = classifier
+        .classify(&Tile::from_rgb(&image::RgbImage::from_pixel(448, 448, mean)))
+        .unwrap();
 
     assert!((result.safe_score - 0.9858).abs() < 0.01, "{result:?}");
 }

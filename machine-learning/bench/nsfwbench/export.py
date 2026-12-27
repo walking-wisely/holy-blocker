@@ -27,12 +27,13 @@ def check_parity(record: dict) -> None:
         raise ExportFailed(f"probabilities differ from PyTorch by {difference}, limit {TOLERANCE}")
 
 
-def write_artifact(out: Path, package: Path, record: dict) -> None:
+def write_artifact(out: Path, package: Path, record: dict, probe: Path | None = None) -> None:
     check_parity(record)
     out.mkdir(parents=True, exist_ok=True)
-    target = out / "model.mlpackage"
-    shutil.rmtree(target, ignore_errors=True)
-    shutil.copytree(package, target)
+    for name, source in (("model.mlpackage", package), ("input_probe.mlpackage", probe)):
+        if source is not None:
+            shutil.rmtree(out / name, ignore_errors=True)
+            shutil.copytree(source, out / name)
     for notice in sorted(NOTICES.iterdir()):
         shutil.copyfile(notice, out / notice.name)
     described = {
@@ -45,18 +46,30 @@ def write_artifact(out: Path, package: Path, record: dict) -> None:
     (out / "model.json").write_text(json.dumps(described, indent=1) + "\n")
 
 
+def _passthrough(torch):
+    """Identity convolutions, so that the probe runs the input preamble where the model runs it.
+
+    Core ML leaves the preamble on the CPU alone or before one 3-channel convolution.
+    """
+    layers = [torch.nn.Conv2d(3, 64, 3, padding=1, bias=False), torch.nn.Conv2d(64, 3, 1, bias=False)]
+    for layer in layers:
+        torch.nn.init.dirac_(layer.weight)
+    return torch.nn.Sequential(*layers)
+
+
 def export(cache: Path, out: Path, seed_from: Path | None = None) -> dict:
     import torch
 
-    from .convert import _convert_one, load_torch, synthetic_input
+    from .convert import convert_pixel_model, load_torch, pixel_parity
     from .fetch import fetch
 
     fetch(cache, seed_from)
-    x = synthetic_input(SEED)
-    with torch.inference_mode():
-        reference = load_torch(cache, "fused")(x).clone()
+    precision, attention = VARIANT
     with tempfile.TemporaryDirectory() as work:
         package = Path(work) / "model.mlpackage"
-        record = _convert_one(cache, package, *VARIANT, x, reference)
-        write_artifact(out, package, record)
+        probe = Path(work) / "input_probe.mlpackage"
+        converted = convert_pixel_model(load_torch(cache, attention), package, precision, "logits")
+        convert_pixel_model(_passthrough(torch), probe, precision, "normalized")
+        record = {"status": "converted", "parity": pixel_parity(converted, cache, SEED)}
+        write_artifact(out, package, record, probe)
     return record
