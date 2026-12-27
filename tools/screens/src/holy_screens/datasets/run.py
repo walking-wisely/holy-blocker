@@ -1,8 +1,10 @@
 """Run the finder over prepared datasets and report aggregate figures only."""
 
+import hashlib
 import json
 import subprocess
-from concurrent.futures import ThreadPoolExecutor
+import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 from . import audit, metrics
@@ -12,6 +14,7 @@ from .prepare import DATASETS
 SYNTHETIC = ("synthetic-photo", "synthetic-drawn", "synthetic-cel")
 CRATE = Path(__file__).parents[5] / "packages" / "image-sandbox"
 SUFFIXES = ("png", "jpg", "webp")
+CHUNK = 500
 
 
 def build_finder() -> Path:
@@ -21,34 +24,10 @@ def build_finder() -> Path:
     return CRATE / "target" / "release" / "examples" / "screen_boxes"
 
 
-def find(binary: Path, screens: Path, out: Path, jobs: int) -> tuple[dict, dict]:
-    """Predicted crops and the gate's figures, keyed by screen id."""
-
-    def shard(index):
-        target = out / f"shard-{index}.json"
-        subprocess.run(
-            [binary, screens, target, "--shard", f"{index}/{jobs}"],
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
-        gate = json.loads(Path(f"{target}.gate").read_text())
-        crops = json.loads(target.read_text())
-        for path in (target, Path(f"{target}.gate"), Path(f"{target}.passes")):
-            path.unlink()
-        return crops, gate
-
-    crops, gate = {}, {}
-    with ThreadPoolExecutor(jobs) as pool:
-        for some_crops, some_gate in pool.map(shard, range(jobs)):
-            crops |= some_crops
-            gate |= some_gate
-    return crops, gate
-
-
-def load_truths(screens: Path) -> dict:
+def load_truths(screens: Path, ids=None) -> dict:
     manifest = json.loads((screens / "manifest.json").read_text())
     truths = {}
-    for screen_id in manifest["screens"]:
+    for screen_id in manifest["screens"] if ids is None else ids:
         truth = json.loads((screens / f"{screen_id}.json").read_text())
         for picture in truth["pictures"]:
             picture.setdefault("type", manifest.get("art", "picture"))
@@ -62,36 +41,113 @@ def screen_paths(screens: Path, ids) -> dict:
     }
 
 
-def records_for(binary, screens: Path, out: Path, jobs: int) -> dict:
-    crops, gate = find(binary, screens, out, jobs)
-    truths = load_truths(screens)
-    return {i: metrics.screen(t, gate[i], crops[i]) for i, t in truths.items()}
+def save(path: Path, records: dict) -> None:
+    partial = path.with_name(path.name + ".part")
+    partial.write_text(json.dumps(records))
+    partial.replace(path)
+
+
+def saved(store: Path) -> dict:
+    records = {}
+    for path in sorted(store.glob("*.json")):
+        records |= json.loads(path.read_text())
+    return records
+
+
+def pending(ids: dict, done: dict, chunk=CHUNK) -> list[tuple]:
+    """`(dataset, index, count)` for each shard with a screen not done. A shard takes every
+    `count`th screen, so whatever is done is spread over its set, and the order advances all sets
+    together.
+    """
+    tasks = []
+    for dataset, names in ids.items():
+        count = max(1, -(-len(names) // chunk))
+        tasks += [
+            (dataset, index, count)
+            for index in range(count)
+            if not done[dataset].issuperset(names[index::count])
+        ]
+    return sorted(tasks, key=lambda t: (t[1] / t[2], t[2]))
+
+
+def _shard(task, binary: Path, root: Path, store: Path, deadline: float) -> None:
+    """Runs the finder on one shard and saves its records, unless the time is up."""
+    if time.time() >= deadline:
+        return
+    dataset, index, count = task
+    screens = root / dataset
+    target = store / dataset / f"{index}of{count}.tmp"
+    subprocess.run(
+        [binary, screens, target, "--shard", f"{index}/{count}"],
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
+    crops = json.loads(target.read_text())
+    gate = json.loads(Path(f"{target}.gate").read_text())
+    for suffix in ("", ".gate", ".passes"):
+        Path(f"{target}{suffix}").unlink()
+    truths = load_truths(screens, crops)
+    records = {i: metrics.screen(t, gate[i], crops[i]) for i, t in truths.items()}
+    save(store / dataset / f"{index}of{count}.json", records)
+
+
+def store_of(out: Path, binary: Path) -> Path:
+    """Records are resumed only for the same finder and the same metrics."""
+    digest = hashlib.sha256(binary.read_bytes() + Path(metrics.__file__).read_bytes())
+    store = out / digest.hexdigest()[:12]
+    store.mkdir(mode=0o700, exist_ok=True)
+    (out / "current").write_text(store.name)
+    return store
+
+
+def _records(out: Path, dataset: str) -> dict:
+    return saved(out / (out / "current").read_text() / dataset)
 
 
 def strip(report: dict) -> dict:
     return {k: v for k, v in report.items() if k != "replicates"}
 
 
-def run(out: Path, jobs=4, root: Path = ROOT, resamples=2000) -> dict:
+def run(out: Path, jobs=6, root: Path = ROOT, resamples=2000, minutes=None) -> dict:
+    """Continues where the last run stopped. After `minutes` no further shard is started, and
+    the report is of the screens done so far.
+    """
     private_dir(out)
     binary = build_finder()
-    reports = {"tune": {}, "held_out": {}, "all": {}, "synthetic": {}}
+    store = store_of(out, binary)
+    ids, done = {}, {}
     for dataset in (*DATASETS, *SYNTHETIC):
-        screens = root / dataset
-        if not (screens / "manifest.json").exists():
+        manifest = root / dataset / "manifest.json"
+        if not manifest.exists():
             print(f"{dataset}: not prepared, skipped")
             continue
-        records = records_for(binary, screens, out, jobs)
-        (out / f"{dataset}.records.json").write_text(json.dumps(records))
-        print(f"{dataset}: {len(records)} screens")
-        if dataset in SYNTHETIC:
-            reports["synthetic"][dataset] = metrics.summarise(list(records.values()), resamples)
+        ids[dataset] = sorted(json.loads(manifest.read_text())["screens"])
+        (store / dataset).mkdir(exist_ok=True)
+        done[dataset] = set(saved(store / dataset))
+    tasks = pending(ids, done)
+    deadline = float("inf") if minutes is None else time.time() + 60 * minutes
+    with ProcessPoolExecutor(jobs) as pool:
+        work = [pool.submit(_shard, t, binary, root, store, deadline) for t in tasks]
+        for number, future in enumerate(as_completed(work), 1):
+            future.result()
+            if number % 10 == 0:
+                print(f"{number} of {len(tasks)} shards", flush=True)
+
+    reports = {"tune": {}, "held_out": {}, "all": {}, "synthetic": {}}
+    for dataset in ids:
+        records = list(saved(store / dataset).values())
+        print(f"{dataset}: {len(records)} of {len(ids[dataset])} screens")
+        if not records:
             continue
-        sides = {"tune": [], "held_out": [], "all": list(records.values())}
-        for record in records.values():
+        if dataset in SYNTHETIC:
+            reports["synthetic"][dataset] = metrics.summarise(records, resamples)
+            continue
+        sides = {"tune": [], "held_out": [], "all": records}
+        for record in records:
             sides[metrics.split_of(dataset, record["group"])].append(record)
         for side, chosen in sides.items():
-            reports[side][dataset] = metrics.summarise(chosen, resamples)
+            if chosen:
+                reports[side][dataset] = metrics.summarise(chosen, resamples)
 
     result = {}
     for side, by_dataset in reports.items():
@@ -166,15 +222,11 @@ def markdown(result: dict, side: str) -> str:
     return "\n".join(lines)
 
 
-def _records(out: Path, dataset: str) -> dict:
-    return json.loads((out / f"{dataset}.records.json").read_text())
-
-
 def audit_sample(out: Path, target: Path, root: Path = ROOT, crops=150, screens=50) -> None:
     """Tune side only, so that nothing held out is ever looked at."""
     private_dir(target)
     for dataset in DATASETS:
-        if not (out / f"{dataset}.records.json").exists():
+        if not _records(out, dataset):
             continue
         records = {
             i: r
@@ -182,7 +234,7 @@ def audit_sample(out: Path, target: Path, root: Path = ROOT, crops=150, screens=
             if metrics.split_of(dataset, r["group"]) == "tune"
         }
         directory = root / dataset
-        truths = load_truths(directory)
+        truths = load_truths(directory, records)
         audit.sample(
             records,
             screen_paths(directory, records),

@@ -23,7 +23,7 @@ def _prepare(args) -> int:
 def _run(args) -> int:
     from .run import markdown, run
 
-    result = run(args.out, args.jobs, args.root)
+    result = run(args.out, args.jobs, args.root, minutes=args.minutes)
     for side in result:
         print(f"\n## {side}\n\n{markdown(result, side)}")
     return 0
@@ -60,7 +60,8 @@ def register(commands) -> None:
 
     command = steps.add_parser("run", help="run the finder on every prepared set")
     command.add_argument("--out", type=Path, default=RUNS)
-    command.add_argument("--jobs", type=int, default=4)
+    command.add_argument("--jobs", type=int, default=6)
+    command.add_argument("--minutes", type=float, help="start no new shard after this; 0 only reports")
     command.set_defaults(run=_run)
 
     for name, handler in (("audit-sample", _audit_sample), ("audit-score", _audit_score)):

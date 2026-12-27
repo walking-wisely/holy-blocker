@@ -164,11 +164,12 @@ def _breakdown(records, key) -> dict:
 
 def summarise(records: list[dict], resamples=2000, seed=1) -> dict:
     """`replicates` are the bootstrap draws, for `combine`."""
-    names = list(_terms(records[0]))
+    terms = [_terms(r) for r in records]
+    names = list(terms[0])
     groups = {}
-    for record in records:
+    for record, term in zip(records, terms):
         row = groups.setdefault(record["group"], np.zeros((len(names), 2)))
-        row += np.array([_terms(record)[n] for n in names], dtype=float)
+        row += np.array([term[n] for n in names], dtype=float)
     table = np.stack([groups[g] for g in sorted(groups)])
     total = table.sum(axis=0)
 

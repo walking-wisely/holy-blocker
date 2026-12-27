@@ -56,6 +56,8 @@ FILES = [
         "a60baf9e09b93961b2ca2730ce5feaae3b8b87cb1da53d198ae86608e3ee17a7"),
     _hf(*_WEBUI, "train-00003-of-00004.parquet", 340222177,
         "60635e9f30fd48e30beab5832acd4c142f2c4c83ff60dab45102807f7088cd9f"),
+    File("rico", "unique_uis.tar.gz", _RICO + "unique_uis.tar.gz", 6471262799,
+         "53f0374357273f22aee5359b7d9254b4bd9fc80f4f0c3aa9133899ee2d6976f1"),
     File("rico", "ui_details.csv", _RICO + "ui_details.csv", 2405809,
          "0b80662bf5e06a480dcf382f64510a93107e5018ec56453ccff082ae4e4f4bc6"),
     File("rico", "semantic_annotations.zip", _RICO + "semantic_annotations.zip", 157800634,
