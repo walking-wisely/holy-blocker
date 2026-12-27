@@ -297,9 +297,13 @@ mod tests {
 
     /// The preamble of the exported model on its own, written beside it.
     fn probe_model() -> Option<PathBuf> {
-        let probe = pixel_package()?.with_file_name("input_probe.mlpackage");
-        assert!(probe.is_dir(), "no {}", probe.display());
-        Some(compile(&probe))
+        beside_pixel_package("input_probe.mlpackage")
+    }
+
+    fn beside_pixel_package(name: &str) -> Option<PathBuf> {
+        let package = pixel_package()?.with_file_name(name);
+        assert!(package.is_dir(), "no {}", package.display());
+        Some(compile(&package))
     }
 
     fn tensor_value(tensor: &[f32]) -> Retained<MLFeatureValue> {
@@ -425,9 +429,9 @@ mod tests {
 
     #[test]
     fn a_model_that_takes_a_tensor_is_refused_at_load() {
-        let Some(path) = tensor_model() else { return };
+        let Some(path) = beside_pixel_package("tensor_probe.mlpackage") else { return };
 
-        let error = ImageClassifier::load_on(path, SIZE, ComputeUnit::CpuOnly)
+        let error = ImageClassifier::load_on(&path, SIZE, ComputeUnit::CpuOnly)
             .err()
             .expect("must not load");
 

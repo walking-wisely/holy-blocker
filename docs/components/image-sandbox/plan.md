@@ -687,8 +687,10 @@ is measured with this change alone.
 - **Pixel input.** The Core ML model takes a 448x448 image, and Core ML reorders a `32BGRA` pixel
   buffer to RGB for it. The division by 255, the mean and the std are in the graph, so the CPU
   copies pixels and builds no tensor. A model with a tensor input is refused at load, so a model
-  has to be exported again with `machine-learning/bench/export.py`. The ONNX path still builds the
-  tensor. The resize stays on the CPU. The step is pending until a running daemon is measured.
+  has to be exported again with `machine-learning/bench/export.py`, which records the input kind in
+  `model.json`; `bundle.sh` refuses an export without it. The ONNX path still builds the tensor. The
+  resize stays on the CPU. The step is pending until a running daemon is measured with and without
+  this change alone.
   <!-- step: image-sandbox.pixel-input -->
 
 ### Assumption audit, pixel input
@@ -710,7 +712,19 @@ pictures on an M5, macOS 27.2.1.
 
 Process CPU time for one 448 px tile from borrowed BGRA rows through the prediction, release build,
 passes 100 ms apart: median 2.8 to 2.9 ms with the Float16 tensor input, 1.5 ms with the pixel
-input. The daemon has not been measured.
+input.
+
+A running daemon on an M5 over a drawn scrolling feed, one 60 s run each, this change and the cheaper
+resize together against the code before both. Both runs had 4.0 frames, 8.0 passes and 1.3 scans a
+second.
+
+| Process, share of one core | Before | After |
+| -------------------------- | ------ | ----- |
+| Daemon                     | 20.3%  | 12.1% |
+| WindowServer               | 19.7%  | 17.0% |
+| `replayd`                  | 0.5%   | 0.5%  |
+
+Neither change was measured alone in the daemon. Scores on real content were not compared.
 
 Reference documents: [coremltools image inputs](https://apple.github.io/coremltools/docs-guides/source/image-inputs.html),
 [CVPixelBuffer](https://developer.apple.com/documentation/corevideo/cvpixelbuffer-q2e),

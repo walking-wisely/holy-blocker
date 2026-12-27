@@ -73,6 +73,21 @@ def convert_pixel_model(model, package: Path, precision: str, outputs: str):
     return converted
 
 
+def convert_tensor_probe(package: Path, precision: str) -> None:
+    """A model with a tensor input, which a test of `packages/image-sandbox` expects to be refused."""
+    with torch.no_grad():
+        traced = torch.jit.trace(torch.nn.ReLU(), torch.zeros(INPUT_SHAPE))
+        ct.convert(
+            traced,
+            inputs=[ct.TensorType(name="image", shape=INPUT_SHAPE)],
+            outputs=[ct.TensorType(name="logits")],
+            convert_to="mlprogram",
+            compute_precision=ct.precision.FLOAT16 if precision == "fp16" else ct.precision.FLOAT32,
+            minimum_deployment_target=ct.target.macOS15,
+            compute_units=ct.ComputeUnit.CPU_ONLY,
+        ).save(str(package))
+
+
 def pixel_parity(converted, cache: Path, seed: int) -> dict:
     pixels = synthetic_pixels(seed)
     with torch.inference_mode():

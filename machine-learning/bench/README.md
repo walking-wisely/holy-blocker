@@ -43,8 +43,8 @@ uv run --locked python export.py
 It fetches the pinned revision, checks every file hash, converts `fp16-fused` with an image input,
 fails if any level's probability differs from PyTorch by more than 0.01 on synthetic pixels, and
 writes `model.mlpackage`, `model.json` and both MIT notices to `data/models/freepik-nsfw/`, which git
-ignores. It also writes `input_probe.mlpackage`, the input preamble alone, which a test of
-`packages/image-sandbox` reads.
+ignores. It also writes `input_probe.mlpackage`, the input preamble alone, and
+`tensor_probe.mlpackage`, a model with a tensor input, which tests of `packages/image-sandbox` read.
 `native-modules/mac-daemon/scripts/bundle.sh` takes it from there.
 `--seed-from` takes a directory that already holds the pinned files instead of downloading them.
 

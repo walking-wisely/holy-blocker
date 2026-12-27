@@ -27,13 +27,12 @@ def check_parity(record: dict) -> None:
         raise ExportFailed(f"probabilities differ from PyTorch by {difference}, limit {TOLERANCE}")
 
 
-def write_artifact(out: Path, package: Path, record: dict, probe: Path | None = None) -> None:
+def write_artifact(out: Path, package: Path, record: dict, probes: tuple[Path, ...] = ()) -> None:
     check_parity(record)
     out.mkdir(parents=True, exist_ok=True)
-    for name, source in (("model.mlpackage", package), ("input_probe.mlpackage", probe)):
-        if source is not None:
-            shutil.rmtree(out / name, ignore_errors=True)
-            shutil.copytree(source, out / name)
+    for name, source in [("model.mlpackage", package)] + [(probe.name, probe) for probe in probes]:
+        shutil.rmtree(out / name, ignore_errors=True)
+        shutil.copytree(source, out / name)
     for notice in sorted(NOTICES.iterdir()):
         shutil.copyfile(notice, out / notice.name)
     described = {
@@ -41,6 +40,7 @@ def write_artifact(out: Path, package: Path, record: dict, probe: Path | None = 
         "revision": REVISION,
         "files": FILES,
         "variant": "-".join(VARIANT),
+        "input": "image",
         "max_abs_prob_diff": record["parity"]["max_abs_prob_diff"],
     }
     (out / "model.json").write_text(json.dumps(described, indent=1) + "\n")
@@ -60,7 +60,7 @@ def _passthrough(torch):
 def export(cache: Path, out: Path, seed_from: Path | None = None) -> dict:
     import torch
 
-    from .convert import convert_pixel_model, load_torch, pixel_parity
+    from .convert import convert_pixel_model, convert_tensor_probe, load_torch, pixel_parity
     from .fetch import fetch
 
     fetch(cache, seed_from)
@@ -68,8 +68,10 @@ def export(cache: Path, out: Path, seed_from: Path | None = None) -> dict:
     with tempfile.TemporaryDirectory() as work:
         package = Path(work) / "model.mlpackage"
         probe = Path(work) / "input_probe.mlpackage"
+        tensor_probe = Path(work) / "tensor_probe.mlpackage"
         converted = convert_pixel_model(load_torch(cache, attention), package, precision, "logits")
         convert_pixel_model(_passthrough(torch), probe, precision, "normalized")
+        convert_tensor_probe(tensor_probe, precision)
         record = {"status": "converted", "parity": pixel_parity(converted, cache, SEED)}
-        write_artifact(out, package, record, probe)
+        write_artifact(out, package, record, (probe, tensor_probe))
     return record

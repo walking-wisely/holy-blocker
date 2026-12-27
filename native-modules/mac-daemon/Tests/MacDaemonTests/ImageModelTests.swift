@@ -115,10 +115,13 @@ func badManifest(text: String) throws {
 
 // MARK: - Staging for the bundle
 
-private func stage(in directory: URL, artifactRevision: String = revision) throws {
+private func stage(
+    in directory: URL, artifactRevision: String = revision, input: String? = "image"
+) throws {
     try makeModel(in: directory)
     try write(manifest(), ImageModel.manifestName, in: directory)
-    try write("{\"revision\": \"\(artifactRevision)\"}", "model.json", in: directory)
+    let kind = input.map { ", \"input\": \"\($0)\"" } ?? ""
+    try write("{\"revision\": \"\(artifactRevision)\"\(kind)}", "model.json", in: directory)
     try write("MIT", "LICENSE-Freepik.txt", in: directory)
     try write("MIT", "LICENSE-EVA.txt", in: directory)
 }
@@ -142,6 +145,19 @@ private func stage(in directory: URL, artifactRevision: String = revision) throw
         try stage(in: directory, artifactRevision: String(repeating: "0", count: 40))
 
         #expect(throws: ImageModel.StagingError.self) {
+            _ = try ImageModel.bundleResources(from: directory)
+        }
+    }
+}
+
+@Test(
+    "a model that does not take an image is refused",
+    arguments: [nil, "tensor"] as [String?])
+func aModelWithAnotherInputIsRefused(input: String?) throws {
+    try withDirectory { directory in
+        try stage(in: directory, input: input)
+
+        #expect(throws: ImageModel.StagingError.inputMismatch(model: input)) {
             _ = try ImageModel.bundleResources(from: directory)
         }
     }
