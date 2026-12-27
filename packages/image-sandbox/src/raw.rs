@@ -20,6 +20,12 @@ pub trait Frame {
     /// Red, green and blue of one pixel inside the frame.
     fn rgb(&self, x: u32, y: u32) -> [u8; 3];
 
+    /// [`Frame::rgb`] as `0x00RRGGBB`.
+    fn packed(&self, x: u32, y: u32) -> u32 {
+        let [red, green, blue] = self.rgb(x, y);
+        u32::from_be_bytes([0, red, green, blue])
+    }
+
     /// Three bytes a pixel for `width` pixels of row `y` from `x`. `scratch` holds them when the
     /// frame does not store them that way.
     fn rgb_row<'a>(&'a self, x: u32, y: u32, width: u32, scratch: &'a mut Vec<u8>) -> &'a [u8];
@@ -180,6 +186,20 @@ impl Frame for RawFrame<'_> {
         self.layout.channel_offsets().map(|offset| pixel[offset])
     }
 
+    #[inline]
+    fn packed(&self, x: u32, y: u32) -> u32 {
+        // `row` costs region finding about a quarter of its time again; the index below still
+        // stays inside the buffer.
+        debug_assert!(x < self.width && y < self.height);
+        let start = y as usize * self.stride + x as usize * BYTES_PER_PIXEL;
+        let pixel = &self.pixels[start..start + BYTES_PER_PIXEL];
+        let word = u32::from_le_bytes(pixel.try_into().expect("one pixel"));
+        match self.layout {
+            PixelLayout::Bgra => word & 0x00FF_FFFF,
+            PixelLayout::Rgba => word.swap_bytes() >> 8,
+        }
+    }
+
     fn rgb_row<'a>(&'a self, x: u32, y: u32, width: u32, scratch: &'a mut Vec<u8>) -> &'a [u8] {
         scratch.resize(width as usize * 3, 0);
         self.write_rgb(self.row(x, y, width), scratch);
@@ -230,6 +250,36 @@ mod tests {
 
         assert_eq!(frame.rgb(0, 0), [0x00, 0x00, 0xFF]);
         assert_eq!(whole(&frame).get_pixel(0, 0).0, [0x00, 0x00, 0xFF]);
+    }
+
+    #[test]
+    fn packed_colours_match_an_rgb_image_in_both_layouts() {
+        let (width, height, stride) = (5u32, 3u32, 28usize);
+        let colours = RgbImage::from_fn(width, height, |x, y| {
+            let i = (y * width + x) as u8;
+            image::Rgb([i, i + 80, i + 160])
+        });
+
+        for layout in [PixelLayout::Bgra, PixelLayout::Rgba] {
+            let mut pixels = vec![0xEE; stride * height as usize];
+            for (x, y, colour) in colours.enumerate_pixels() {
+                let [red, green, blue] = colour.0;
+                let alpha = (x * 97 + y * 53 + 11) as u8;
+                let bytes = match layout {
+                    PixelLayout::Bgra => [blue, green, red, alpha],
+                    PixelLayout::Rgba => [red, green, blue, alpha],
+                };
+                pixels[y as usize * stride + x as usize * 4..][..4].copy_from_slice(&bytes);
+            }
+            let frame = RawFrame::new(&pixels, width, height, stride, layout).expect("valid");
+
+            for (x, y, colour) in colours.enumerate_pixels() {
+                let [red, green, blue] = colour.0;
+                let expected = u32::from_be_bytes([0, red, green, blue]);
+                assert_eq!(frame.packed(x, y), expected, "{layout:?} at {x},{y}");
+                assert_eq!(colours.packed(x, y), expected);
+            }
+        }
     }
 
     #[test]

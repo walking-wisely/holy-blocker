@@ -125,8 +125,7 @@ impl<'a, F: Frame> Pixels<'a, F> {
     }
 
     fn colour(&self, x: u32, y: u32) -> u32 {
-        let [red, green, blue] = self.frame.rgb(x, y);
-        u32::from_be_bytes([0, red, green, blue])
+        self.frame.packed(x, y)
     }
 
     /// The colour of the row or column of `rect` at `at`, if it has only one.
