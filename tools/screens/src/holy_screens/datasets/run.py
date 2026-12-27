@@ -176,7 +176,7 @@ HEADLINE = [
     ("split_across_crops", "covered only across several crops", "%"),
     ("fnr_all_scans", "miss after all passes", "%"),
     ("fnr_small", "miss, under 96 px, first 6 passes", "%"),
-    ("screens_with_miss", "screens with a miss", "%"),
+    ("screens_with_miss", "screens with a miss, of those with a 96 px picture", "%"),
     ("passes_over_6", "screens over 6 passes", "%"),
     ("false_per_screen", "false crops per screen", "n"),
     ("fdr", "false discovery share, crops", "%"),
