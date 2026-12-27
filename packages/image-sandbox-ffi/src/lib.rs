@@ -13,13 +13,10 @@
 //! Swift an encoded-bytes entry point would invite a caller to PNG-encode a
 //! frame just to have it decoded again.
 //!
-//! ## The buffer crosses the boundary by copy
+//! ## The buffer is borrowed
 //!
-//! UniFFI maps `Vec<u8>` onto Swift `Data` by copying. At a 1512x982 Retina
-//! frame that is ~5.9 MB per call, on the daemon's ~500 ms image cadence. That
-//! cost is accepted rather than designed around — a zero-copy surface would
-//! mean handing Rust a raw pointer with a lifetime Swift cannot express, which
-//! is a much worse trade for a memcpy measured in milliseconds.
+//! UniFFI passes a `&[u8]` argument from Swift `Data` as a pointer and length
+//! valid for the call, without copying the frame.
 //!
 //! ## The runtime split this crate sits on one side of
 //!
@@ -130,6 +127,8 @@ pub struct FrameStats {
     pub last_passes: u32,
     pub last_reused: u32,
     pub last_pending: u32,
+    /// Handing over the same pixels again could change the answer.
+    pub unfinished: bool,
     pub failures: u64,
     pub last_failure: Option<String>,
 }
@@ -239,13 +238,13 @@ impl ImageGuard {
     /// them produced a number. A frame with nothing to score returns the same.
     pub fn classify_frame(
         &self,
-        pixels: Vec<u8>,
+        pixels: &[u8],
         width: u32,
         height: u32,
         layout: FramePixelLayout,
     ) -> ImageOutcome {
         self.sandbox
-            .check_raw(&pixels, width, height, layout.into())
+            .check_raw(pixels, width, height, layout.into())
             .into()
     }
 
@@ -272,6 +271,7 @@ impl ImageGuard {
             last_passes: stats.last_passes,
             last_reused: stats.last_reused,
             last_pending: stats.last_pending,
+            unfinished: stats.unfinished,
             failures: stats.failures,
             last_failure: stats.last_failure,
         }
@@ -303,7 +303,7 @@ mod tests {
         let guard = ImageGuard::disabled();
 
         assert_eq!(
-            guard.classify_frame(frame(256, 256), 256, 256, FramePixelLayout::Bgra),
+            guard.classify_frame(&frame(256, 256), 256, 256, FramePixelLayout::Bgra),
             ImageOutcome::Allow { score: None }
         );
     }
@@ -333,7 +333,7 @@ mod tests {
         let guard = ImageGuard::disabled();
 
         assert_eq!(
-            guard.classify_frame(Vec::new(), 0, 0, FramePixelLayout::Bgra),
+            guard.classify_frame(&[], 0, 0, FramePixelLayout::Bgra),
             ImageOutcome::Allow { score: None }
         );
     }
