@@ -1,7 +1,8 @@
 #!/bin/bash
 # CPU used by the daemon, the window server and the capture service over an interval, from the
 # difference in each process's accumulated CPU time. Also the complete frames the daemon was
-# delivered per second, if try-image.sh is running it.
+# delivered per second, if try-image.sh is running it. That figure is rough: the count comes from
+# the latest status line, which can be 10 s old.
 #
 #   scripts/measure-cpu.sh [seconds]
 set -euo pipefail

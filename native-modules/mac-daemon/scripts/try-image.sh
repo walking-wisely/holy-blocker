@@ -25,10 +25,13 @@ AGENT="$APP/Contents/MacOS/holy-blocker-macd agent --try-image"
 # The whole command line and nothing else, so that stopping cannot reach another process that
 # merely mentions this one.
 PATTERN="^$(printf '%s' "$AGENT" | sed 's/[][\.*^$+?(){}|]/\\&/g')\$"
+# A checkout from before the app moved still builds it under .build/try; only one may run.
+ANY_PATTERN="^/(Users|Volumes)/.*/(Applications|\.build/try)/HolyBlockerDaemonDev\.app/Contents/MacOS/holy-blocker-macd agent --try-image\$"
 LOG="$HOME/Library/Logs/HolyBlockerDaemonDev/try-image.log"
+BUILT_FROM="$HOME/Library/Logs/HolyBlockerDaemonDev/built-from"
 
 stop() {
-    pkill -f "$PATTERN" || true
+    pkill -f "$ANY_PATTERN" || true
 }
 
 if [[ "${1:-}" == "stop" ]]; then
@@ -46,7 +49,7 @@ if [[ "${1:-}" == "show" ]]; then
     exit 0
 fi
 
-if pgrep -f "$PATTERN" >/dev/null; then
+if pgrep -f "$ANY_PATTERN" >/dev/null; then
     echo "try-image.sh: already running; stop it with: $0 stop" >&2
     exit 1
 fi
@@ -58,6 +61,7 @@ if [[ "${1:-}" == "--rebuild" || ! -x "$APP/Contents/MacOS/holy-blocker-macd" ]]
     fi
     HOLY_BLOCKER_BUNDLE_FLAVOR=development HOLY_BLOCKER_ALLOW_NO_BLOCKLIST=1 \
         OUTPUT="$OUTPUT" ./scripts/bundle.sh
+    echo "$(pwd -P) at $(git rev-parse --short HEAD)" >"$BUILT_FROM"
 fi
 [[ -d "$APP/Contents/Resources/image-model.mlmodelc" ]] || {
     echo "try-image.sh: the app holds no model; build it with machine-learning/bench/export.py," >&2
@@ -82,6 +86,8 @@ trap 'exit 130' INT TERM HUP
 open -n -g "$APP" --stdout "$LOG" --stderr "$LOG" ${ENVIRONMENT[@]+"${ENVIRONMENT[@]}"} \
     --args agent --try-image
 
+# Every checkout shares the one app, so say whose build is running.
+echo "built from: $(cat "$BUILT_FROM" 2>/dev/null || echo unknown)"
 echo "log: $LOG"
 echo "stop: Ctrl-C here, or $PWD/scripts/try-image.sh stop"
 tail -n +1 -f "$LOG" &
