@@ -49,6 +49,7 @@ def evaluate(
         boxes_area = union_area(boxes)
         everything = [tuple(r) for p in truth["pictures"] for r in p["visible"]]
         counted = [p for p in truth["pictures"] if not p["ignore"]]
+        ignored = [tuple(r) for r in truth.get("ignore_regions", [])]
 
         sent += covered_area([frame], boxes)
         shown += union_area(everything)
@@ -73,7 +74,7 @@ def evaluate(
             continue
         for box in boxes:
             # A hidden picture's bounding box holds little of it and is still the right answer.
-            if _share(box, everything) >= FALSE_BOX_PICTURE_SHARE or any(
+            if _share(box, everything + ignored) >= FALSE_BOX_PICTURE_SHARE or any(
                 iou(box, tuple(p["box"])) >= min_iou for p in truth["pictures"]
             ):
                 continue

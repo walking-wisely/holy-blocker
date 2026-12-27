@@ -78,7 +78,8 @@ def render(specs: list[dict], seed: int, photo_dir: Path, photos: list[str], out
         url = route.request.url
         name = url.removeprefix(PHOTO_ORIGIN)
         if url.startswith(PHOTO_ORIGIN) and name in photos:
-            route.fulfill(path=photo_dir / name, content_type="image/jpeg")
+            kind = "image/png" if name.endswith(".png") else "image/jpeg"
+            route.fulfill(path=photo_dir / name, content_type=kind)
         else:
             route.abort()
 

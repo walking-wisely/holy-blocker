@@ -1,23 +1,120 @@
-//! Runs the region finder over generated screens and writes the boxes the classifier would be
-//! given, for `holy-screens evaluate`.
+//! Runs the region finder over labelled screens and writes the boxes the classifier would be
+//! given, for `holy-screens evaluate` and `holy-screens datasets run`.
 //!
 //! `cargo run --release --example screen_boxes -- <screens dir> <predictions.json> [input size]
-//! [--fixed-tiles]`
+//! [--fixed-tiles] [--shard I/N]`
 //!
 //! `--fixed-tiles` writes the windows the whole-frame pass sees instead, as the baseline.
+//! `--shard I/N` takes every Nth screen from the Ith, so that several processes share one set.
 //!
-//! Model passes per screen go to `<predictions.json>.passes`.
+//! Model passes per screen go to `<predictions.json>.passes`. `<predictions.json>.gate` holds, per
+//! screen, the finder's CPU time, its boxes, and the crops the gate judges in its first scan and
+//! in all its scans.
 
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::error::Error;
 use std::fmt::Write as _;
-use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use image::RgbImage;
 use image_sandbox::gate::is_flat;
-use image_sandbox::preprocess::tile_starts;
+use image_sandbox::preprocess::{admissible, tile_count, tile_starts};
 use image_sandbox::regions::{Rect, admissible_parts, find, share_crops};
-use image_sandbox::{ClassifyResult, Gate, GateConfig, PreprocessConfig, preprocess_tiles};
+use image_sandbox::{ClassifyResult, Frame, Gate, GateConfig, PASS_BUDGET, PreprocessConfig};
+
+/// Notes which rectangles the gate cuts out to classify. The crop handed back is a single pixel,
+/// because only the order and the size of what was asked for are wanted.
+struct Recording<'a> {
+    image: &'a RgbImage,
+    crops: RefCell<Vec<Rect>>,
+}
+
+impl Frame for Recording<'_> {
+    fn dimensions(&self) -> (u32, u32) {
+        self.image.dimensions()
+    }
+
+    fn rgb(&self, x: u32, y: u32) -> [u8; 3] {
+        Frame::rgb(self.image, x, y)
+    }
+
+    fn rgb_row<'a>(&'a self, x: u32, y: u32, width: u32, scratch: &'a mut Vec<u8>) -> &'a [u8] {
+        self.image.rgb_row(x, y, width, scratch)
+    }
+
+    fn crop(&self, rect: Rect) -> RgbImage {
+        self.crops.borrow_mut().push(rect);
+        RgbImage::new(1, 1)
+    }
+}
+
+/// The crops the gate scores on its first scan of `image`, in order.
+fn scanned(image: &RgbImage, preprocess: &PreprocessConfig, pass_budget: usize) -> Vec<Rect> {
+    let frame = Recording {
+        image,
+        crops: RefCell::new(Vec::new()),
+    };
+    Gate::new(GateConfig {
+        pass_budget,
+        ..GateConfig::default()
+    })
+    .scan(
+        &frame,
+        Instant::now(),
+        preprocess,
+        &find,
+        &|_| false,
+        &|_| false,
+        &mut |_| {
+            Some(ClassifyResult {
+                safe_score: 1.0,
+                sexy_score: 0.0,
+                explicit_score: 0.0,
+                levels: [1.0, 0.0, 0.0, 0.0],
+            })
+        },
+    );
+    frame.crops.into_inner()
+}
+
+/// The regions that have a score once `scored` have one: the gate reuses the score of a region
+/// for another with the same pixels without cutting it out.
+fn judged(image: &RgbImage, regions: &[Rect], scored: &[Rect]) -> Vec<Rect> {
+    let pixels = |r: Rect| (r.width, r.height, Frame::crop(image, r).into_raw());
+    let seen: HashSet<_> = scored.iter().map(|&r| pixels(r)).collect();
+    let mut out = scored.to_vec();
+    out.extend(
+        regions
+            .iter()
+            .filter(|&&r| !scored.contains(&r) && seen.contains(&pixels(r))),
+    );
+    out
+}
+
+fn thread_cpu_ms() -> f64 {
+    let mut time = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: `time` is a valid timespec and the clock id is a constant of this platform.
+    unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut time) };
+    time.tv_sec as f64 * 1000.0 + time.tv_nsec as f64 / 1e6
+}
+
+fn is_screen(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| ["png", "jpg", "webp"].iter().any(|known| e == *known))
+}
+
+fn json_rects(rects: &[Rect]) -> String {
+    let list: Vec<String> = rects
+        .iter()
+        .map(|b| format!("[{},{},{},{}]", b.x, b.y, b.width, b.height))
+        .collect();
+    format!("[{}]", list.join(","))
+}
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args_os().skip(1).map(PathBuf::from);
@@ -28,34 +125,55 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(screens)?
         .map(|entry| entry.map(|e| e.path()))
         .collect::<Result<_, _>>()?;
-    paths.retain(|p| p.extension().is_some_and(|e| e == "png"));
+    paths.retain(|p| is_screen(p));
     paths.sort();
+    let flags: Vec<String> = std::env::args().collect();
+    if let Some(at) = flags.iter().position(|a| a == "--shard") {
+        let (index, count) = flags
+            .get(at + 1)
+            .and_then(|v| v.split_once('/'))
+            .ok_or("--shard takes I/N")?;
+        let (index, count): (usize, usize) = (index.parse()?, count.parse()?);
+        if index >= count {
+            return Err("--shard I/N needs I below N".into());
+        }
+        paths = paths.into_iter().skip(index).step_by(count).collect();
+    }
 
     let mut preprocess = PreprocessConfig::default();
-    let fixed = std::env::args().any(|a| a == "--fixed-tiles");
-    if let Some(size) = std::env::args().nth(3).filter(|a| !a.starts_with("--")) {
+    let fixed = flags.iter().any(|a| a == "--fixed-tiles");
+    if let Some(size) = flags.get(3).filter(|a| !a.starts_with("--")) {
         preprocess.input_size = size.parse()?;
     }
-    let mut per_screen = String::from("{");
     let range = GateConfig::default().flat_block_range;
-    let mut predictions = String::from("{");
+    let (mut predictions, mut per_screen, mut gate) =
+        (String::from("{"), String::from("{"), String::from("{"));
     let (mut today, mut gated, mut boxes_total) = (Vec::new(), Vec::new(), Vec::new());
     let mut millis = Vec::new();
     for path in &paths {
         let frame = image::open(path)?.into_rgb8();
+        let (width, height) = frame.dimensions();
+        let full = Rect::new(0, 0, width, height);
 
-        let started = Instant::now();
-        let found = find(&frame).ok_or("a generated screen could not be analysed")?;
-        millis.push(started.elapsed().as_secs_f64() * 1000.0);
+        let started = thread_cpu_ms();
+        let found = find(&frame);
+        let find_ms = thread_cpu_ms() - started;
+        millis.push(find_ms);
         let (input, floor) = (preprocess.input_size, preprocess.min_dimension);
-        let textured = found
+        let textured: Vec<Rect> = found
+            .unwrap_or_else(|| vec![full])
             .into_iter()
             .filter(|&b| !is_flat(&frame, b, range))
             .collect();
-        let boxes: Vec<_> = share_crops(textured, frame.dimensions(), input, floor)
-            .into_iter()
-            .flat_map(admissible_parts)
-            .collect();
+        let admitted = admissible(width, height, &preprocess).is_ok();
+        let boxes: Vec<Rect> = if admitted {
+            share_crops(textured.clone(), (width, height), input, floor)
+                .into_iter()
+                .flat_map(admissible_parts)
+                .collect()
+        } else {
+            Vec::new()
+        };
 
         let id = path
             .file_stem()
@@ -66,62 +184,49 @@ fn main() -> Result<(), Box<dyn Error>> {
         } else {
             boxes.clone()
         };
-        let list: Vec<String> = views
-            .iter()
-            .map(|b| format!("[{},{},{},{}]", b.x, b.y, b.width, b.height))
-            .collect();
         let separator = if predictions.len() > 1 { "," } else { "" };
-        write!(predictions, "{separator}\n\"{id}\":[{}]", list.join(","))?;
+        write!(predictions, "{separator}\n\"{id}\":{}", json_rects(&views))?;
 
-        let whole =
-            preprocess_tiles(&image::DynamicImage::ImageRgb8(frame.clone()), &preprocess)?.len();
-        let mut calls = 0;
-        Gate::new(GateConfig {
-            whole_frame_interval: Duration::from_secs(30),
-            pass_budget: usize::MAX,
-            ..GateConfig::default()
-        })
-        .scan(
-            &frame,
-            Instant::now(),
-            &preprocess,
-            &find,
-            &|_| false,
-            &|_| false,
-            &mut |_| {
-                calls += 1;
-                Some(ClassifyResult {
-                    safe_score: 1.0,
-                    sexy_score: 0.0,
-                    explicit_score: 0.0,
-                    levels: [1.0, 0.0, 0.0, 0.0],
-                })
-            },
-        );
+        let first = scanned(&frame, &preprocess, PASS_BUDGET);
+        let all = scanned(&frame, &preprocess, usize::MAX);
+        let cost = |r: &Rect| tile_count(r.width, r.height, &preprocess);
+        let calls: usize = all.iter().map(cost).sum();
+        let whole = if admitted { cost(&full) } else { 0 };
+        let mut regions_and_whole = boxes.clone();
+        regions_and_whole.push(full);
+        write!(
+            gate,
+            "{separator}\n\"{id}\":{{\"find_ms\":{find_ms:.3},\"passes\":{calls},\"boxes\":{},\"first\":{},\"all\":{}}}",
+            json_rects(&textured),
+            json_rects(&judged(&frame, &regions_and_whole, &first)),
+            json_rects(&judged(&frame, &regions_and_whole, &all)),
+        )?;
+
         // The first scan counts a crop of the whole frame as the whole-frame pass, and later
         // changed frames pay for it as a region.
-        let full = Rect::new(0, 0, frame.width(), frame.height());
         let regions = calls - if boxes.contains(&full) { 0 } else { whole };
-        let separator = if per_screen.len() > 1 { "," } else { "" };
         write!(per_screen, "{separator}\n\"{id}\":[{regions},{whole}]")?;
         today.push(whole);
         gated.push(regions);
         boxes_total.push(boxes.len());
     }
-    predictions.push_str("\n}\n");
-    std::fs::write(&out, predictions)?;
-    per_screen.push_str("\n}\n");
-    let mut passes = out.into_os_string();
-    passes.push(".passes");
-    std::fs::write(passes, per_screen)?;
+    for (suffix, mut body) in [("", predictions), (".passes", per_screen), (".gate", gate)] {
+        body.push_str("\n}\n");
+        let mut name = out.clone().into_os_string();
+        name.push(suffix);
+        std::fs::write(name, body)?;
+    }
 
     println!("screens {}", paths.len());
+    if paths.is_empty() {
+        return Ok(());
+    }
     summary("passes per changed screen, fixed tiles", &today);
     summary("passes per changed screen, found regions", &gated);
     summary("boxes per screen", &boxes_total);
     millis.sort_by(f64::total_cmp);
     println!(
-        "finder ms: median {:.1}, p95 {:.1}, max {:.1}",
+        "finder CPU ms: median {:.1}, p95 {:.1}, max {:.1}",
         millis[millis.len() / 2],
         millis[millis.len() * 95 / 100],
         millis[millis.len() - 1]

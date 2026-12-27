@@ -16,11 +16,58 @@ uv run pytest
 uv run holy-screens generate --seed 1            # 480 screens, about 430 MB
 uv run holy-screens overlay ~/.holy-blocker/screens/seed-1 [id ...]
 uv run holy-screens evaluate ~/.holy-blocker/screens/seed-1 predictions.json
+uv run holy-screens generate --seed 5 --art drawn   # or cel: flat-colour art in place of photos
 ```
 
 `generate` downloads the photos on first use into `~/.cache/holy-screens/photos` and writes to
 `~/.holy-blocker/screens/seed-N` unless `--out` says otherwise. It refuses a directory inside a
 repository. Nothing it writes is committed; delete a set when it is no longer needed.
+
+`--art drawn` and `--art cel` paint original procedural pictures into the same layouts a seed gives
+with photos, so the three sets differ only in the pictures.
+
+## Public datasets
+
+`holy-screens datasets` measures the finder on labelled screenshots from
+[Screen2AX-Element](https://huggingface.co/datasets/macpaw-research/Screen2AX-Element) (macOS,
+Apache-2.0), [webui-7k-elements](https://huggingface.co/datasets/biglab/webui-7k-elements) (web,
+[WebUI terms](https://github.com/js0nwu/webui/blob/main/COPYRIGHT.txt)) and
+[Rico](http://www.interactionmining.org/rico.html) screenshots with
+[CLAY](https://github.com/google-research-datasets/clay) labels (Android). Accept the WebUI and
+Rico research terms before downloading.
+
+```sh
+uv run holy-screens datasets download     # about 8 GB, pinned by revision and SHA-256
+uv run holy-screens datasets prepare      # screenshots and truth files
+for art in photo drawn cel; do
+  uv run holy-screens generate --seed 5 --art $art --out ~/.cache/holy-screens/datasets/synthetic-$art
+done
+uv run holy-screens datasets run          # builds the finder, prints aggregate tables
+uv run holy-screens datasets audit-sample # overlays and an empty answers.csv per dataset
+uv run holy-screens datasets audit-score  # rates corrected by the filled answers.csv
+```
+
+The sets are not filtered for adult imagery. Everything lives under `~/.cache/holy-screens`, owner
+only and excluded from Time Machine. No screenshot, truth file or per-screen listing is committed.
+
+| Dataset   | Picture                 | Ignored                                                                | Grouped by | Cannot measure                                                                  |
+| --------- | ----------------------- | ---------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------- |
+| screen2ax | `AXImage`, icons too    | nothing                                                                | app        | video, backgrounds and pictures the app does not expose to accessibility        |
+| webui     | `img`, `figure`         | canvas, frames, plugins, application and symbol roles                  | page       | CSS background images, video; the repack has no address, so no split by site    |
+| rico      | CLAY `IMAGE`            | icons, maps, ads, video, background images, web views                  | app        | pictures inside web views, video frames without a label                         |
+
+A `figure` around an `img` counts once. Unlabelled pictures make the false-box figures upper
+bounds; the audit sample is what corrects them.
+
+A rate is a ratio of counts inside one dataset, and across datasets only the unweighted mean and
+the worst are given. Intervals resample whole apps or pages. Half of the groups are held out by a
+hash of their name; constants are chosen on the other half, and the audit sample is drawn from it.
+
+A picture is missed when the crops of the first six passes, the whole-frame pass among them, hold
+under 90% of it, or hold it only shrunk below 96 px at the 448 px model input. The pass order is
+the gate's own, recorded by `screen_boxes`. False boxes are counted twice: for the crops the
+finder gives the model, without the gate's whole-frame pass, and for the finder's boxes before
+they are squared and shared.
 
 ## Output
 

@@ -612,6 +612,9 @@ proxy path classifies each image once already.
    [`tools/screens`](../../../tools/screens/README.md), report how many pictures reach the
    classifier, by worst case and mean, with the number of model passes before and after the gates.
    <!-- step: image-sandbox.gate-recall -->
+   **Public datasets.** The same question on labelled screenshots from macOS, the web and Android,
+   with drawn pictures added to the generated screens. Measurement only.
+   <!-- step: image-sandbox.real-recall -->
 5. **Demo.** A macOS e2e scenario: a still screen stops costing model passes, a picture that appears
    is classified, and the log shows scored and skipped counts.
    <!-- step: image-sandbox.gate-demo -->

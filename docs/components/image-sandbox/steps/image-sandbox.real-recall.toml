@@ -1,0 +1,7 @@
+id = "image-sandbox.real-recall"
+title = "miss and false-box rates on labelled public GUI datasets"
+status = "pending"
+evidence = ""
+depends_on = ["image-sandbox.gate-regions"]
+acceptance = "observation"
+verify = "cd tools/screens && uv run pytest"
