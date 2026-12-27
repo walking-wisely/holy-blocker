@@ -62,6 +62,16 @@ def compare(first, second):
     return differing, largest
 
 
+def build_spec(spec, default_model):
+    """The checkout and model of CHECKOUT or CHECKOUT=MODEL."""
+    checkout, named, model = spec.partition("=")
+    if not named:
+        model = default_model
+    if not checkout or not model:
+        raise ValueError(f"{spec!r} needs a checkout and a model")
+    return checkout, model
+
+
 def order(round_index, builds):
     indices = list(range(builds))
     return indices if round_index % 2 == 0 else indices[::-1]

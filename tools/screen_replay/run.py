@@ -1,11 +1,12 @@
 """Compare the CPU cost of the screen scan's Rust path between checkouts, off screen.
 
-    python3 -m tools.screen_replay.run --model <model.mlpackage> <checkout> <checkout> [...]
+    python3 -m tools.screen_replay.run --model <model.mlpackage> <checkout>[=<model>] <checkout>[=<model>] [...]
 
-A checkout is a repository root. The frames are the scrolling feed of motion-window.swift, drawn
+A checkout is a repository root, and =<model> gives it a model package of its own in place of
+--model, for builds whose model inputs differ. The frames are the scrolling feed of motion-window.swift, drawn
 once into a temporary directory. Each build is this directory's harness linked against one
 checkout's packages/image-sandbox-ffi, which it hands the frames at the pace of the live loop,
-with that checkout's thresholds and the model on the Neural Engine. Nothing is written into the
+with that checkout's thresholds and its model on the Neural Engine. Nothing is written into the
 checkouts. No window is opened and no permission is asked for.
 
 CPU is the replay process's own, with reading the frames from disk taken out ("cpu"), or the part
@@ -122,8 +123,11 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("checkouts", nargs="+", type=Path, help="repository roots; the first is the baseline")
-    parser.add_argument("--model", required=True, type=Path, help="the model.mlpackage")
+    parser.add_argument(
+        "checkouts", nargs="+", metavar="checkout[=model]",
+        help="repository roots; the first is the baseline",
+    )
+    parser.add_argument("--model", help="the model.mlpackage of checkouts that name none")
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--seconds", type=float, default=60, help="of feed, per run")
     parser.add_argument("--interval", type=float, default=0.5, help="of feed, between scans")
@@ -131,10 +135,15 @@ def main():
     args = parser.parse_args()
     if platform.system() != "Darwin" or len(args.checkouts) < 2 or args.rounds < 1:
         parser.error("needs macOS, two or more checkouts and a round")
-    checkouts = [path.resolve() for path in args.checkouts]
-    model = args.model.resolve()
-    if not model.is_dir():
-        parser.error(f"no model package at {model}")
+    try:
+        specs = [report.build_spec(spec, args.model) for spec in args.checkouts]
+    except ValueError as error:
+        parser.error(str(error))
+    checkouts = [Path(checkout).resolve() for checkout, _ in specs]
+    models = [Path(model).expanduser().resolve() for _, model in specs]
+    for model in models:
+        if not model.is_dir():
+            parser.error(f"no model package at {model}")
     count = round(args.seconds / args.interval)
     # A millisecond over, so that the scan 30 s after a whole-frame pass is reliably due for the next.
     pace_ms = round(args.interval * 1000) + 1
@@ -145,8 +154,11 @@ def main():
         for index, checkout in enumerate(checkouts):
             print(f"== building {index}: {checkout}", flush=True)
             binaries.append(build(work / f"build{index}", checkout))
-        run(["xcrun", "coremlcompiler", "compile", model, work / "model"], stdout=subprocess.DEVNULL)
-        compiled = work / "model" / f"{model.stem}.mlmodelc"
+        compiled = []
+        for index, model in enumerate(models):
+            out = work / f"model{index}"
+            run(["xcrun", "coremlcompiler", "compile", model, out], stdout=subprocess.DEVNULL)
+            compiled.append(out / f"{model.stem}.mlmodelc")
         print(f"== drawing {count} frames", flush=True)
         frames = render(work, args.interval, count)
 
@@ -155,7 +167,7 @@ def main():
             for index in report.order(round_index, len(checkouts)):
                 print(f"== round {round_index + 1} of {args.rounds}, build {index}", flush=True)
                 output = run(
-                    [binaries[index], compiled, *thresholds(checkouts[index]), pace_ms, *frames],
+                    [binaries[index], compiled[index], *thresholds(checkouts[index]), pace_ms, *frames],
                     capture_output=True, text=True,
                 ).stdout
                 (work / f"build{index}-round{round_index + 1}.jsonl").write_text(output)
@@ -166,7 +178,7 @@ def main():
 
         print(f"\nmeans of {args.rounds} runs of {count} scans")
         for index, checkout in enumerate(checkouts):
-            print(f"build {index}: {checkout} at {revision(checkout)}")
+            print(f"build {index}: {checkout} at {revision(checkout)}, model {models[index]}")
         means = [
             report.mean([report.summarise(r, pace_ms / 1000) for r in results]) for results in runs
         ]

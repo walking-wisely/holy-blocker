@@ -94,6 +94,19 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(report.compare(first, second), (1, 0.0))
 
 
+class BuildSpecTest(unittest.TestCase):
+    def test_a_checkout_alone_takes_the_default_model(self):
+        self.assertEqual(report.build_spec("a/b", "m.mlpackage"), ("a/b", "m.mlpackage"))
+
+    def test_a_checkout_can_name_its_model(self):
+        self.assertEqual(report.build_spec("a/b=n.mlpackage", "m.mlpackage"), ("a/b", "n.mlpackage"))
+
+    def test_refuses_a_checkout_without_a_model(self):
+        for spec, default in (("a/b", None), ("a/b=", "m.mlpackage"), ("=n.mlpackage", None)):
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                report.build_spec(spec, default)
+
+
 class OrderTest(unittest.TestCase):
     def test_reverses_every_other_round(self):
         self.assertEqual(report.order(0, 3), [0, 1, 2])
