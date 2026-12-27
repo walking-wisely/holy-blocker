@@ -1,0 +1,8 @@
+id = "mac-daemon.capture-frame-rate"
+title = "The capture stream delivers and the daemon copies a frame for every screen update, far more than the scanner reads; and every trial build needs Screen Recording granted again"
+status = "done"
+evidence = "PR #223"
+kind = "bug"
+regressed_step = "mac-daemon.screen-capture"
+acceptance = "observation"
+verify = "./scripts/test.sh from native-modules/mac-daemon"

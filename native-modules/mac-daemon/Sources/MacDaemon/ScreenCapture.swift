@@ -248,6 +248,10 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
         withLock { if !cache.isInvalid { health.started() } }
     }
 
+    /// How often the render loop reads a frame. Every delivery is copied whole, so any more are
+    /// copies nothing reads.
+    public static let frameIntervalSeconds = 0.25
+
     static func configuration(width: Int, height: Int) -> SCStreamConfiguration {
         let configuration = SCStreamConfiguration()
         // Not a default worth trusting: on macOS 26.5 an unset `pixelFormat` delivers biplanar
@@ -262,6 +266,10 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
         // The cursor is drawn by default, and every move of it would cost a model pass.
         // See https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/showscursor.
         configuration.showsCursor = false
+        // Unset, a frame arrives for every screen update.
+        // See https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/minimumframeinterval.
+        configuration.minimumFrameInterval = CMTime(
+            seconds: frameIntervalSeconds, preferredTimescale: 600)
         return configuration
     }
 

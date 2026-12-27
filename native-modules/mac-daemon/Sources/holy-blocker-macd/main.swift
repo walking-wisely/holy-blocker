@@ -156,7 +156,7 @@ let permissionPollSeconds: TimeInterval = 30
 /// scroll events instead of polling a fixed timer. 0.25s keeps the interstitial's appearance within
 /// the ~1-2s the plan's live-verification step checks for, given `AccessibilityScanner`'s own
 /// ~1s rate-limit gate and `ScanLoopConfig`'s ~0.5-2s cadences sit above it.
-let agentScanTickSeconds: TimeInterval = 0.25
+let agentScanTickSeconds = SCShareableContentCapture.frameIntervalSeconds
 
 /// How often the shutdown watch checks `stopRequested`. `NSApplication.run()` owns the thread once
 /// the render loop starts, so a signal handler can only set the flag — this timer is what actually
@@ -317,10 +317,10 @@ final class AgentRenderLoop {
         self.overlay = OverlayController()
         #if HOLY_BLOCKER_DEV_BUILD
         if tryImage {
-            // Beside the app, which the trial script builds into `.build/try`.
+            // Beside the trial script's own log.
             let record = CappedLog(
-                file: Bundle.main.bundleURL.deletingLastPathComponent()
-                    .appendingPathComponent("blocks.log"))
+                file: FileManager.default.homeDirectoryForCurrentUser
+                    .appendingPathComponent("Library/Logs/HolyBlockerDaemonDev/blocks.log"))
             let store = LastBlockStore { line in record.append(line) }
             imageScanner.witness = store
             self.lastBlocks = store
