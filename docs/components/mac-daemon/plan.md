@@ -862,6 +862,12 @@ Screen Recording grant is expected to outlive a rebuild.
 Keeping the capture buffer instead of copying it, and converting only what is scored, are a later
 step. Measured with `scripts/measure-cpu.sh` on a still screen and a moving one.
 
+### Rescans under a block <!-- step: mac-daemon.blocked-screen-rescans -->
+
+While a block stands with regions pending, the sweep does not advance and the scanner keeps
+calling. Stopping those calls must not apply when the block rests only on changed places the pass
+budget has not reached, or a block on content that has gone stays up until the periodic call.
+
 ## What this package does not cover
 
 - **Classification** — text-policy, OCR, and image ML stay in their own packages. The daemon calls
