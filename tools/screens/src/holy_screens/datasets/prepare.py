@@ -86,7 +86,7 @@ def _rico(root):
             labels.setdefault(row["screen_id"], {})[row["node_id"]] = int(row["label"])
 
     stage = root / "rico-stage"
-    stage.mkdir(mode=0o700, exist_ok=True)
+    private_dir(stage)
     with tarfile.open(raw / "unique_uis.tar.gz", "r|gz") as archive:
         for member in archive:
             match = _RICO_MEMBER.match(member.name)

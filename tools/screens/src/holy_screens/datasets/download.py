@@ -94,7 +94,7 @@ def _copy(source, out, room: int, name: str) -> None:
 
 def fetch(file: File, root: Path, attempts: int = 6) -> Path:
     target = root / "raw" / file.dataset / file.name
-    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    private_dir(target.parent)
     if target.exists() and target.stat().st_size == file.size:
         if sha256_of(target) == file.sha256:
             return target

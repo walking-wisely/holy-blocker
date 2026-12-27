@@ -99,7 +99,7 @@ def store_of(out: Path, binary: Path) -> Path:
     source = "".join(map(inspect.getsource, scoring)).encode()
     digest = hashlib.sha256(binary.read_bytes() + source)
     store = out / digest.hexdigest()[:12]
-    store.mkdir(mode=0o700, exist_ok=True)
+    private_dir(store)
     (out / "current").write_text(store.name)
     return store
 
@@ -126,7 +126,7 @@ def run(out: Path, jobs=6, root: Path = ROOT, resamples=2000, minutes=None) -> d
             print(f"{dataset}: not prepared, skipped")
             continue
         ids[dataset] = sorted(json.loads(manifest.read_text())["screens"])
-        (store / dataset).mkdir(exist_ok=True)
+        private_dir(store / dataset)
         done[dataset] = set(saved(store / dataset))
     tasks = pending(ids, done)
     deadline = float("inf") if minutes is None else time.time() + 60 * minutes

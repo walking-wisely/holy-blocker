@@ -81,3 +81,14 @@ def test_a_download_redirected_off_https_is_not_written(tmp_path, monkeypatch):
         download.fetch(pinned(b"abcdef"), tmp_path)
 
     assert list((tmp_path / "raw" / "set").iterdir()) == []
+
+
+def test_a_symlink_below_the_root_into_a_repository_is_refused(repo, tmp_path):
+    (tmp_path / "root").mkdir()
+    (tmp_path / "root" / "raw").symlink_to(repo / "sub")
+    file = download.File("webui", "a.bin", "https://invalid.invalid/a", 1, "0" * 64)
+
+    with pytest.raises(ValueError, match="inside a repository"):
+        download.fetch(file, tmp_path / "root")
+
+    assert list((repo / "sub").iterdir()) == []

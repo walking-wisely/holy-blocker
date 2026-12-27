@@ -29,3 +29,16 @@ def test_the_command_line_takes_known_names_or_none(step):
     assert parser().parse_args(["datasets", step, "webui"]).datasets == ["webui"]
     with pytest.raises(SystemExit):
         parser().parse_args(["datasets", step, "webui", ".."])
+
+
+def test_a_staging_symlink_into_a_repository_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(download.sys, "platform", "linux")
+    (tmp_path / "repo" / ".git").mkdir(parents=True)
+    raw = tmp_path / "root" / "raw" / "rico"
+    raw.mkdir(parents=True)
+    (raw / "ui_details.csv").write_text("UI Number,App Package Name\n")
+    (raw / "clay_labels.csv").write_text("screen_id,node_id,label\n")
+    (tmp_path / "root" / "rico-stage").symlink_to(tmp_path / "repo")
+
+    with pytest.raises(ValueError, match="inside a repository"):
+        prepare.prepare("rico", tmp_path / "root")
