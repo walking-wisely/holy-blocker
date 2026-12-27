@@ -56,7 +56,7 @@ public final class LastBlockStore: ScanWitness, @unchecked Sendable {
             recordedBox = nil
             return
         }
-        block = LastBlock(frame: frame, box: box, levels: levels)
+        block = LastBlock(frame: frame.owned(), box: box, levels: levels)
         keptAt = now()
         guard recordedBox != box else { return }
         recordedBox = box

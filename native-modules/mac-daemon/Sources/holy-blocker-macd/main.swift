@@ -498,14 +498,18 @@ final class AgentRenderLoop {
     /// allowed. Text is reported as a **character count only** — never its content, which is
     /// the screen of the person being protected, not debugging material.
     private func reportStateIfChanged(intent: OverlayIntent) {
-        let frame = capture.currentFrame()
+        // Read and let go: the frame holds a buffer of the stream, and the text probe below is slow.
+        let frameSize: String = {
+            let frame = capture.currentFrame()
+            return frame.isEmpty ? "empty" : "\(frame.width)x\(frame.height)"
+        }()
         let verdict = scanLoop.lastVerdict
         let tally = capture.diagnostics
         // The delivery tally is excluded from the change key on purpose — it moves every tick, and
         // keying on it would turn this into a 4-line-per-second log. The heartbeat below is what
         // makes it observable.
         let key = [
-            "frame: " + (frame.isEmpty ? "empty" : "\(frame.width)x\(frame.height)"),
+            "frame: " + frameSize,
             "ax grant: \(gate.lastSnapshot.map { "\($0.accessibility)" } ?? "unpolled")",
             tryImage ? "text: off" : "text: \(diagnosticTextLength()) chars",
             // Status only, never the running count: the count moves on every classification, and
@@ -533,7 +537,7 @@ final class AgentRenderLoop {
         print(
             key
                 + "  deliveries: \(tally.deliveries) (\(tally.complete) complete, \(tally.retained) retained)"
-                + "  dropped: \(tally.noImageBuffer) no-buffer / \(tally.noBaseAddress) no-base / \(tally.emptyAfterDepad) depad"
+                + "  dropped: \(tally.noImageBuffer) no-buffer / \(tally.unreadable) unreadable"
                 + "  geometry: \(tally.lastGeometry)"
                 + "  classified: \(imageScanner.completedClassifications)"
                 + (imageScanner.stats.map { "  last scan: \(Self.describe($0))" } ?? "")
@@ -642,10 +646,11 @@ func runImageScan(modelPath: String, sexyThreshold: Float, explicitThreshold: Fl
     print("sexy threshold: \(classifier.sexyThreshold)")
     print("explicit threshold: \(classifier.threshold)")
 
-    // Mid-grey, opaque, tightly packed BGRA — the layout `PixelBufferCopy.depad` produces.
+    // Mid-grey, opaque BGRA.
     let pixels = [UInt8](repeating: 0x80, count: size * size * 4)
     let started = Date()
-    let outcome = classifier.classify(pixels: pixels, width: size, height: size)
+    let outcome = classifier.classify(
+        frame: CapturedFrame(pixels: pixels, width: size, height: size, captured: started))
     let elapsed = Date().timeIntervalSince(started)
 
     print("frame: \(size)x\(size) (\(pixels.count) bytes)")

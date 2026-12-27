@@ -70,18 +70,24 @@ struct FrameFingerprint: Equatable {
     let height: Int
     let sampleHash: Int
 
-    /// Samples every `stride`-th byte so the cost stays roughly constant regardless of frame
-    /// size, rather than hashing every pixel on every tick.
+    /// Samples every `stride`-th byte of the pixels, skipping alpha and row padding, rather than
+    /// hashing every pixel on every tick.
     static func make(from frame: CapturedFrame, stride sampleStride: Int = 97) -> FrameFingerprint {
         guard !frame.isEmpty else { return FrameFingerprint(width: 0, height: 0, sampleHash: 0) }
 
         var hasher = Hasher()
         hasher.combine(frame.width)
         hasher.combine(frame.height)
-        var index = 0
-        while index < frame.pixels.count {
-            hasher.combine(frame.pixels[index])
-            index += sampleStride
+        let rowBytes = frame.width * 4
+        frame.withPixels { pixels in
+            var index = 0
+            while index < rowBytes * frame.height {
+                let (row, column) = index.quotientAndRemainder(dividingBy: rowBytes)
+                let offset = row * frame.bytesPerRow + column
+                guard offset < pixels.count else { break }
+                if column % 4 != 3 { hasher.combine(pixels[offset]) }
+                index += sampleStride
+            }
         }
         return FrameFingerprint(width: frame.width, height: frame.height, sampleHash: hasher.finalize())
     }
