@@ -133,6 +133,69 @@ private final class KeepingDispatcher: ClassificationDispatching, @unchecked Sen
     #expect(FrameAnalysis.isAllBlack(frame))
 }
 
+private final class RecordingGuard: ImageGuardProtocol, @unchecked Sendable {
+    private(set) var handed: [(width: UInt32, height: UInt32, stride: UInt32, bytes: [UInt8])] = []
+
+    func classifyFrame(
+        pixels: Data, width: UInt32, height: UInt32, stride: UInt32, layout: FramePixelLayout
+    ) -> ImageOutcome {
+        handed.append((width, height, stride, Array(pixels)))
+        return .allow(score: 0.1)
+    }
+
+    func resetScreen() {}
+    func screenStats() -> FrameStats { ImageGuard.disabled().screenStats() }
+    func sexyThreshold() -> Float { 0 }
+    func threshold() -> Float { 0 }
+}
+
+@Test func theClassifierIsHandedTheFramesOwnStride() throws {
+    let guardHandle = RecordingGuard()
+    let classifier = RealImageClassifier(guardHandle: guardHandle)
+
+    _ = classifier.classify(frame: try lentFrame())
+
+    let handed = try #require(guardHandle.handed.first)
+    #expect((handed.width, handed.height, handed.stride) == (2, 2, 12))
+    #expect(handed.bytes == padded)
+}
+
+@Test func aFrameWithNoBytesToLendGetsNoAnswer() {
+    let guardHandle = RecordingGuard()
+    let classifier = RealImageClassifier(guardHandle: guardHandle)
+    let unlendable = CapturedFrame(pixels: [], width: 2, height: 2, captured: epoch)
+
+    #expect(classifier.classify(frame: unlendable) == nil)
+    #expect(guardHandle.handed.isEmpty)
+}
+
+@Test func aScanWithNoAnswerKeepsTheBlockAndIsRetried() throws {
+    let classifier = FakeImageClassifier(outcome: .block(score: 0.9))
+    var second: TimeInterval = 1000
+    let scanner = ImageScanner(
+        classifier: classifier, dispatcher: InlineClassificationDispatcher(),
+        now: { Date(timeIntervalSince1970: second) })
+    func scan(at captured: TimeInterval) -> ScanAction {
+        second += 1
+        _ = scanner.scan(
+            CapturedFrame(
+                pixels: padded, width: 2, height: 2,
+                captured: Date(timeIntervalSince1970: captured), bytesPerRow: 12))
+        return scanner.scan(.empty(captured: epoch)).action
+    }
+    #expect(scan(at: 1) == .block)
+
+    classifier.outcome = nil
+    #expect(scan(at: 2) == .block)
+    #expect(scanner.unlentFrames == 1)
+    #expect(scanner.completedClassifications == 1)
+    #expect(scanner.lastVerdictScored)
+
+    classifier.outcome = .allow(score: 0.1)
+    #expect(scan(at: 2) == .allow)
+    #expect(classifier.classifications.count == 3)
+}
+
 #if HOLY_BLOCKER_DEV_BUILD
 @Test func aKeptBlockIsACopy() throws {
     let released = Released()

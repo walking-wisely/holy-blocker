@@ -12,7 +12,7 @@ import Testing
     #expect((configuration.width, configuration.height) == (200, 100))
 }
 
-@Test func theStreamHasBuffersToSpareBesideTheTwoTheDaemonHolds() {
+@Test func theStreamHasABufferToSpareBesideTheThreeTheDaemonMayHold() {
     let configuration = SCShareableContentCapture.configuration(width: 200, height: 100)
 
     #expect(configuration.queueDepth == 4)

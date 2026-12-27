@@ -879,7 +879,7 @@ Rules, from claims observed on macOS 27.2 on 2026-12-27:
 
 | Claim | Rule |
 |---|---|
-| At `queueDepth` 4, a fourth buffer held by the client stops delivery altogether | Two long-lived references at most: the latest frame and the one being scanned. The kept block of a development trial is a copy |
+| At `queueDepth` 4, a fourth buffer held by the client stops delivery altogether | Up to three buffers are referenced, briefly: the latest frame, the scan in flight and the frame `ScanLoop.tick` holds across the text scan. None is kept longer; the kept block of a development trial is a copy |
 | A buffer's `IOSurface` is rewritten once the buffer is released | Retain the `CVPixelBuffer`, not its surface; lock read-only for the length of the lend |
 | Rows are padded: a 3024 px frame has `bytesPerRow` 12160 | Lend `bytesPerRow * height`; Rust checks the stride and the length, allows on either, and never reads the padding |
 | Alpha is below 255 in a scaled capture | No colour, flat or hash reads it |

@@ -33,7 +33,8 @@ import ImageSandboxFFI
 /// a Swift-native type, for the same reason `Verdict` does on the text path: the crate's API is the
 /// contract, and a mirror here would be a second place to update.
 public protocol ImageClassifying: Sendable {
-    func classify(frame: CapturedFrame) -> ImageOutcome
+    /// Nil when the frame's bytes could not be lent.
+    func classify(frame: CapturedFrame) -> ImageOutcome?
     /// Drop the scores remembered for regions of the screen.
     func resetScreen()
     /// Counts for the log, nil with no model behind them. Never waits for a classification.
@@ -46,9 +47,9 @@ public protocol ImageClassifying: Sendable {
 /// reachable from the scanner's background queue.
 public final class RealImageClassifier: ImageClassifying, @unchecked Sendable {
     private let lock = NSLock()
-    private let guardHandle: ImageGuard
+    private let guardHandle: any ImageGuardProtocol
 
-    public init(guardHandle: ImageGuard) {
+    public init(guardHandle: any ImageGuardProtocol) {
         self.guardHandle = guardHandle
     }
 
@@ -88,13 +89,15 @@ public final class RealImageClassifier: ImageClassifying, @unchecked Sendable {
         return guardHandle.sexyThreshold()
     }
 
-    public func classify(frame: CapturedFrame) -> ImageOutcome {
+    public func classify(frame: CapturedFrame) -> ImageOutcome? {
         lock.lock()
         defer { lock.unlock() }
         // Passing the wrong layout does not fail; it scores a colour-swapped image, which is why
         // the parameter is explicit on the Rust side rather than assumed.
         return frame.withPixels { pixels in
-            PixelHandover.lend(pixels) {
+            // Handed an empty buffer, Rust allows, which would lift a standing block.
+            guard !pixels.isEmpty else { return nil }
+            return PixelHandover.lend(pixels) {
                 guardHandle.classifyFrame(
                     pixels: $0, width: UInt32(frame.width), height: UInt32(frame.height),
                     stride: UInt32(frame.bytesPerRow), layout: .bgra)
@@ -128,7 +131,7 @@ enum PixelHandover {
 /// same placement as `FakePolicyEngine` and `FakeAXElementProbe`.
 public final class FakeImageClassifier: ImageClassifying, @unchecked Sendable {
     private let lock = NSLock()
-    private var _outcome: ImageOutcome
+    private var _outcome: ImageOutcome?
     private var _classifications: [(width: Int, height: Int, byteCount: Int)] = []
     private var _screenResets = 0
 
@@ -161,13 +164,13 @@ public final class FakeImageClassifier: ImageClassifying, @unchecked Sendable {
         _screenResets += 1
     }
 
-    public init(outcome: ImageOutcome = .allow(score: 0.0)) {
+    public init(outcome: ImageOutcome? = .allow(score: 0.0)) {
         self._outcome = outcome
     }
 
     /// What the next classification returns. Settable so a test can watch a cached verdict be
     /// replaced.
-    public var outcome: ImageOutcome {
+    public var outcome: ImageOutcome? {
         get {
             lock.lock()
             defer { lock.unlock() }
@@ -188,7 +191,7 @@ public final class FakeImageClassifier: ImageClassifying, @unchecked Sendable {
         return _classifications
     }
 
-    public func classify(frame: CapturedFrame) -> ImageOutcome {
+    public func classify(frame: CapturedFrame) -> ImageOutcome? {
         let byteCount = frame.withPixels { $0.count }
         lock.lock()
         defer { lock.unlock() }
@@ -284,8 +287,9 @@ public final class DeferredImageClassifier: ImageClassifying, @unchecked Sendabl
         return loaded
     }
 
-    public func classify(frame: CapturedFrame) -> ImageOutcome {
-        current?.classify(frame: frame) ?? .allow(score: nil)
+    public func classify(frame: CapturedFrame) -> ImageOutcome? {
+        guard let current else { return .allow(score: nil) }
+        return current.classify(frame: frame)
     }
 
     public func resetScreen() {
@@ -377,6 +381,13 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         private var _sent: Date?
         private var _sentApplication: String?
         private var _unfinished = false
+        private var _unlentCount = 0
+
+        var unlentCount: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return _unlentCount
+        }
 
         var scored: Bool {
             lock.lock()
@@ -448,6 +459,16 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
             return _generation
         }
 
+        /// Ends a claim that got no answer, so the next one sends the frame again.
+        func abandon(release: () -> Void) {
+            lock.lock()
+            defer { lock.unlock() }
+            defer { release() }
+            _inFlight = false
+            _sent = nil
+            _unlentCount += 1
+        }
+
         /// `release` runs before another scan can claim the slot.
         func finish(
             with verdict: ScanVerdict, scored: Bool, application: String?, generation: Int,
@@ -468,7 +489,7 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         }
     }
 
-    /// The frame of the scan in flight, the only one that may hold a second buffer of the stream.
+    /// The frame of the scan in flight, which may hold a buffer of the stream beside the latest one.
     private final class Lease: @unchecked Sendable {
         private(set) var frame: CapturedFrame
 
@@ -497,6 +518,9 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
     /// How many classifications have completed. For the log line and for tests; not part of the
     /// `Scanner` contract.
     public var completedClassifications: Int { state.completedCount }
+
+    /// How many scans got no answer because the frame could not be lent.
+    public var unlentFrames: Int { state.unlentCount }
 
     /// The application in front when the frame behind the current verdict was taken. The verdict
     /// is of the whole screen, so the picture may belong to another one.
@@ -549,7 +573,10 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         dispatcher.dispatch {
             let clock = ContinuousClock()
             let begun = clock.now
-            let outcome = classifier.classify(frame: lease.frame)
+            guard let outcome = classifier.classify(frame: lease.frame) else {
+                state.abandon(release: lease.release)
+                return
+            }
             // No counts means no model has answered yet.
             let unfinished = classifier.screenStats()?.unfinished ?? true
             state.finish(

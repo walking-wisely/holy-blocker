@@ -320,8 +320,9 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
         configuration.width = width
         configuration.height = height
         configuration.scalesToFit = false
-        // The daemon holds the latest buffer and the one being scanned. A stream whose every
-        // buffer is held delivers nothing.
+        // The daemon may briefly hold three: the latest, the one being scanned, and the one
+        // `ScanLoop.tick` keeps across the text scan. A stream whose every buffer is held
+        // delivers nothing.
         // See https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/queuedepth.
         configuration.queueDepth = 4
         // The cursor is drawn by default, and every move of it would cost a model pass.

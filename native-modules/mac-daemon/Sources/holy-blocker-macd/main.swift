@@ -538,6 +538,7 @@ final class AgentRenderLoop {
             key
                 + "  deliveries: \(tally.deliveries) (\(tally.complete) complete, \(tally.retained) retained)"
                 + "  dropped: \(tally.noImageBuffer) no-buffer / \(tally.unreadable) unreadable"
+                + " / \(imageScanner.unlentFrames) unlent"
                 + "  geometry: \(tally.lastGeometry)"
                 + "  classified: \(imageScanner.completedClassifications)"
                 + (imageScanner.stats.map { "  last scan: \(Self.describe($0))" } ?? "")
@@ -649,8 +650,10 @@ func runImageScan(modelPath: String, sexyThreshold: Float, explicitThreshold: Fl
     // Mid-grey, opaque BGRA.
     let pixels = [UInt8](repeating: 0x80, count: size * size * 4)
     let started = Date()
-    let outcome = classifier.classify(
-        frame: CapturedFrame(pixels: pixels, width: size, height: size, captured: started))
+    guard
+        let outcome = classifier.classify(
+            frame: CapturedFrame(pixels: pixels, width: size, height: size, captured: started))
+    else { fail("the frame's bytes could not be lent") }
     let elapsed = Date().timeIntervalSince(started)
 
     print("frame: \(size)x\(size) (\(pixels.count) bytes)")
