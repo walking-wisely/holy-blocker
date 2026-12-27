@@ -1,0 +1,7 @@
+id = "image-sandbox.fast-resize"
+title = "cheaper resize and Float16 model input"
+status = "pending"
+evidence = ""
+acceptance = "observation"
+verify = "daemon CPU on a busy scrolling screen, before and after"
+depends_on = ["image-sandbox.freepik-coreml"]

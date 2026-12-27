@@ -80,6 +80,7 @@ impl std::error::Error for ClassifierError {}
 #[cfg(all(feature = "onnx", not(all(feature = "coreml", target_os = "macos"))))]
 mod backend {
     use super::*;
+    use crate::tile::Tile;
     use std::path::Path;
     use std::sync::Mutex;
 
@@ -111,22 +112,21 @@ mod backend {
                 .map_err(ClassifierError::Session)?;
             let classifier = Self { session: Mutex::new(session), input_size };
             // Inference errors fail open, so an unusable graph has to be refused here.
-            classifier.classify(&vec![0.0; 3 * (input_size * input_size) as usize])?;
+            classifier.classify(&Tile::from_rgb(&image::RgbImage::new(input_size, input_size)))?;
             Ok(classifier)
         }
 
-        /// Run one NCHW tensor of `3 * input_size * input_size` floats.
-        pub fn classify(&self, tensor: &[f32]) -> Result<ClassifyResult, ClassifierError> {
-            let expected = 3 * (self.input_size * self.input_size) as usize;
-            if tensor.len() != expected {
+        pub fn classify(&self, tile: &Tile) -> Result<ClassifyResult, ClassifierError> {
+            if tile.size() != self.input_size {
                 return Err(ClassifierError::UnexpectedOutput(format!(
-                    "input has {} floats, expected {expected}",
-                    tensor.len()
+                    "input is {} px, expected {}",
+                    tile.size(),
+                    self.input_size
                 )));
             }
 
             let shape = [1i64, 3, self.input_size as i64, self.input_size as i64];
-            let value = ort::value::Tensor::from_array((shape, tensor.to_vec()))
+            let value = ort::value::Tensor::from_array((shape, tile.to_tensor()))
                 .map_err(ClassifierError::Session)?;
 
             let mut session = self.session.lock().expect("classifier mutex poisoned");
@@ -151,6 +151,7 @@ mod backend {
 #[cfg(not(any(feature = "onnx", all(feature = "coreml", target_os = "macos"))))]
 mod backend {
     use super::*;
+    use crate::tile::Tile;
     use std::path::Path;
 
     /// Stub for builds without an inference backend.
@@ -169,7 +170,7 @@ mod backend {
             Err(ClassifierError::Unavailable)
         }
 
-        pub fn classify(&self, _tensor: &[f32]) -> Result<ClassifyResult, ClassifierError> {
+        pub fn classify(&self, _tile: &Tile) -> Result<ClassifyResult, ClassifierError> {
             Err(ClassifierError::Unavailable)
         }
     }

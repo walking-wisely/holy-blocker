@@ -21,13 +21,15 @@ use std::time::Instant;
 use image::RgbImage;
 use image_sandbox::gate::is_flat;
 use image_sandbox::preprocess::{admissible, tile_count, tile_starts};
+use image_sandbox::raw::PixelRows;
 use image_sandbox::regions::{Rect, admissible_parts, find, share_crops};
 use image_sandbox::{ClassifyResult, Frame, Gate, GateConfig, PASS_BUDGET, PreprocessConfig};
 
-/// Notes which rectangles the gate cuts out to classify. The crop handed back is a single pixel,
+/// Notes which rectangles the gate cuts out to classify. The pixels handed back are a single one,
 /// because only the order and the size of what was asked for are wanted.
 struct Recording<'a> {
     image: &'a RgbImage,
+    stand_in: RgbImage,
     crops: RefCell<Vec<Rect>>,
 }
 
@@ -44,9 +46,9 @@ impl Frame for Recording<'_> {
         self.image.rgb_row(x, y, width, scratch)
     }
 
-    fn crop(&self, rect: Rect) -> RgbImage {
+    fn pixel_rows(&self, rect: Rect) -> PixelRows<'_> {
         self.crops.borrow_mut().push(rect);
-        RgbImage::new(1, 1)
+        self.stand_in.pixel_rows(Rect::new(0, 0, 1, 1))
     }
 }
 
@@ -54,6 +56,7 @@ impl Frame for Recording<'_> {
 fn scanned(image: &RgbImage, preprocess: &PreprocessConfig, pass_budget: usize) -> Vec<Rect> {
     let frame = Recording {
         image,
+        stand_in: RgbImage::new(1, 1),
         crops: RefCell::new(Vec::new()),
     };
     Gate::new(GateConfig {

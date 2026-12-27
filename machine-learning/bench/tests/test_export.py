@@ -39,6 +39,7 @@ def test_the_artifact_holds_the_model_its_provenance_and_both_notices(tmp_path):
     assert (out / "model.mlpackage" / "Data" / "weights.bin").read_bytes() == b"w"
     described = json.loads((out / "model.json").read_text())
     assert described["revision"] == REVISION
+    assert described["input"] == "image"
     assert described["files"] == FILES
     assert "Freepik Company S.L." in (out / "LICENSE-Freepik.txt").read_text()
     assert "BAAI-Vision" in (out / "LICENSE-EVA.txt").read_text()

@@ -34,7 +34,11 @@ fn expected(text: &str) -> Vec<Tile> {
 
 fn assert_matches(png: &[u8], text: &str) {
     let image = image::load_from_memory(png).expect("fixture decodes");
-    let tiles = preprocess_tiles(&image, &PreprocessConfig::default()).expect("admissible");
+    let tiles = preprocess_tiles(&image, &PreprocessConfig::default())
+        .expect("admissible")
+        .iter()
+        .map(image_sandbox::Tile::to_tensor)
+        .collect::<Vec<_>>();
     let expected = expected(text);
     assert_eq!(tiles.len(), expected.len());
 

@@ -15,25 +15,45 @@ default = []
 # not a runtime network path and so does not break the local-first rule.
 onnx = ["dep:ort"]
 # Core ML inference on macOS. Takes precedence over `onnx` there.
-coreml = ["dep:block2", "dep:objc2", "dep:objc2-core-ml", "dep:objc2-foundation"]
+coreml = [
+    "dep:objc2",
+    "dep:objc2-core-foundation",
+    "dep:objc2-core-ml",
+    "dep:objc2-core-video",
+    "dep:objc2-foundation",
+]
 
 [dependencies]
+fast_image_resize = "6.2.0"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 ort = { version = "2.0.0-rc.10", optional = true }
 tracing = "0.1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-block2 = { version = "0.6", optional = true }
 objc2 = { version = "0.6", optional = true }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+], optional = true }
 objc2-core-ml = { version = "0.3.2", default-features = false, features = [
     "std",
-    "block2",
+    "objc2-core-video",
     "MLDictionaryFeatureProvider",
+    "MLFeatureDescription",
     "MLFeatureProvider",
     "MLFeatureValue",
     "MLModel",
+    "MLImageConstraint",
     "MLModelConfiguration",
+    "MLModelDescription",
     "MLMultiArray",
+], optional = true }
+objc2-core-video = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "CVBase",
+    "CVBuffer",
+    "CVImageBuffer",
+    "CVPixelBuffer",
+    "CVReturn",
 ], optional = true }
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
     "std",
@@ -47,3 +67,8 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
 
 [dev-dependencies]
 libc = "0.2"
+
+# The Neural Engine tests build the old tensor input.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+block2 = "0.6"
+objc2-core-ml = { version = "0.3.2", default-features = false, features = ["block2"] }

@@ -8,9 +8,10 @@ from pathlib import Path
 import coremltools as ct
 import numpy as np
 import torch
+from PIL import Image
 
 from .cache import record_converted
-from .config import LABELS, REVISION, VARIANTS
+from .config import INPUT_SHAPE, LABELS, MEAN, REVISION, STD, VARIANTS
 from .torchmodel import load_torch, synthetic_input
 
 
@@ -31,6 +32,74 @@ class _Errors(logging.Handler):
 
     def emit(self, record):
         self.messages.append(record.getMessage())
+
+
+class PixelInput(torch.nn.Module):
+    """Normalises RGB values from 0 to 255, as a Core ML image input delivers them, inside the graph.
+
+    ImageType takes a single scale for all channels, so it cannot hold these statistics.
+    """
+
+    def __init__(self, model: torch.nn.Module):
+        super().__init__()
+        self.model = model
+        self.register_buffer("mean", torch.tensor(MEAN).reshape(1, 3, 1, 1) * 255)
+        self.register_buffer("scale", 1 / (torch.tensor(STD).reshape(1, 3, 1, 1) * 255))
+
+    def forward(self, pixels):
+        return self.model((pixels - self.mean) * self.scale)
+
+
+def synthetic_pixels(seed: int) -> torch.Tensor:
+    generator = torch.Generator().manual_seed(seed)
+    return torch.randint(0, 256, INPUT_SHAPE, generator=generator, dtype=torch.float32)
+
+
+def convert_pixel_model(model, package: Path, precision: str, outputs: str):
+    """A model whose input is an image, which Core ML hands over as RGB whatever the buffer's order."""
+    wrapped = PixelInput(model).eval()
+    with torch.no_grad():
+        traced = torch.jit.trace(wrapped, torch.zeros(INPUT_SHAPE), check_trace=False)
+        converted = ct.convert(
+            traced,
+            inputs=[ct.ImageType(name="image", shape=INPUT_SHAPE, color_layout=ct.colorlayout.RGB)],
+            outputs=[ct.TensorType(name=outputs)],
+            convert_to="mlprogram",
+            compute_precision=ct.precision.FLOAT16 if precision == "fp16" else ct.precision.FLOAT32,
+            minimum_deployment_target=ct.target.macOS15,
+            compute_units=ct.ComputeUnit.CPU_ONLY,
+        )
+    converted.save(str(package))
+    return converted
+
+
+def convert_tensor_probe(package: Path, precision: str) -> None:
+    """A model with a tensor input, which a test of `packages/image-sandbox` expects to be refused."""
+    with torch.no_grad():
+        traced = torch.jit.trace(torch.nn.ReLU(), torch.zeros(INPUT_SHAPE))
+        ct.convert(
+            traced,
+            inputs=[ct.TensorType(name="image", shape=INPUT_SHAPE)],
+            outputs=[ct.TensorType(name="logits")],
+            convert_to="mlprogram",
+            compute_precision=ct.precision.FLOAT16 if precision == "fp16" else ct.precision.FLOAT32,
+            minimum_deployment_target=ct.target.macOS15,
+            compute_units=ct.ComputeUnit.CPU_ONLY,
+        ).save(str(package))
+
+
+def pixel_parity(converted, cache: Path, seed: int) -> dict:
+    pixels = synthetic_pixels(seed)
+    with torch.inference_mode():
+        expected = PixelInput(load_torch(cache, "fused"))(pixels)
+    image = Image.fromarray(pixels[0].permute(1, 2, 0).numpy().astype(np.uint8), "RGB")
+    logits = torch.from_numpy(np.asarray(converted.predict({"image": image})["logits"], np.float32))
+    probs, reference = logits.softmax(-1)[0], expected.softmax(-1)[0]
+    return {
+        "compute_units": "CPU_ONLY",
+        "max_abs_prob_diff": float((probs - reference).abs().max()),
+        "max_abs_logit_diff": float((logits - expected).abs().max()),
+    }
 
 
 def _convert_one(cache: Path, package: Path, precision: str, attention: str, x, reference) -> dict:

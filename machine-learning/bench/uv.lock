@@ -114,6 +114,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "coremltools" },
     { name = "numpy" },
+    { name = "pillow" },
     { name = "safetensors" },
     { name = "timm" },
     { name = "torch" },
@@ -129,6 +130,7 @@ dev = [
 requires-dist = [
     { name = "coremltools", specifier = "==9.0" },
     { name = "numpy", specifier = "==2.3.5" },
+    { name = "pillow" },
     { name = "safetensors" },
     { name = "timm" },
     { name = "torch", specifier = "==2.7.0" },

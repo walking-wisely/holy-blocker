@@ -1,0 +1,7 @@
+id = "image-sandbox.pixel-input"
+title = "Core ML model takes a BGRA pixel buffer"
+status = "pending"
+evidence = ""
+acceptance = "observation"
+verify = "daemon CPU on a busy scrolling screen, before and after, with the re-exported model"
+depends_on = ["image-sandbox.fast-resize"]
