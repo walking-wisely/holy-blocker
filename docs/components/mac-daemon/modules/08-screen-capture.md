@@ -13,9 +13,10 @@ interface is shared:
 
 ```swift
 struct CapturedFrame {
-    let pixels: [UInt8]   // BGRA, row-major, tightly packed (no row padding)
+    // BGRA, row-major, rows bytesPerRow apart; the stream's own buffer or an owned copy
     let width:  Int
     let height: Int
+    let bytesPerRow: Int
     let captured: Date
 }
 ```
@@ -36,7 +37,7 @@ Four traps, all of which produce plausible-looking wrong output rather than an e
 1. **`CVPixelBuffer` rows are padded.** `bytesPerRow` is aligned (commonly to 64 bytes) and is
    `≥ width * 4`. Copying `bytesPerRow * height` bytes and calling it a `width * height` image
    yields a progressively sheared frame that still decodes as an image and still scores as
-   _something_ on the classifier. Copy row by row using `CVPixelBufferGetBytesPerRow`, and lock with
+   _something_ on the classifier. Walk rows by `CVPixelBufferGetBytesPerRow`, and lock with
    `CVPixelBufferLockBaseAddress(_:.readOnly)` first.
 2. **The stream is change-driven, so a static image starves it.** `SCStreamFrameInfo.status` is one
    of `.complete`, `.idle`, `.blank`, `.suspended`; only `.complete` carries new pixels, and a
@@ -58,15 +59,15 @@ Four traps, all of which produce plausible-looking wrong output rather than an e
 
 ## What was built, and what is still outstanding
 
-`ScreenCapture.swift` ships `CapturedFrame` as specified, plus `PixelBufferCopy.depad` (the
-row-depadding fix for trap 1), `FrameDeliveryStatus` + `FrameCache` (the retention fix for trap 2,
+`ScreenCapture.swift` ships `CapturedFrame` as specified, which lends the stream's buffer with its
+stride ([borrowed frames](../plan.md#borrowed-frames)), `FrameDeliveryStatus` + `FrameCache` (the retention fix for trap 2,
 kept independent of `ScreenCaptureKit` types so it is testable without linking the framework), and
 `FrameAnalysis.isAllBlack` (the DRM-black-as-signal note, turned into a callable check rather than
 left as a comment). `ScreenCapturing` is the edge protocol, mirroring `CommandRunner` and
 `PermissionProbing`; `FakeScreenCapture` is its test double, and `SCShareableContentCapture` is the
 real implementation — `SCShareableContent` → `SCContentFilter` (excluding our own bundle
 identifier) → pixel-dimensioned `SCStreamConfiguration` → `SCStream`, with frames pushed through
-`FrameCache` from the `SCStreamOutput` delegate callback. 20 tests, all on the pure logic (depad,
+`FrameCache` from the `SCStreamOutput` delegate callback. The tests cover the pure logic (lending,
 retention, black-detection); the edge is exercised only through `FakeScreenCapture` in tests, per
 the `CommandRunner` pattern.
 

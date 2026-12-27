@@ -13,10 +13,10 @@ half, LiteRT is the Android half. `apps/mobile` must not be wired to this crate.
 
 ## What was built
 
-- **`packages/image-sandbox/src/raw.rs`** — `image_from_raw(pixels, width, height, layout)`, reading
-  a tightly packed 4-channel framebuffer as an RGB image. Alpha is dropped (the tensor is RGB and a
-  screen framebuffer is opaque); a short buffer is refused rather than read past; a longer one is
-  accepted with its tail ignored, matching `PixelBufferCopy.depad`'s own `>=` guard.
+- **`packages/image-sandbox/src/raw.rs`** — `RawFrame::new(pixels, width, height, stride, layout)`,
+  reading a 4-channel framebuffer in place and copying out as RGB only what is scored. Alpha and row
+  padding are never read; a short buffer or a narrow stride is refused; a longer buffer is accepted
+  with its tail ignored.
 - **`ImageSandbox::check_raw`** — the same tile-max geometry, threshold and fail-open contract as
   `check`, with the decode step replaced. It returns a new `ScoredVerdict` rather than a bare
   `ImageVerdict`; see the score note below.

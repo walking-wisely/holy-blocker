@@ -32,7 +32,7 @@ the system itself may send or back up are marked `untested`.
 | Agent job file: executable path, log path under the home folder, image thresholds if set | Register the agent | `~/Library/LaunchAgents/com.holyblocker.agent.plist` | deleted by hand | that user and root | no; backups untested |
 | `launchd-plist agent` output, used to get the unload command: the whole job file | Stop the agent | terminal | scrollback | whoever sees the terminal | no |
 | Agent log: a status line on each change and at least every 10 s (frame size, grant state, count of on-screen characters, verdict and score, overlay state), `hiding: <bundle id>` for a blocked app, `tamper:` events that include local account names | Register the agent | `~/Library/Logs/holy-blocker-agent.log` | no rotation or deletion in our code | that user and root | no; backups untested |
-| Last captured frame, extracted text, last verdict, permission snapshot with account names | Register the agent | agent memory | until the agent exits | root, that user | no |
+| Latest capture buffer (the last captured frame), extracted text, last verdict, permission snapshot with account names | Register the agent | agent memory | until the agent exits | root, that user | no |
 
 ## Remove the Firefox policy
 
