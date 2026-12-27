@@ -225,15 +225,28 @@ private func inlineScanner(
 
 // MARK: - The dispatcher seam
 
+private final class HeldClassifier: ImageClassifying, @unchecked Sendable {
+    let release = DispatchSemaphore(value: 0)
+
+    func classify(frame: CapturedFrame) -> ImageOutcome? {
+        release.wait()
+        return .block(score: 0.9)
+    }
+
+    func resetScreen() {}
+    func screenStats() -> FrameStats? { nil }
+}
+
 @Test func theBackgroundQueueRunsTheWorkOffTheCallingThread() async {
     // The whole reason this seam exists: `ScanLoop.tick` is driven by a main-run-loop Timer, and
     // up to 15 ONNX passes on that thread twice a second is a visible stutter in the overlay.
-    let classifier = FakeImageClassifier(outcome: .block(score: 0.9))
+    let classifier = HeldClassifier()
     let scanner = ImageScanner(
         classifier: classifier, dispatcher: BackgroundClassificationQueue(), minimumInterval: 0)
 
-    // The first scan returns before any classification has completed.
+    // The first scan returns while the classification is still running.
     #expect(scanner.scan(frame()).action == .allow)
+    classifier.release.signal()
 
     // ...and the verdict lands shortly afterwards, without the caller having blocked.
     var attempts = 0
@@ -243,6 +256,7 @@ private func inlineScanner(
     }
 
     #expect(scanner.completedClassifications == 1)
+    classifier.release.signal()
     #expect(scanner.scan(frame()).action == .block)
 }
 
