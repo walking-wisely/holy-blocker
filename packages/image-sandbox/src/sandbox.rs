@@ -18,7 +18,7 @@ use std::time::Instant;
 use crate::classifier::{ClassifierError, ClassifyResult, ImageClassifier};
 use crate::gate::{Gate, GateConfig, Scan};
 use crate::preprocess::{PreprocessConfig, preprocess_tiles};
-use crate::raw::{PixelLayout, image_from_raw};
+use crate::raw::{Frame, PixelLayout, RawFrame};
 use crate::regions::{Rect, find};
 
 /// What the proxy should do with an image response body.
@@ -194,8 +194,8 @@ impl ImageSandbox {
     ///
     /// Same geometry, same thresholds and the same fail-open contract as
     /// [`Self::check`]; only the decode step differs, because a captured frame
-    /// was never encoded. `pixels` must be tightly packed with no row padding —
-    /// see [`image_from_raw`].
+    /// was never encoded. Rows of `pixels` start `stride` bytes apart, which is read in place —
+    /// see [`RawFrame`].
     ///
     /// **The configured thresholds' provenance does not extend here.** Whatever
     /// values the caller supplies are calibrated against a corpus of *images*
@@ -212,14 +212,15 @@ impl ImageSandbox {
         pixels: &[u8],
         width: u32,
         height: u32,
+        stride: usize,
         layout: PixelLayout,
     ) -> ScoredVerdict {
         let Some(classifier) = &self.classifier else {
             return ScoredVerdict::unscored_allow();
         };
 
-        let image = match image_from_raw(pixels, width, height, layout) {
-            Ok(image) => image,
+        let frame = match RawFrame::new(pixels, width, height, stride, layout) {
+            Ok(frame) => frame,
             Err(error) => {
                 // A zero-dimension frame is the ordinary pre-first-frame state,
                 // not a malfunction, so this stays at debug like a decode
@@ -230,21 +231,21 @@ impl ImageSandbox {
             }
         };
 
-        self.scan_screen(&image.into_rgb8(), &mut |tile| classifier.classify(tile))
+        self.scan_screen(&frame, &mut |tile| classifier.classify(tile))
     }
 
     pub fn screen_stats(&self) -> ScreenStats {
         self.stats.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    fn scan_screen(
+    fn scan_screen<F: Frame>(
         &self,
-        image: &image::RgbImage,
+        frame: &F,
         classify: &mut dyn FnMut(&[f32]) -> Result<ClassifyResult, ClassifierError>,
     ) -> ScoredVerdict {
         let mut passes = 0;
         let scan = self.gate.lock().unwrap_or_else(PoisonError::into_inner).scan(
-            image,
+            frame,
             Instant::now(),
             &self.config.preprocess,
             &find,
@@ -413,7 +414,7 @@ mod tests {
         let sandbox = ImageSandbox::disabled();
         let one_pixel = [0u8; 4];
 
-        let scored = sandbox.check_raw(&one_pixel, 1, 1, PixelLayout::Bgra);
+        let scored = sandbox.check_raw(&one_pixel, 1, 1, 4, PixelLayout::Bgra);
 
         assert_eq!(scored.verdict, ImageVerdict::Allow);
         // No score, not 0.0: nothing was classified, and a zero would read as a
@@ -428,7 +429,7 @@ mod tests {
         let sandbox = ImageSandbox::disabled();
 
         assert_eq!(
-            sandbox.check_raw(&[], 0, 0, PixelLayout::Bgra),
+            sandbox.check_raw(&[], 0, 0, 0, PixelLayout::Bgra),
             ScoredVerdict { verdict: ImageVerdict::Allow, score: None }
         );
     }
@@ -440,7 +441,7 @@ mod tests {
         let sandbox = ImageSandbox::disabled();
 
         assert_eq!(
-            sandbox.check_raw(&[0u8; 8], 640, 480, PixelLayout::Bgra),
+            sandbox.check_raw(&[0u8; 8], 640, 480, 2560, PixelLayout::Bgra),
             ScoredVerdict { verdict: ImageVerdict::Allow, score: None }
         );
     }

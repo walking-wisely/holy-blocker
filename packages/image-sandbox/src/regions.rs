@@ -2,9 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use image::RgbImage;
-
 use crate::preprocess::{MAX_ASPECT_RATIO, tile_starts};
+use crate::raw::Frame;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Rect {
@@ -60,8 +59,9 @@ const MIN_BOX_SIDE: u32 = 20;
 ///
 /// Textured cells are joined into components, each component's bounding box is fitted to the
 /// pixel against the single-colour lines around it, and boxes are cut again along gutters.
-pub fn find(frame: &RgbImage) -> Option<Vec<Rect>> {
-    if frame.width() < CELL || frame.height() < CELL {
+pub fn find<F: Frame>(frame: &F) -> Option<Vec<Rect>> {
+    let (width, height) = frame.dimensions();
+    if width < CELL || height < CELL {
         return None;
     }
     let pixels = Pixels::new(frame);
@@ -102,8 +102,8 @@ const MIN_SEAM_PIECE: u32 = 48;
 /// How many cuts deep a mosaic is followed.
 const SEAM_DEPTH: u32 = 3;
 
-struct Pixels<'a> {
-    data: &'a [u8],
+struct Pixels<'a, F> {
+    frame: &'a F,
     width: u32,
     height: u32,
 }
@@ -114,18 +114,19 @@ enum Axis {
     Column,
 }
 
-impl<'a> Pixels<'a> {
-    fn new(frame: &'a RgbImage) -> Self {
+impl<'a, F: Frame> Pixels<'a, F> {
+    fn new(frame: &'a F) -> Self {
+        let (width, height) = frame.dimensions();
         Self {
-            data: frame.as_raw(),
-            width: frame.width(),
-            height: frame.height(),
+            frame,
+            width,
+            height,
         }
     }
 
     fn colour(&self, x: u32, y: u32) -> u32 {
-        let i = (y as usize * self.width as usize + x as usize) * 3;
-        u32::from_be_bytes([0, self.data[i], self.data[i + 1], self.data[i + 2]])
+        let [red, green, blue] = self.frame.rgb(x, y);
+        u32::from_be_bytes([0, red, green, blue])
     }
 
     /// The colour of the row or column of `rect` at `at`, if it has only one.
@@ -344,7 +345,7 @@ struct Grid {
 }
 
 impl Grid {
-    fn of(pixels: &Pixels) -> Self {
+    fn of<F: Frame>(pixels: &Pixels<F>) -> Self {
         let (columns, rows) = (pixels.width / CELL, pixels.height / CELL);
         let limit = (MAX_COMMONEST_SHARE * (CELL * CELL) as f32) as usize;
         let mut colours = [0u32; (CELL * CELL) as usize];
@@ -431,7 +432,7 @@ fn is_ramp(cell: &[u32]) -> bool {
 
 /// Joins boxes that overlap. One lying inside another is a fragment of its texture and is
 /// dropped, unless it stands on a single colour and so is a picture of its own.
-fn merge_overlapping(boxes: &mut Vec<Rect>, pixels: &Pixels) {
+fn merge_overlapping<F: Frame>(boxes: &mut Vec<Rect>, pixels: &Pixels<F>) {
     let mut joined = true;
     while joined {
         joined = false;
@@ -567,7 +568,7 @@ pub fn admissible_parts(rect: Rect) -> Vec<Rect> {
 
 #[cfg(test)]
 mod tests {
-    use image::Rgb;
+    use image::{Rgb, RgbImage};
 
     use super::*;
 

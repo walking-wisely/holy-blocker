@@ -5,10 +5,11 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::time::{Duration, Instant};
 
-use image::{DynamicImage, RgbImage, imageops};
+use image::DynamicImage;
 
 use crate::classifier::ClassifyResult;
 use crate::preprocess::{PreprocessConfig, admissible, preprocess_tiles, tile_count};
+use crate::raw::Frame;
 use crate::regions::{Rect, admissible_parts, share_crops};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -148,12 +149,12 @@ impl Gate {
     /// A scan stops at the pass budget. When the regions waiting need more than that, the whole
     /// frame is scored first and the rest are carried over, largest first.
     #[allow(clippy::too_many_arguments)]
-    pub fn scan(
+    pub fn scan<F: Frame>(
         &mut self,
-        frame: &RgbImage,
+        frame: &F,
         now: Instant,
         preprocess: &PreprocessConfig,
-        find: &dyn Fn(&RgbImage) -> Option<Vec<Rect>>,
+        find: &dyn Fn(&F) -> Option<Vec<Rect>>,
         positive: &dyn Fn(Scores) -> bool,
         blocks: &dyn Fn(Scores) -> bool,
         classify: &mut dyn FnMut(&[f32]) -> Option<ClassifyResult>,
@@ -411,13 +412,11 @@ impl Gate {
         })
     }
 
-    fn key(&self, frame: &RgbImage, rect: Rect) -> Key {
+    fn key<F: Frame>(&self, frame: &F, rect: Rect) -> Key {
         let mut hasher = self.hasher.build_hasher();
-        let row = rect.width as usize * 3;
-        let stride = frame.width() as usize * 3;
+        let mut scratch = Vec::new();
         for y in rect.y..rect.y + rect.height {
-            let start = y as usize * stride + rect.x as usize * 3;
-            hasher.write(&frame.as_raw()[start..start + row]);
+            hasher.write(frame.rgb_row(rect.x, y, rect.width, &mut scratch));
         }
         Key {
             width: rect.width,
@@ -426,9 +425,9 @@ impl Gate {
         }
     }
 
-    fn score(
+    fn score<F: Frame>(
         &mut self,
-        frame: &RgbImage,
+        frame: &F,
         rect: Rect,
         key: Key,
         preprocess: &PreprocessConfig,
@@ -478,17 +477,15 @@ impl Scores {
 }
 
 /// Whether no block of the region spans more than `range` in any channel.
-pub fn is_flat(frame: &RgbImage, rect: Rect, range: u8) -> bool {
-    let stride = frame.width() as usize * 3;
-    let pixels = frame.as_raw();
+pub fn is_flat<F: Frame>(frame: &F, rect: Rect, range: u8) -> bool {
+    let mut scratch = Vec::new();
     let (right, bottom) = (rect.x + rect.width, rect.y + rect.height);
     (rect.y..bottom).step_by(FLAT_BLOCK as usize).all(|top| {
         (rect.x..right).step_by(FLAT_BLOCK as usize).all(|left| {
-            let columns = left as usize * 3..right.min(left + FLAT_BLOCK) as usize * 3;
+            let width = right.min(left + FLAT_BLOCK) - left;
             let (mut low, mut high) = ([u8::MAX; 3], [u8::MIN; 3]);
             for y in top..bottom.min(top + FLAT_BLOCK) {
-                let row = y as usize * stride;
-                for pixel in pixels[row + columns.start..row + columns.end].chunks_exact(3) {
+                for pixel in frame.rgb_row(left, y, width, &mut scratch).chunks_exact(3) {
                     for channel in 0..3 {
                         low[channel] = low[channel].min(pixel[channel]);
                         high[channel] = high[channel].max(pixel[channel]);
@@ -501,13 +498,13 @@ pub fn is_flat(frame: &RgbImage, rect: Rect, range: u8) -> bool {
 }
 
 /// Maximum over the crop's tiles. A crop under the size floor is enlarged.
-fn classify_crop(
-    frame: &RgbImage,
+fn classify_crop<F: Frame>(
+    frame: &F,
     rect: Rect,
     preprocess: &PreprocessConfig,
     classify: &mut dyn FnMut(&[f32]) -> Option<ClassifyResult>,
 ) -> Option<Scores> {
-    let crop = imageops::crop_imm(frame, rect.x, rect.y, rect.width, rect.height).to_image();
+    let crop = frame.crop(rect);
     let enlarging = PreprocessConfig {
         min_dimension: 1,
         ..*preprocess
@@ -530,9 +527,10 @@ fn classify_crop(
 mod tests {
     use std::cell::Cell;
 
-    use image::Rgb;
+    use image::{Rgb, RgbImage, imageops};
 
     use super::*;
+    use crate::raw::{PixelLayout, RawFrame};
 
     const WIDTH: u32 = 640;
     const HEIGHT: u32 = 320;
@@ -1330,5 +1328,109 @@ mod tests {
         }
 
         assert!(blocked(scan), "{scan:?}");
+    }
+
+    // --- a borrowed framebuffer --------------------------------------------
+
+    /// The same picture as BGRA with padded rows, the alpha and the padding filled with noise.
+    fn lent(frame: &RgbImage, seed: u32) -> (Vec<u8>, usize) {
+        let (width, height) = frame.dimensions();
+        let stride = width as usize * 4 + 64;
+        let mut noise = seed;
+        let mut next = move || {
+            noise = noise.wrapping_mul(1664525).wrapping_add(1013904223);
+            (noise >> 24) as u8
+        };
+        let mut bytes: Vec<u8> = (0..stride * height as usize).map(|_| next()).collect();
+        for (x, y, pixel) in frame.enumerate_pixels() {
+            let at = y as usize * stride + x as usize * 4;
+            let [r, g, b] = pixel.0;
+            bytes[at..at + 3].copy_from_slice(&[b, g, r]);
+        }
+        // The last row of a lent buffer may end at its last pixel.
+        bytes.truncate(stride * (height as usize - 1) + width as usize * 4);
+        (bytes, stride)
+    }
+
+    fn borrowed<'a>(frame: &RgbImage, (bytes, stride): &'a (Vec<u8>, usize)) -> RawFrame<'a> {
+        let (width, height) = frame.dimensions();
+        RawFrame::new(bytes, width, height, *stride, PixelLayout::Bgra).expect("valid")
+    }
+
+    /// Pictures on a plain page, one over the whole frame's edge and two side by side.
+    fn scene() -> RgbImage {
+        let mut frame = RgbImage::from_pixel(1002, 601, Rgb([244, 245, 247]));
+        for (x, y, w, h) in [(0, 0, 90, 70), (101, 163, 203, 149), (320, 163, 130, 149), (940, 560, 62, 41)] {
+            imageops::replace(&mut frame, &noise(w, h), x, y);
+        }
+        frame
+    }
+
+    /// The scan and every tensor the classifier was given.
+    fn seen<F: Frame>(gate: &mut Gate, frame: &F, at: Instant) -> (Scan, Vec<Vec<f32>>) {
+        let mut tensors = Vec::new();
+        let scan = gate.scan(
+            frame,
+            at,
+            &PreprocessConfig::default(),
+            &crate::regions::find,
+            &|s| s.explicit >= 0.5,
+            &|s| s.explicit >= 0.5,
+            &mut |tensor| {
+                tensors.push(tensor.to_vec());
+                Some(ClassifyResult {
+                    safe_score: 0.9,
+                    sexy_score: 0.0,
+                    explicit_score: 0.1,
+                    levels: [0.9, 0.0, 0.0, 0.1],
+                })
+            },
+        );
+        (scan, tensors)
+    }
+
+    #[test]
+    fn a_borrowed_frame_is_read_as_the_converted_one_is() {
+        let frame = scene();
+        let bytes = lent(&frame, 7);
+        let raw = borrowed(&frame, &bytes);
+        let boxes = crate::regions::find(&frame).expect("analysable");
+        let gate = Gate::new(GateConfig::default());
+
+        assert!(boxes.len() >= 3, "{boxes:?}");
+        assert_eq!(crate::regions::find(&raw), Some(boxes.clone()));
+        for rect in boxes.into_iter().chain([Rect::new(0, 0, 1002, 601), Rect::new(500, 0, 400, 100)]) {
+            assert_eq!(gate.key(&raw, rect), gate.key(&frame, rect), "{rect:?}");
+            assert_eq!(is_flat(&raw, rect, 8), is_flat(&frame, rect, 8), "{rect:?}");
+            assert_eq!(raw.crop(rect), frame.crop(rect), "{rect:?}");
+        }
+    }
+
+    #[test]
+    fn a_borrowed_frame_gives_the_model_the_same_input() {
+        let frame = scene();
+        let bytes = lent(&frame, 7);
+        let at = Instant::now();
+
+        let converted = seen(&mut Gate::new(GateConfig::default()), &frame, at);
+        let lent = seen(&mut Gate::new(GateConfig::default()), &borrowed(&frame, &bytes), at);
+
+        assert!(converted.1.len() > 1);
+        assert_eq!(lent, converted);
+    }
+
+    #[test]
+    fn alpha_and_padding_that_change_do_not_change_the_frame() {
+        let frame = scene();
+        let (first, second) = (lent(&frame, 7), lent(&frame, 8));
+        let at = Instant::now();
+        let mut gate = Gate::new(GateConfig::default());
+        seen(&mut gate, &borrowed(&frame, &first), at);
+        while seen(&mut gate, &borrowed(&frame, &first), at).0.unfinished {}
+
+        let (scan, tensors) = seen(&mut gate, &borrowed(&frame, &second), at);
+
+        assert_ne!(first.0, second.0);
+        assert_eq!((tensors.len(), scan.scored), (0, 0));
     }
 }

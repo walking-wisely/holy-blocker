@@ -117,9 +117,9 @@ fn channel_order_reaches_the_model() {
     let Some(sandbox) = sandbox(2.0) else { return };
     let pixels = frame(448, 448);
 
-    let bgra = sandbox.check_raw(&pixels, 448, 448, PixelLayout::Bgra);
+    let bgra = sandbox.check_raw(&pixels, 448, 448, 448 * 4, PixelLayout::Bgra);
     sandbox.reset_screen();
-    let rgba = sandbox.check_raw(&pixels, 448, 448, PixelLayout::Rgba);
+    let rgba = sandbox.check_raw(&pixels, 448, 448, 448 * 4, PixelLayout::Rgba);
 
     assert!(bgra.score.is_some());
     assert_ne!(bgra.score, rgba.score);
@@ -129,7 +129,7 @@ fn channel_order_reaches_the_model() {
 fn a_threshold_of_zero_blocks() {
     let Some(sandbox) = sandbox(0.0) else { return };
 
-    let scored = sandbox.check_raw(&frame(448, 448), 448, 448, PixelLayout::Bgra);
+    let scored = sandbox.check_raw(&frame(448, 448), 448, 448, 448 * 4, PixelLayout::Bgra);
 
     assert!(matches!(scored.verdict, ImageVerdict::Block { .. }), "{scored:?}");
 }

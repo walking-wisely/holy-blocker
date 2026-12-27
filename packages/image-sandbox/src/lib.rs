@@ -23,6 +23,6 @@ pub use gate::{Gate, GateConfig, PASS_BUDGET, Scan, Scores};
 pub use preprocess::{
     PreprocessConfig, PreprocessError, preprocess_tiles, tile_starts,
 };
-pub use raw::{PixelLayout, RawFrameError, image_from_raw};
+pub use raw::{Frame, PixelLayout, RawFrame, RawFrameError};
 pub use regions::Rect;
 pub use sandbox::{ImageSandbox, ImageVerdict, SandboxConfig, ScoredVerdict, ScreenStats, reduce_tile_scores};

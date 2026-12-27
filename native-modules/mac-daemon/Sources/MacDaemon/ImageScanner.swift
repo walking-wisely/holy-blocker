@@ -96,7 +96,8 @@ public final class RealImageClassifier: ImageClassifying, @unchecked Sendable {
         // why the parameter is explicit on the Rust side rather than assumed.
         return PixelHandover.lend(pixels) {
             guardHandle.classifyFrame(
-                pixels: $0, width: UInt32(width), height: UInt32(height), layout: .bgra)
+                pixels: $0, width: UInt32(width), height: UInt32(height),
+                stride: UInt32(width * 4), layout: .bgra)
         }
     }
 
