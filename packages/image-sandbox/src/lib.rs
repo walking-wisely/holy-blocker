@@ -15,6 +15,7 @@ pub mod preprocess;
 pub mod raw;
 pub mod regions;
 pub mod sandbox;
+pub mod tile;
 
 pub use classifier::{
     ClassifierError, ClassifyResult, ComputeUnit, ImageClassifier, class_scores,
@@ -26,3 +27,4 @@ pub use preprocess::{
 pub use raw::{Frame, PixelLayout, RawFrame, RawFrameError};
 pub use regions::Rect;
 pub use sandbox::{ImageSandbox, ImageVerdict, SandboxConfig, ScoredVerdict, ScreenStats, reduce_tile_scores};
+pub use tile::Tile;

@@ -684,6 +684,51 @@ is measured with this change alone.
 - **Cheaper preprocessing.** `fast_image_resize` resizes with the same bicubic filter, one axis at a
   time, straight from the borrowed framebuffer, and the Core ML input is Float16.
   <!-- step: image-sandbox.fast-resize -->
+- **Pixel input.** The Core ML model takes a 448x448 image, and Core ML reorders a `32BGRA` pixel
+  buffer to RGB for it. The division by 255, the mean and the std are in the graph, so the CPU
+  copies pixels and builds no tensor. A model with a tensor input is refused at load, so a model
+  has to be exported again with `machine-learning/bench/export.py`, which records the input kind in
+  `model.json`; `bundle.sh` refuses an export without it. The ONNX path still builds the tensor. The
+  resize stays on the CPU. The step is pending until a running daemon is measured with and without
+  this change alone.
+  <!-- step: image-sandbox.pixel-input -->
+
+### Assumption audit, pixel input
+
+The Neural Engine rows are tests in `packages/image-sandbox/src/coreml.rs`, run on synthetic
+pictures on an M5, macOS 27.2.1.
+
+| Claim | Falsifier | Observed | Verdict |
+| ----- | --------- | -------- | ------- |
+| A `32BGRA` buffer reaches an RGB image input as R, G, B | the preamble alone, output compared with the tensor path | largest difference 0.0044; half of one 8-bit step is 0.007 | holds |
+| The fourth byte of the buffer is ignored | the same output for three alpha patterns | identical | holds |
+| `ImageType` takes a std for each channel | its `scale` is one number | one number | **false**: the statistics are in the graph |
+| Core ML runs the preamble on the Neural Engine | `MLComputePlan` on the preamble alone | on the CPU, alone or before one 3-channel convolution | **false** for a bare preamble; holds in the model and in the probe as exported |
+| The whole model runs on the Neural Engine | `MLComputePlan` | 551 operations on the Neural Engine, none elsewhere | holds |
+| The model scores as the tensor-input export does | logits of both on six pictures | largest difference 0.004 | holds on synthetic pictures; no real content compared |
+| A pixel buffer row may be padded | a 451 px wide buffer | stride larger than the row | holds; rows are copied one at a time |
+| An export with a tensor input can be told apart at load | its input has no image constraint | refused | holds |
+| A new pixel buffer each pass is cheap | process CPU time of a prediction, 100 ms apart | an IOSurface-backed one cost about 0.6 ms more than a plain or a reused one | **false** with IOSurface; the buffer is plain |
+
+Process CPU time for one 448 px tile from borrowed BGRA rows through the prediction, release build,
+passes 100 ms apart: median 2.8 to 2.9 ms with the Float16 tensor input, 1.5 ms with the pixel
+input.
+
+A running daemon on an M5 over a drawn scrolling feed, one 60 s run each, this change and the cheaper
+resize together against the code before both. Both runs had 4.0 frames, 8.0 passes and 1.3 scans a
+second.
+
+| Process, share of one core | Before | After |
+| -------------------------- | ------ | ----- |
+| Daemon                     | 20.3%  | 12.1% |
+| WindowServer               | 19.7%  | 17.0% |
+| `replayd`                  | 0.5%   | 0.5%  |
+
+Neither change was measured alone in the daemon. Scores on real content were not compared.
+
+Reference documents: [coremltools image inputs](https://apple.github.io/coremltools/docs-guides/source/image-inputs.html),
+[CVPixelBuffer](https://developer.apple.com/documentation/corevideo/cvpixelbuffer-q2e),
+[MLImageConstraint](https://developer.apple.com/documentation/coreml/mlimageconstraint).
 
 Release build on an M5, one BGRA crop of a 2880x1800 frame to its tensors, median of 15, before and
 after. Levels are the difference from the previous tensors, out of 255, on the tiled parity fixture

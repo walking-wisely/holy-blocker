@@ -40,10 +40,12 @@ saved after each window, and a variant that fails is listed there while the othe
 uv run --locked python export.py
 ```
 
-It fetches the pinned revision, checks every file hash, converts `fp16-fused`, fails if any level's
-probability differs from PyTorch by more than 0.01 on the synthetic input, and writes
-`model.mlpackage`, `model.json` and both MIT notices to `data/models/freepik-nsfw/`, which git
-ignores. `native-modules/mac-daemon/scripts/bundle.sh` takes it from there.
+It fetches the pinned revision, checks every file hash, converts `fp16-fused` with an image input,
+fails if any level's probability differs from PyTorch by more than 0.01 on synthetic pixels, and
+writes `model.mlpackage`, `model.json` and both MIT notices to `data/models/freepik-nsfw/`, which git
+ignores. It also writes `input_probe.mlpackage`, the input preamble alone, and
+`tensor_probe.mlpackage`, a model with a tensor input, which tests of `packages/image-sandbox` read.
+`native-modules/mac-daemon/scripts/bundle.sh` takes it from there.
 `--seed-from` takes a directory that already holds the pinned files instead of downloading them.
 
 ## Power

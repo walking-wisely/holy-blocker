@@ -14,6 +14,7 @@ use image::DynamicImage;
 
 use crate::raw::{Frame, PixelOrder, PixelRows};
 use crate::regions::Rect;
+use crate::tile::Tile;
 
 /// Model input edge length.
 pub const INPUT_SIZE: u32 = 448;
@@ -187,24 +188,6 @@ fn resize_shorter_side<'a>(rows: &mut PixelRows<'a>, target: u32) -> Cow<'a, [u8
     bytes
 }
 
-/// Normalise the `size` square at `(x, y)` into an NCHW f32 buffer.
-fn to_tensor(rows: PixelRows<'_>, x: u32, y: u32, size: u32) -> Vec<f32> {
-    let pixel_count = (size * size) as usize;
-    let bytes_per_pixel = rows.order.bytes_per_pixel();
-    let offsets = rows.order.channel_offsets();
-    let start = x as usize * bytes_per_pixel;
-    let mut tensor = vec![0.0f32; 3 * pixel_count];
-    let pixels = (y..y + size)
-        .flat_map(|row| rows.row(row)[start..start + size as usize * bytes_per_pixel].chunks_exact(bytes_per_pixel));
-    for (index, pixel) in pixels.enumerate() {
-        for channel in 0..3 {
-            let scaled = pixel[offsets[channel]] as f32 / 255.0;
-            tensor[channel * pixel_count + index] = (scaled - MEAN[channel]) / STD[channel];
-        }
-    }
-    tensor
-}
-
 /// Window start offsets along one axis, the last flush against the far edge.
 ///
 /// A plain stride walk leaves a remainder whenever the extent is not a stride
@@ -235,7 +218,7 @@ pub fn tile_count(width: u32, height: u32, config: &PreprocessConfig) -> usize {
     tile_starts(width.max(height), size, tile_stride(size)).len()
 }
 
-/// Decoded image -> one NCHW tensor per tile.
+/// Decoded image -> one [`Tile`] per window.
 ///
 /// The shorter side is resized to `input_size`, then `input_size` windows slide along the longer
 /// axis at a half-window stride. The caller takes the **maximum** score over the tiles: averaging
@@ -244,7 +227,7 @@ pub fn tile_count(width: u32, height: u32, config: &PreprocessConfig) -> usize {
 pub fn preprocess_tiles(
     image: &DynamicImage,
     config: &PreprocessConfig,
-) -> Result<Vec<Vec<f32>>, PreprocessError> {
+) -> Result<Vec<Tile>, PreprocessError> {
     admissible(image.width(), image.height(), config)?;
 
     let rgb = match image {
@@ -258,7 +241,7 @@ pub fn preprocess_tiles(
 pub(crate) fn preprocess_rows(
     rows: PixelRows<'_>,
     config: &PreprocessConfig,
-) -> Result<Vec<Vec<f32>>, PreprocessError> {
+) -> Result<Vec<Tile>, PreprocessError> {
     admissible(rows.width, rows.height, config)?;
 
     let size = config.input_size;
@@ -274,7 +257,7 @@ pub(crate) fn preprocess_rows(
         tile_starts(height, size, stride).into_iter().map(|y| (0, y)).collect()
     };
 
-    Ok(boxes.into_iter().map(|(x, y)| to_tensor(resized, x, y, size)).collect())
+    Ok(boxes.into_iter().map(|(x, y)| Tile::from_rows(resized, x, y, size)).collect())
 }
 
 #[cfg(test)]
@@ -289,7 +272,11 @@ mod tests {
     }
 
     fn tiles(image: &DynamicImage) -> Result<Vec<Vec<f32>>, PreprocessError> {
-        preprocess_tiles(image, &PreprocessConfig::default())
+        preprocess_tiles(image, &PreprocessConfig::default()).map(tensors)
+    }
+
+    fn tensors(tiles: Vec<Tile>) -> Vec<Vec<f32>> {
+        tiles.iter().map(Tile::to_tensor).collect()
     }
 
     /// The frame's pixels in a padded four-byte buffer with an alpha that varies.
@@ -338,8 +325,8 @@ mod tests {
                     .to_image();
                 let expected = tiles(&DynamicImage::ImageRgb8(copy)).unwrap();
 
-                assert_eq!(preprocess_rows(raw.pixel_rows(rect), &config).unwrap(), expected, "{rect:?}");
-                assert_eq!(preprocess_rows(image.pixel_rows(rect), &config).unwrap(), expected, "{rect:?}");
+                assert_eq!(preprocess_rows(raw.pixel_rows(rect), &config).map(tensors).unwrap(), expected, "{rect:?}");
+                assert_eq!(preprocess_rows(image.pixel_rows(rect), &config).map(tensors).unwrap(), expected, "{rect:?}");
             }
         }
     }

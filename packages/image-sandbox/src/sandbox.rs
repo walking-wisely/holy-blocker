@@ -20,6 +20,7 @@ use crate::gate::{Gate, GateConfig, Scan};
 use crate::preprocess::{PreprocessConfig, preprocess_tiles};
 use crate::raw::{Frame, PixelLayout, RawFrame};
 use crate::regions::{Rect, find};
+use crate::tile::Tile;
 
 /// What the proxy should do with an image response body.
 ///
@@ -241,7 +242,7 @@ impl ImageSandbox {
     fn scan_screen<F: Frame>(
         &self,
         frame: &F,
-        classify: &mut dyn FnMut(&[f32]) -> Result<ClassifyResult, ClassifierError>,
+        classify: &mut dyn FnMut(&Tile) -> Result<ClassifyResult, ClassifierError>,
     ) -> ScoredVerdict {
         let mut passes = 0;
         let scan = self.gate.lock().unwrap_or_else(PoisonError::into_inner).scan(
@@ -478,7 +479,7 @@ mod tests {
     fn a_screen_scan_counts_the_passes_it_made_and_what_it_reused() {
         let sandbox = ImageSandbox { config: config(0.3, 0.5), ..ImageSandbox::disabled() };
         let calls = std::cell::Cell::new(0);
-        let mut clean = |_: &[f32]| {
+        let mut clean = |_: &Tile| {
             calls.set(calls.get() + 1);
             Ok(ClassifyResult { safe_score: 1.0, sexy_score: 0.0, explicit_score: 0.0, levels: [0.0; 4] })
         };
@@ -500,7 +501,7 @@ mod tests {
     fn the_levels_behind_a_warn_or_a_block_are_kept() {
         let levels = [0.05, 0.05, 0.3, 0.6];
         let answer = |sexy_score, explicit_score| {
-            move |_: &[f32]| {
+            move |_: &Tile| {
                 Ok(ClassifyResult { safe_score: 0.0, sexy_score, explicit_score, levels })
             }
         };

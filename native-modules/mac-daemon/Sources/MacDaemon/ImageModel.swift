@@ -9,6 +9,8 @@ public enum ImageModel {
     public static let noticeNames = ["LICENSE-Freepik.txt", "LICENSE-EVA.txt"]
     /// Written beside the model by `machine-learning/bench/export.py`.
     static let provenanceName = "model.json"
+    /// The kind of input the linked classifier feeds the model.
+    static let modelInput = "image"
 
     struct Manifest: Decodable {
         let model: String
@@ -97,12 +99,17 @@ public enum ImageModel {
     public enum StagingError: Error, Equatable, CustomStringConvertible {
         case missing(String)
         case revisionMismatch(manifest: String, model: String)
+        case inputMismatch(model: String?)
 
         public var description: String {
             switch self {
             case .missing(let name): return "no readable \(name)"
             case .revisionMismatch(let manifest, let model):
                 return "the manifest names revision \(manifest), the model was built from \(model)"
+            case .inputMismatch(let model):
+                return "the model takes \(model ?? "an unrecorded") input, this build needs "
+                    + "\(ImageModel.modelInput); export it again with "
+                    + "machine-learning/bench/export.py"
             }
         }
     }
@@ -118,7 +125,10 @@ public enum ImageModel {
             throw StagingError.missing(name)
         }
 
-        struct Provenance: Decodable { let revision: String }
+        struct Provenance: Decodable {
+            let revision: String
+            let input: String?
+        }
         func read<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
             guard
                 let data = fileManager.contents(
@@ -132,6 +142,9 @@ public enum ImageModel {
         guard manifest.revision == provenance.revision else {
             throw StagingError.revisionMismatch(
                 manifest: manifest.revision, model: provenance.revision)
+        }
+        guard provenance.input == modelInput else {
+            throw StagingError.inputMismatch(model: provenance.input)
         }
         return names.map { directory.appendingPathComponent($0) }
     }
