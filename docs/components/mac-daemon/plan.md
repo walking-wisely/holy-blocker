@@ -848,7 +848,7 @@ that nothing reads. `scripts/measure-cpu.sh` measures it, with `scripts/motion-w
 moving screen. The trial app is built into `~/Applications` and signed with a fixed identity, so a
 Screen Recording grant is expected to outlive a rebuild.
 
-### Cheaper scans <!-- step: mac-daemon.scan-handover -->
+### ~~Cheaper scans~~ **Done.** <!-- step: mac-daemon.scan-handover -->
 
 - The image scanner makes no call to the classifier while no new frame has arrived and Rust
   reports no unfinished work: regions pending, a failed pass, or a changed positive place the pass
