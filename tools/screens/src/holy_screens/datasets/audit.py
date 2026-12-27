@@ -63,6 +63,18 @@ def sample(records: dict, paths: dict, truths: dict, out: Path, crops=150, scree
     return len(rows)
 
 
+def answered(path: Path) -> bool:
+    """Whether the file holds anything a person typed. One saved in another layout counts."""
+    if not path.exists():
+        return False
+    with path.open(newline="") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames != COLUMNS:
+            return True
+        typed = COLUMNS[COLUMNS.index("answer") :]
+        return any((row[column] or "").strip() for row in reader for column in typed)
+
+
 def counted(truth: dict) -> list[dict]:
     return [
         p for p in truth["pictures"] if not p["ignore"] and min(p["box"][2:]) >= SIZE_FLOOR

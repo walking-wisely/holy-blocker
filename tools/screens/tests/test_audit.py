@@ -1,6 +1,6 @@
 import pytest
 
-from holy_screens.datasets import audit
+from holy_screens.datasets import audit, download, run
 
 
 def test_crops_answered_as_pictures_lower_the_false_discovery_share():
@@ -32,3 +32,41 @@ def test_screens_answered_correct_the_miss_rate_on_the_audited_sample():
     assert corrected["screens_answered"] == 1
     assert corrected["sample_fnr_labelled"] == pytest.approx(1 / 3)
     assert corrected["sample_fnr_corrected"] == pytest.approx(2 / 5)
+
+
+BLANK = ",".join(audit.COLUMNS) + "\ncrop,crop-000.png,1,,,,\n"
+
+
+def answers(target, text):
+    (target / "webui").mkdir(parents=True)
+    path = target / "webui" / "answers.csv"
+    path.write_text(text)
+    return path
+
+
+@pytest.fixture
+def empty_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(download.sys, "platform", "linux")
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "current").write_text("store")
+    return tmp_path / "out"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [BLANK.replace("1,,,,", "1,not,,,"), BLANK.replace("1,,,,", "1,,,0,"), "kind;answer\n"],
+)
+def test_a_filled_answers_file_is_not_sampled_over(tmp_path, empty_run, text):
+    path = answers(tmp_path / "audit", text)
+
+    with pytest.raises(ValueError, match="answers"):
+        run.audit_sample(empty_run, tmp_path / "audit", tmp_path)
+
+    assert path.read_text() == text
+    run.audit_sample(empty_run, tmp_path / "audit", tmp_path, overwrite_answers=True)
+
+
+def test_an_answers_file_nobody_has_filled_is_sampled_over(tmp_path, empty_run):
+    answers(tmp_path / "audit", BLANK)
+
+    run.audit_sample(empty_run, tmp_path / "audit", tmp_path)

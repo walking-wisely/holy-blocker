@@ -1,5 +1,6 @@
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from .download import FILES, ROOT, download
@@ -33,7 +34,13 @@ def _run(args) -> int:
 def _audit_sample(args) -> int:
     from .run import audit_sample
 
-    audit_sample(args.run_dir, args.out, args.root)
+    try:
+        audit_sample(
+            args.run_dir, args.out, args.root, overwrite_answers=args.overwrite_answers
+        )
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
     print(args.out)
     return 0
 
@@ -77,3 +84,5 @@ def register(commands) -> None:
         command.add_argument("--run", dest="run_dir", type=Path, default=RUNS)
         command.add_argument("--out", type=Path, default=AUDIT)
         command.set_defaults(run=handler)
+        if name == "audit-sample":
+            command.add_argument("--overwrite-answers", action="store_true")

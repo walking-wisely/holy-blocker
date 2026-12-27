@@ -232,9 +232,14 @@ def markdown(result: dict, side: str) -> str:
     return "\n".join(lines)
 
 
-def audit_sample(out: Path, target: Path, root: Path = ROOT, crops=150, screens=50) -> None:
+def audit_sample(
+    out: Path, target: Path, root: Path = ROOT, crops=150, screens=50, overwrite_answers=False
+) -> None:
     """Tune side only, so that nothing held out is ever looked at."""
     private_dir(target)
+    filled = [d for d in DATASETS if audit.answered(target / d / "answers.csv")]
+    if filled and not overwrite_answers:
+        raise ValueError(f"filled answers.csv under {target}: {', '.join(filled)}")
     for dataset in DATASETS:
         if not _records(out, dataset):
             continue

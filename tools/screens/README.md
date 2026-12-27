@@ -47,6 +47,8 @@ uv run holy-screens datasets audit-sample # overlays and an empty answers.csv pe
 uv run holy-screens datasets audit-score  # rates corrected by the filled answers.csv
 ```
 
+`audit-sample` refuses to replace a filled `answers.csv` unless given `--overwrite-answers`.
+
 `run` saves every 500 screens, so it can be interrupted and started again to continue. With
 `--minutes N` it starts no new shard after N minutes and reports on the screens done, which are
 spread evenly over each set; `--minutes 0` only reports.
