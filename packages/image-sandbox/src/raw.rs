@@ -46,6 +46,14 @@ pub trait Frame {
     }
 }
 
+fn assert_inside(rect: Rect, width: u32, height: u32) {
+    let fits = |start: u32, length, limit| start.checked_add(length).is_some_and(|end| end <= limit);
+    assert!(
+        fits(rect.x, rect.width, width) && fits(rect.y, rect.height, height),
+        "rect outside the frame"
+    );
+}
+
 /// How a pixel's colours are stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PixelOrder {
@@ -101,7 +109,7 @@ impl Frame for RgbImage {
     }
 
     fn pixel_rows(&self, rect: Rect) -> PixelRows<'_> {
-        assert!(rect.x + rect.width <= self.width() && rect.y + rect.height <= self.height());
+        assert_inside(rect, self.width(), self.height());
         let stride = self.width() as usize * 3;
         let start = rect.y as usize * stride + rect.x as usize * 3;
         PixelRows {
@@ -269,7 +277,7 @@ impl Frame for RawFrame<'_> {
     }
 
     fn pixel_rows(&self, rect: Rect) -> PixelRows<'_> {
-        assert!(rect.x + rect.width <= self.width && rect.y + rect.height <= self.height);
+        assert_inside(rect, self.width, self.height);
         let start = rect.y as usize * self.stride + rect.x as usize * BYTES_PER_PIXEL;
         PixelRows {
             bytes: &self.pixels[start.min(self.pixels.len())..],
@@ -287,6 +295,12 @@ mod tests {
 
     /// One pixel, in the byte order a BGRA framebuffer stores pure red.
     const RED_BGRA: [u8; 4] = [0x00, 0x00, 0xFF, 0xFF];
+
+    #[test]
+    #[should_panic(expected = "rect outside the frame")]
+    fn a_rect_whose_edge_overflows_is_refused() {
+        RgbImage::new(4, 4).pixel_rows(Rect::new(u32::MAX, 0, 2, 2));
+    }
 
     fn whole<F: Frame>(frame: &F) -> RgbImage {
         let (width, height) = frame.dimensions();
