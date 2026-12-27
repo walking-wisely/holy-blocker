@@ -6,7 +6,6 @@ repository and out of Time Machine backups. Nothing here runs anything a dataset
 
 import hashlib
 import json
-import shutil
 import subprocess
 import sys
 import urllib.request
@@ -84,6 +83,15 @@ def sha256_of(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+def _copy(source, out, room: int, name: str) -> None:
+    while chunk := source.read(1 << 20):
+        room -= len(chunk)
+        if room < 0:
+            Path(out.name).unlink()
+            raise ValueError(f"{name}: more than the pinned size was served")
+        out.write(chunk)
+
+
 def fetch(file: File, root: Path, attempts: int = 6) -> Path:
     target = root / "raw" / file.dataset / file.name
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -101,9 +109,11 @@ def fetch(file: File, root: Path, attempts: int = 6) -> Path:
             request.add_header("Range", f"bytes={have}-")
         try:
             with urllib.request.urlopen(request, timeout=60) as response:
+                if not response.url.startswith("https://"):
+                    raise ValueError(f"{file.name}: not served over https")
                 mode = "ab" if response.status == 206 else "wb"
                 with partial.open(mode) as out:
-                    shutil.copyfileobj(response, out, 1 << 20)
+                    _copy(response, out, file.size - out.tell(), file.name)
         except OSError:
             if attempt == attempts:
                 raise
