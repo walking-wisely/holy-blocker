@@ -1,0 +1,8 @@
+id = "mac-daemon.blocked-screen-rescans"
+title = "An unchanged screen under a block with regions pending is still sent twice a second, though no pass is made"
+status = "pending"
+evidence = ""
+kind = "bug"
+regressed_step = "mac-daemon.scan-handover"
+acceptance = "code"
+verify = "cargo test from packages/image-sandbox"

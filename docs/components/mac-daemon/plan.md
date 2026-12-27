@@ -848,6 +848,26 @@ that nothing reads. `scripts/measure-cpu.sh` measures it, with `scripts/motion-w
 moving screen. The trial app is built into `~/Applications` and signed with a fixed identity, so a
 Screen Recording grant is expected to outlive a rebuild.
 
+### ~~Cheaper scans~~ **Done.** <!-- step: mac-daemon.scan-handover -->
+
+- The image scanner makes no call to the classifier while no new frame has arrived and Rust
+  reports no unfinished work: regions pending, a failed pass, or a changed positive place the pass
+  budget left over. The last verdict stands. A frame counts as sent only once the call is claimed,
+  and a reset forgets it. A call is still made every few seconds, and when the front application
+  changes.
+- The frame crosses into Rust as a borrowed `&[u8]`, which UniFFI passes without copying.
+  Verdicts and scores are unchanged.
+- The frame fingerprint is computed only when there is a text scanner to use it.
+
+Keeping the capture buffer instead of copying it, and converting only what is scored, are a later
+step. Measured with `scripts/measure-cpu.sh` on a still screen and a moving one.
+
+### Rescans under a block <!-- step: mac-daemon.blocked-screen-rescans -->
+
+While a block stands with regions pending, the sweep does not advance and the scanner keeps
+calling. Stopping those calls must not apply when the block rests only on changed places the pass
+budget has not reached, or a block on content that has gone stays up until the periodic call.
+
 ## What this package does not cover
 
 - **Classification** — text-policy, OCR, and image ML stay in their own packages. The daemon calls

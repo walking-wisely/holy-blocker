@@ -257,15 +257,17 @@ public final class ScanLoop {
             verdicts.append(verdict)
         }
 
-        let fingerprint = FrameFingerprint.make(from: frame)
-        if let textScanner,
-            shouldRunOCR(now: now, fingerprint: fingerprint, forcedByEvent: eventResolvedThisTick)
-        {
-            lastOCRScanAt = now
-            lastOCRFingerprint = fingerprint
-            let verdict = applyProtectionMode(mode, to: textScanner.scan(frame))
-            textVerdict = verdict
-            verdicts.append(verdict)
+        if let textScanner {
+            let fingerprint = FrameFingerprint.make(from: frame)
+            if shouldRunOCR(
+                now: now, fingerprint: fingerprint, forcedByEvent: eventResolvedThisTick)
+            {
+                lastOCRScanAt = now
+                lastOCRFingerprint = fingerprint
+                let verdict = applyProtectionMode(mode, to: textScanner.scan(frame))
+                textVerdict = verdict
+                verdicts.append(verdict)
+            }
         }
 
         return verdicts

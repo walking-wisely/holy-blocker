@@ -61,6 +61,8 @@ pub struct Scan {
     pub flat: usize,
     /// Regions on this frame that still wait for a pass.
     pub pending: usize,
+    /// Scanning the same pixels again could change the answer.
+    pub unfinished: bool,
     /// The crop the highest `explicit` score came from.
     pub explicit_rect: Option<Rect>,
 }
@@ -168,6 +170,7 @@ impl Gate {
             reused: 0,
             flat: 0,
             pending: 0,
+            unfinished: false,
             explicit_rect: None,
         };
         if admissible(width, height, preprocess).is_err() {
@@ -371,6 +374,9 @@ impl Gate {
             .filter(|(_, key)| self.known(*key).is_none())
             .count();
         pass.complete &= pass.pending == 0;
+        pass.unfinished = !pass.complete
+            || !self.sweep.is_empty()
+            || self.held.iter().any(|h| h.changed_since.is_some());
 
         for (key, scores) in std::mem::take(&mut self.cache) {
             if used.contains(&key) {
@@ -1255,5 +1261,74 @@ mod tests {
         let (scan, calls) = gate.scan(&frame, &boxes);
 
         assert_eq!((calls, scan.pending), (6, 5));
+    }
+
+    #[test]
+    fn a_held_place_the_budget_left_over_asks_for_another_scan() {
+        let boxes = [spots()[0], spots()[5]];
+        let mut frame = page(&boxes);
+        for &b in &boxes {
+            paint_warm(&mut frame, b, 0);
+        }
+        let mut gate = Budgeted::new();
+        for _ in 0..4 {
+            gate.scan(&frame, &boxes);
+        }
+        gate.gate.config.pass_budget = 1;
+        let clean = page(&boxes);
+
+        let (left_over, _) = gate.scan(&clean, &[]);
+        let (cleared, calls) = gate.scan(&clean, &[]);
+
+        assert_eq!((left_over.pending, left_over.unfinished), (0, true));
+        assert_eq!((calls, cleared.unfinished), (1, false));
+    }
+
+    #[test]
+    fn regions_waiting_for_a_pass_ask_for_another_scan() {
+        let boxes = spots();
+        let frame = page(&boxes);
+        let mut gate = Budgeted::new();
+
+        let first = gate.scan(&frame, &boxes).0;
+        let second = gate.scan(&frame, &boxes).0;
+
+        assert_eq!((first.unfinished, second.unfinished), (true, false));
+    }
+
+    #[test]
+    fn a_failed_pass_that_leaves_nothing_pending_asks_for_another_scan() {
+        let whole_only = |_: &RgbImage| None;
+        let mut frame = noise(WIDTH, HEIGHT);
+        let mut fake = Fake::new();
+        fake.scan_with(&frame, 0, &whole_only);
+        frame.get_pixel_mut(0, 0).0[0] ^= 1;
+        fake.broken = true;
+
+        let (scan, _) = fake.scan_with(&frame, 1, &whole_only);
+
+        assert_eq!((scan.pending, scan.unfinished), (0, true));
+    }
+
+    #[test]
+    fn regions_still_queued_ask_for_another_scan_when_none_is_pending() {
+        let boxes = spots();
+        let mut gate = Budgeted::new();
+        gate.scan(&page(&boxes), &boxes);
+        gate.gate.config.pass_budget = 1;
+        let mut next = page(&boxes);
+        for &b in &boxes {
+            paint(&mut next, b, 50);
+        }
+        paint_explicit(&mut next, boxes[7]);
+
+        let mut scan = gate.scan(&next, &[]).0;
+        for _ in 0..10 {
+            if scan.unfinished {
+                scan = gate.scan(&next, &[]).0;
+            }
+        }
+
+        assert!(blocked(scan), "{scan:?}");
     }
 }

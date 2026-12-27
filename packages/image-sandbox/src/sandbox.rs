@@ -112,6 +112,8 @@ pub struct ScreenStats {
     pub last_passes: u32,
     pub last_reused: u32,
     pub last_pending: u32,
+    /// See `Scan::unfinished`.
+    pub unfinished: bool,
     /// Model passes that returned an error, since the sandbox was built.
     pub failures: u64,
     pub last_failure: Option<String>,
@@ -270,6 +272,7 @@ impl ImageSandbox {
             stats.last_passes = passes;
             stats.last_reused = u32::try_from(scan.reused).unwrap_or(u32::MAX);
             stats.last_pending = u32::try_from(scan.pending).unwrap_or(u32::MAX);
+            stats.unfinished = scan.unfinished;
         }
         tracing::debug!(
             scored = scan.scored,
@@ -466,6 +469,7 @@ mod tests {
         assert_eq!(scored, ScoredVerdict::unscored_allow());
         let stats = sandbox.screen_stats();
         assert!(stats.failures > 0);
+        assert!(stats.unfinished);
         assert_eq!(stats.last_failure, Some(ClassifierError::Unavailable.to_string()));
     }
 
@@ -488,6 +492,7 @@ mod tests {
         assert_eq!((second.scans, second.passes, second.last_passes), (2, calls.get(), 0));
         assert!(second.last_reused > 0);
         assert_eq!((second.last_pending, second.failures), (0, 0));
+        assert!(!second.unfinished);
     }
 
     #[test]
@@ -529,6 +534,7 @@ mod tests {
             reused: 0,
             flat: 0,
             pending: 0,
+            unfinished: false,
             explicit_rect: None,
         };
 

@@ -16,7 +16,7 @@ private func frame(_ byte: UInt8 = 0x80) -> CapturedFrame {
 private func stats(box: FrameBox?) -> FrameStats {
     FrameStats(
         blockedBox: box, drivingLevels: [0.01, 0.02, 0.07, 0.9], scans: 1, passes: 1,
-        lastPasses: 1, lastReused: 0, lastPending: 0, failures: 0, lastFailure: nil)
+        lastPasses: 1, lastReused: 0, lastPending: 0, unfinished: false, failures: 0, lastFailure: nil)
 }
 
 private let box = FrameBox(x: 1, y: 2, width: 3, height: 4)

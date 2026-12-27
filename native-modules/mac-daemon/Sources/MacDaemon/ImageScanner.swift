@@ -94,8 +94,10 @@ public final class RealImageClassifier: ImageClassifying, @unchecked Sendable {
         // `CapturedFrame.pixels` is BGRA and tightly packed — `PixelBufferCopy.depad` guarantees
         // both. Passing the wrong layout does not fail; it scores a colour-swapped image, which is
         // why the parameter is explicit on the Rust side rather than assumed.
-        return guardHandle.classifyFrame(
-            pixels: Data(pixels), width: UInt32(width), height: UInt32(height), layout: .bgra)
+        return PixelHandover.lend(pixels) {
+            guardHandle.classifyFrame(
+                pixels: $0, width: UInt32(width), height: UInt32(height), layout: .bgra)
+        }
     }
 
     public func resetScreen() {
@@ -106,6 +108,19 @@ public final class RealImageClassifier: ImageClassifying, @unchecked Sendable {
 
     public func screenStats() -> FrameStats? {
         guardHandle.screenStats()
+    }
+}
+
+enum PixelHandover {
+    /// The `Data` borrows the array's storage and must not outlive `body`.
+    static func lend<R>(_ pixels: [UInt8], _ body: (Data) -> R) -> R {
+        pixels.withUnsafeBytes { buffer in
+            guard let base = buffer.baseAddress else { return body(Data()) }
+            return body(
+                Data(
+                    bytesNoCopy: UnsafeMutableRawPointer(mutating: base), count: buffer.count,
+                    deallocator: .none))
+        }
     }
 }
 
@@ -333,6 +348,10 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
     /// verb, a future `EventHooks` burst) cannot queue inference faster than it completes.
     public static let defaultMinimumInterval: TimeInterval = 0.5
 
+    /// How long a frame already classified goes before it is sent again, so that the gate's
+    /// time-based passes still happen on a still screen.
+    public static let refreshInterval: TimeInterval = 5
+
     private let classifier: ImageClassifying
     private let dispatcher: ClassificationDispatching
     private let minimumInterval: TimeInterval
@@ -353,6 +372,10 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         private var _lastDuration: TimeInterval?
         private var _application: String?
         private var _scored = false
+        /// The frame last handed over, by its capture time.
+        private var _sent: Date?
+        private var _sentApplication: String?
+        private var _unfinished = false
 
         var scored: Bool {
             lock.lock()
@@ -391,28 +414,42 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
             then()
             _verdict = ImageScanner.allowVerdict
             _lastStartedAt = nil
+            _sent = nil
+            _sentApplication = nil
+            _application = nil
             _scored = false
             _generation += 1
         }
 
-        /// Claims the slot if nothing is in flight and the interval has elapsed. Returns the
-        /// generation to finish under if the caller should start a classification — one atomic test-and-set, so two ticks landing
+        /// Claims the slot if nothing is in flight, the interval has elapsed and there is something
+        /// to ask: a new frame, another application in front, unfinished work or a stale answer.
+        /// Returns the generation to finish under — one atomic test-and-set, so two ticks landing
         /// close together cannot both dispatch.
-        func claim(at instant: Date, minimumInterval: TimeInterval) -> Int? {
+        func claim(
+            at instant: Date, minimumInterval: TimeInterval, frame captured: Date,
+            application: String?
+        ) -> Int? {
             lock.lock()
             defer { lock.unlock() }
             guard !_inFlight else { return nil }
-            if let last = _lastStartedAt, instant.timeIntervalSince(last) < minimumInterval {
-                return nil
+            if let last = _lastStartedAt {
+                let elapsed = instant.timeIntervalSince(last)
+                guard elapsed >= minimumInterval else { return nil }
+                guard
+                    captured != _sent || application != _sentApplication || _unfinished
+                        || elapsed >= ImageScanner.refreshInterval
+                else { return nil }
             }
             _inFlight = true
             _lastStartedAt = instant
+            _sent = captured
+            _sentApplication = application
             return _generation
         }
 
         func finish(
             with verdict: ScanVerdict, scored: Bool, application: String?, generation: Int,
-            duration: TimeInterval, accepted: () -> Void
+            duration: TimeInterval, unfinished: Bool, accepted: () -> Void
         ) {
             lock.lock()
             defer { lock.unlock() }
@@ -422,6 +459,7 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
             guard generation == _generation else { return }
             _verdict = verdict
             _scored = scored
+            _unfinished = unfinished
             _application = application
             accepted()
         }
@@ -473,7 +511,8 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         dispatcher.dispatch { classifier.resetScreen() }
     }
 
-    /// Returns the most recent completed verdict, starting a new classification if one is due.
+    /// Returns the most recent completed verdict, starting a new classification if one is due and
+    /// could differ from it.
     ///
     /// This never blocks on inference. The verdict it returns describes a frame from up to one
     /// cadence ago, which is the deliberate trade described in the file header.
@@ -482,8 +521,12 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         // verb and any future caller do not, and dispatching a classification of nothing would burn
         // the interval slot.
         guard !frame.isEmpty else { return state.verdict }
-        let started = now()
-        guard let generation = state.claim(at: started, minimumInterval: minimumInterval) else {
+        let application = foreground()
+        guard
+            let generation = state.claim(
+                at: now(), minimumInterval: minimumInterval, frame: frame.captured,
+                application: application)
+        else {
             return state.verdict
         }
 
@@ -496,17 +539,19 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
         let width = frame.width
         let height = frame.height
 
-        let application = foreground()
         let witness = self.witness
         let captured = frame.captured
         dispatcher.dispatch {
             let clock = ContinuousClock()
             let begun = clock.now
             let outcome = classifier.classify(pixels: pixels, width: width, height: height)
+            // No counts means no model has answered yet.
+            let unfinished = classifier.screenStats()?.unfinished ?? true
             state.finish(
                 with: ImageMapping.scanVerdict(for: outcome), scored: outcome != .allow(score: nil),
                 application: application,
                 generation: generation, duration: (clock.now - begun) / .seconds(1),
+                unfinished: unfinished,
                 accepted: {
                     witness?.observe(
                         frame: CapturedFrame(
