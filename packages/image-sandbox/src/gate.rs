@@ -5,10 +5,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::time::{Duration, Instant};
 
-use image::DynamicImage;
-
 use crate::classifier::ClassifyResult;
-use crate::preprocess::{PreprocessConfig, admissible, preprocess_tiles, tile_count};
+use crate::preprocess::{PreprocessConfig, admissible, preprocess_rows, tile_count};
 use crate::raw::Frame;
 use crate::regions::{Rect, admissible_parts, share_crops};
 
@@ -504,12 +502,11 @@ fn classify_crop<F: Frame>(
     preprocess: &PreprocessConfig,
     classify: &mut dyn FnMut(&[f32]) -> Option<ClassifyResult>,
 ) -> Option<Scores> {
-    let crop = frame.crop(rect);
     let enlarging = PreprocessConfig {
         min_dimension: 1,
         ..*preprocess
     };
-    let tiles = preprocess_tiles(&DynamicImage::ImageRgb8(crop), &enlarging).ok()?;
+    let tiles = preprocess_rows(frame.pixel_rows(rect), &enlarging).ok()?;
     let mut max = Scores::default();
     for tile in &tiles {
         let result = classify(tile)?;

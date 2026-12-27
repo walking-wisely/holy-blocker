@@ -4,7 +4,16 @@
 //! `pretrained_cfg` of its `config.json`; `tests/tile_parity.rs` pins the result against the
 //! publisher's transform.
 
-use image::{DynamicImage, imageops::FilterType};
+use std::borrow::Cow;
+use std::marker::PhantomData;
+
+use fast_image_resize::images::TypedImage;
+use fast_image_resize::pixels::{InnerPixel, U8x3, U8x4};
+use fast_image_resize::{FilterType, ImageView, ResizeAlg, ResizeOptions, Resizer};
+use image::DynamicImage;
+
+use crate::raw::{Frame, PixelOrder, PixelRows};
+use crate::regions::Rect;
 
 /// Model input edge length.
 pub const INPUT_SIZE: u32 = 448;
@@ -108,24 +117,88 @@ fn scaled_size(width: u32, height: u32, target: u32) -> (u32, u32) {
     (new_width.max(1), new_height.max(1))
 }
 
-fn resize_shorter_side(image: &DynamicImage, target: u32) -> DynamicImage {
-    let (width, height) = (image.width(), image.height());
-    let (new_width, new_height) = scaled_size(width, height, target);
-    // Bicubic with a = -0.5, widened when downscaling. One axis at a time, horizontal first, so
-    // the overshoot is clipped to 8 bits between the passes as Pillow clips it.
-    image
-        .resize_exact(new_width, height, FilterType::CatmullRom)
-        .resize_exact(new_width, new_height, FilterType::CatmullRom)
+/// The rows of a [`PixelRows`] as the resizer's pixels.
+struct Source<'a, P> {
+    rows: PixelRows<'a>,
+    pixel: PhantomData<P>,
 }
 
-/// Normalise one already-cropped view into an NCHW f32 buffer.
-fn to_tensor(view: &DynamicImage) -> Vec<f32> {
-    let rgb = view.to_rgb8();
-    let pixel_count = (rgb.width() * rgb.height()) as usize;
+// SAFETY: every row returned is `width` pixels long.
+unsafe impl<P: InnerPixel> ImageView for Source<'_, P> {
+    type Pixel = P;
+
+    fn width(&self) -> u32 {
+        self.rows.width
+    }
+
+    fn height(&self) -> u32 {
+        self.rows.height
+    }
+
+    fn iter_rows(&self, start_row: u32) -> impl Iterator<Item = &[P]> {
+        (start_row..self.rows.height).map(|y| {
+            // SAFETY: the resizer's 8-bit pixels are byte arrays, with no alignment or invalid
+            // values.
+            unsafe { self.rows.row(y).align_to::<P>().1 }
+        })
+    }
+}
+
+fn convolve<P>(rows: PixelRows<'_>, width: u32, height: u32) -> Vec<u8>
+where
+    P: fast_image_resize::PixelTrait,
+{
+    let mut out = vec![0; width as usize * height as usize * P::size()];
+    let mut destination = TypedImage::<P>::from_buffer(width, height, &mut out)
+        .expect("buffer is sized for the image");
+    // The fourth byte of a framebuffer is not opacity to be weighted by.
+    let options = ResizeOptions::new()
+        .resize_alg(ResizeAlg::Convolution(FilterType::CatmullRom))
+        .use_alpha(false);
+    let source = Source::<P> { rows, pixel: PhantomData };
+    Resizer::new()
+        .resize_typed(&source, &mut destination, &options)
+        .expect("no crop box to be out of bounds");
+    out
+}
+
+/// Bicubic with a = -0.5, widened when downscaling.
+fn resize(rows: PixelRows<'_>, width: u32, height: u32) -> Vec<u8> {
+    match rows.order {
+        PixelOrder::Rgb => convolve::<U8x3>(rows, width, height),
+        PixelOrder::FourByte(_) => convolve::<U8x4>(rows, width, height),
+    }
+}
+
+/// One axis at a time, horizontal first, so the overshoot is clipped to 8 bits between the passes
+/// as Pillow clips it. An axis already at its size is left alone.
+///
+/// Returns the bytes `rows` now describes.
+fn resize_shorter_side<'a>(rows: &mut PixelRows<'a>, target: u32) -> Cow<'a, [u8]> {
+    let (width, height) = scaled_size(rows.width, rows.height, target);
+    let mut bytes = Cow::Borrowed(rows.bytes);
+    for (width, height) in [(width, rows.height), (width, height)] {
+        if (width, height) != (rows.width, rows.height) {
+            bytes = Cow::Owned(resize(PixelRows { bytes: &bytes, ..*rows }, width, height));
+            rows.stride = width as usize * rows.order.bytes_per_pixel();
+            (rows.width, rows.height) = (width, height);
+        }
+    }
+    bytes
+}
+
+/// Normalise the `size` square at `(x, y)` into an NCHW f32 buffer.
+fn to_tensor(rows: PixelRows<'_>, x: u32, y: u32, size: u32) -> Vec<f32> {
+    let pixel_count = (size * size) as usize;
+    let bytes_per_pixel = rows.order.bytes_per_pixel();
+    let offsets = rows.order.channel_offsets();
+    let start = x as usize * bytes_per_pixel;
     let mut tensor = vec![0.0f32; 3 * pixel_count];
-    for (index, pixel) in rgb.pixels().enumerate() {
+    let pixels = (y..y + size)
+        .flat_map(|row| rows.row(row)[start..start + size as usize * bytes_per_pixel].chunks_exact(bytes_per_pixel));
+    for (index, pixel) in pixels.enumerate() {
         for channel in 0..3 {
-            let scaled = pixel.0[channel] as f32 / 255.0;
+            let scaled = pixel[offsets[channel]] as f32 / 255.0;
             tensor[channel * pixel_count + index] = (scaled - MEAN[channel]) / STD[channel];
         }
     }
@@ -174,26 +247,41 @@ pub fn preprocess_tiles(
 ) -> Result<Vec<Vec<f32>>, PreprocessError> {
     admissible(image.width(), image.height(), config)?;
 
-    let size = config.input_size;
-    let resized = resize_shorter_side(image, size);
-    let stride = tile_stride(size);
+    let rgb = match image {
+        DynamicImage::ImageRgb8(rgb) => Cow::Borrowed(rgb),
+        other => Cow::Owned(other.to_rgb8()),
+    };
+    preprocess_rows(rgb.pixel_rows(Rect::new(0, 0, rgb.width(), rgb.height())), config)
+}
 
-    let (width, height) = (resized.width(), resized.height());
+/// [`preprocess_tiles`] for pixels borrowed from a frame.
+pub(crate) fn preprocess_rows(
+    rows: PixelRows<'_>,
+    config: &PreprocessConfig,
+) -> Result<Vec<Vec<f32>>, PreprocessError> {
+    admissible(rows.width, rows.height, config)?;
+
+    let size = config.input_size;
+    let stride = tile_stride(size);
+    let mut scaled = rows;
+    let bytes = resize_shorter_side(&mut scaled, size);
+    let resized = PixelRows { bytes: &bytes, ..scaled };
+    let (width, height) = (resized.width, resized.height);
+
     let boxes: Vec<(u32, u32)> = if width >= height {
         tile_starts(width, size, stride).into_iter().map(|x| (x, 0)).collect()
     } else {
         tile_starts(height, size, stride).into_iter().map(|y| (0, y)).collect()
     };
 
-    Ok(boxes
-        .into_iter()
-        .map(|(x, y)| to_tensor(&resized.crop_imm(x, y, size, size)))
-        .collect())
+    Ok(boxes.into_iter().map(|(x, y)| to_tensor(resized, x, y, size)).collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::raw::{Frame, PixelLayout, RawFrame};
+    use crate::regions::Rect;
     use image::{Rgb, RgbImage};
 
     fn solid(width: u32, height: u32, colour: [u8; 3]) -> DynamicImage {
@@ -202,6 +290,72 @@ mod tests {
 
     fn tiles(image: &DynamicImage) -> Result<Vec<Vec<f32>>, PreprocessError> {
         preprocess_tiles(image, &PreprocessConfig::default())
+    }
+
+    /// The frame's pixels in a padded four-byte buffer with an alpha that varies.
+    fn lent(image: &RgbImage, layout: PixelLayout) -> (Vec<u8>, usize) {
+        let stride = image.width() as usize * 4 + 7;
+        let mut bytes = vec![0xA5; stride * image.height() as usize];
+        for (x, y, pixel) in image.enumerate_pixels() {
+            let [red, green, blue] = pixel.0;
+            let colours = match layout {
+                PixelLayout::Bgra => [blue, green, red],
+                PixelLayout::Rgba => [red, green, blue],
+            };
+            let start = y as usize * stride + x as usize * 4;
+            bytes[start..start + 3].copy_from_slice(&colours);
+            bytes[start + 3] = (x * 31 + y * 17) as u8;
+        }
+        (bytes, stride)
+    }
+
+    fn noise(width: u32, height: u32) -> RgbImage {
+        RgbImage::from_fn(width, height, |x, y| {
+            let v = (x * 7919 + y * 104_729).wrapping_mul(2_654_435_761);
+            Rgb([(v >> 24) as u8, (v >> 16) as u8, (v >> 8) as u8])
+        })
+    }
+
+    #[test]
+    fn a_borrowed_rectangle_tiles_as_its_rgb_copy_does() {
+        let image = noise(700, 500);
+        let config = PreprocessConfig::default();
+        let rects = [
+            Rect::new(3, 5, 690, 470),
+            Rect::new(100, 50, 120, 100),
+            Rect::new(40, 30, 448, 448),
+            Rect::new(10, 2, 448, 490),
+            Rect::new(200, 7, 300, 448),
+            Rect::new(580, 380, 120, 120),
+        ];
+
+        for layout in [PixelLayout::Bgra, PixelLayout::Rgba] {
+            let (mut bytes, stride) = lent(&image, layout);
+            bytes.truncate(stride * 499 + 700 * 4);
+            let raw = RawFrame::new(&bytes, 700, 500, stride, layout).unwrap();
+            for rect in rects {
+                let copy = image::imageops::crop_imm(&image, rect.x, rect.y, rect.width, rect.height)
+                    .to_image();
+                let expected = tiles(&DynamicImage::ImageRgb8(copy)).unwrap();
+
+                assert_eq!(preprocess_rows(raw.pixel_rows(rect), &config).unwrap(), expected, "{rect:?}");
+                assert_eq!(preprocess_rows(image.pixel_rows(rect), &config).unwrap(), expected, "{rect:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_alpha_channel_does_not_change_the_tensor() {
+        let image = noise(600, 500);
+        let translucent = image::RgbaImage::from_fn(600, 500, |x, y| {
+            let [red, green, blue] = image.get_pixel(x, y).0;
+            image::Rgba([red, green, blue, (x + y) as u8])
+        });
+
+        assert_eq!(
+            tiles(&DynamicImage::ImageRgba8(translucent)),
+            tiles(&DynamicImage::ImageRgb8(image))
+        );
     }
 
     #[test]
@@ -218,16 +372,12 @@ mod tests {
 
     #[test]
     fn the_shorter_side_is_resized_not_the_longer_one() {
-        let resized = resize_shorter_side(&solid(900, 600, [1, 2, 3]), 448);
-
-        assert_eq!((resized.width(), resized.height()), (672, 448));
+        assert_eq!(scaled_size(900, 600, 448), (672, 448));
     }
 
     #[test]
     fn a_portrait_image_resizes_its_width() {
-        let resized = resize_shorter_side(&solid(300, 600, [1, 2, 3]), 448);
-
-        assert_eq!((resized.width(), resized.height()), (448, 896));
+        assert_eq!(scaled_size(300, 600, 448), (448, 896));
     }
 
     #[test]

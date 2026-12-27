@@ -676,6 +676,52 @@ only.
 | Hashing every pixel of a 3024x1964 RGB frame is small beside the 500 ms cadence | release build, `RandomState` hasher over 17.8 MB       | 7 ms (Apple silicon dev machine)                                 | holds                                           |
 | Classic detection finds pictures and little else                                | [`tools/screens`](../../../tools/screens/README.md)    | measured by the recall step                                      | synthetic screens only; unverified on real ones |
 
+## Preprocessing cost
+
+Resizing was about half of the macOS daemon's busy CPU. The step is pending until a running daemon
+is measured with this change alone.
+
+- **Cheaper preprocessing.** `fast_image_resize` resizes with the same bicubic filter, one axis at a
+  time, straight from the borrowed framebuffer, and the Core ML input is Float16.
+  <!-- step: image-sandbox.fast-resize -->
+
+Release build on an M5, one BGRA crop of a 2880x1800 frame to its tensors, median of 15, before and
+after. Levels are the difference from the previous tensors, out of 255, on the tiled parity fixture
+and on noise.
+
+| Crop      | Before ms | After ms | Largest level difference |
+| --------- | --------- | -------- | ------------------------ |
+| 2880x1800 | 46        | 4.1      | 1                        |
+| 1440x900  | 14.6      | 2.1      | 1                        |
+| 900x600   | 7.9       | 1.3      | 1                        |
+| 600x600   | 5.1       | 0.8      | 1                        |
+| 448x448   | 0.38      | 0.29     | 0                        |
+| 300x200   | 3.9       | 1.0      | 2                        |
+
+Offline replay of a drawn scrolling feed with
+[`tools/screen_replay`](../../../tools/screen_replay/run.py) on an M5, three rounds of 120 scans,
+this change against the previous code, with the same passes and reuse counts:
+
+| Measure        | Before | After |
+| -------------- | ------ | ----- |
+| CPU ms a scan  | 115.8  | 45.4  |
+| CPU ms a pass  | 19.3   | 7.6   |
+
+Every scan leaves tiles pending, so most scores are null and the replay does not show that the scores
+agree. Scores on real content were not compared.
+
+### Assumption audit, preprocessing cost
+
+| Claim | Falsifier | Observed | Verdict |
+| ----- | --------- | -------- | ------- |
+| `fast_image_resize` 6.2.0 CatmullRom, one axis per call, stays within 2 levels of the `image` crate and of Pillow 13.0.0, shrinking and enlarging | noise, checkerboards and both parity fixtures through all three | at most 2 of 255 against either; `tests/tile_parity.rs` passes unchanged | holds |
+| A four-byte pixel resizes as a three-byte one does when alpha is ignored | the same images as `U8x3` and `U8x4` | identical | holds |
+| A crop reads no pixel outside itself | read `resizer.rs` | a crop box filters over the whole source, so the rectangle is given as its own view; unit test against the copied crop | holds with that view |
+| `MLMultiArray` can be created as Float16 and gives the logits Core ML's Float32 conversion gives | 8 inputs through the compiled model as Float32, as ties-to-even Float16 and as truncated Float16 | first two bit-identical in all 8, truncated differs in all 8 | holds on an M5, macOS 27.2 |
+
+Reference documents: [fast_image_resize](https://docs.rs/fast_image_resize/6.2.0),
+[MLMultiArray](https://developer.apple.com/documentation/coreml/mlmultiarray).
+
 ## What this does not cover
 
 - Video frame handling — that is `packages/video-watchdog` (Phase 5 of the network pipeline).
