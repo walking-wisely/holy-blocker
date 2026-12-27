@@ -890,6 +890,10 @@ Measured 2026-12-27 on an M5, debug Swift build, one 60 s run each at 4.0 frames
 `scripts/motion-window.swift`: daemon CPU 13.8% of one core before, 8.7% after. A live block on the
 borrowed path has not been observed.
 
+A moving bar leaves the classifier nearly idle. On the busy feed (`scripts/compare-cpu.sh`, means of
+three 60 s runs each) the daemon read 21.5% at 7.3 model passes a second before and 20.4% at 8.0
+after: about 29 ms of CPU a pass before and 26 ms after.
+
 Reference documents:
 
 - [`SCStreamConfiguration.queueDepth`](https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/queuedepth)
