@@ -69,6 +69,7 @@ FILES = [
 
 def private_dir(path: Path) -> Path:
     """Owner-only and excluded from backups."""
+    path = path.resolve()
     if any((parent / ".git").exists() for parent in (path, *path.parents)):
         raise ValueError(f"refusing to write inside a repository: {path}")
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
