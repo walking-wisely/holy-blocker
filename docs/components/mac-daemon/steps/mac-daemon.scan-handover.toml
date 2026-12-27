@@ -1,0 +1,9 @@
+id = "mac-daemon.scan-handover"
+title = "The frame is sent to the classifier twice a second whether or not it changed, copied into it byte by byte, and fingerprinted even with no text scanner"
+status = "pending"
+evidence = ""
+kind = "bug"
+regressed_step = "mac-daemon.scanner-scan-loop"
+depends_on = ["mac-daemon.capture-frame-rate"]
+acceptance = "observation"
+verify = "./scripts/test.sh from native-modules/mac-daemon; cargo test from packages/image-sandbox-ffi"
