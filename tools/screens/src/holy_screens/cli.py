@@ -5,7 +5,8 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import photos
+from . import art, photos
+from .datasets.cli import register as register_datasets
 from .evaluate import evaluate
 
 OUTPUT = Path.home() / ".holy-blocker" / "screens"
@@ -24,17 +25,26 @@ def generate(args) -> int:
     from .plan import screen_specs
     from .render import render
 
-    out = (args.out or OUTPUT / f"seed-{args.seed}").resolve()
+    prefix = "" if args.art == "photo" else f"{args.art}-"
+    out = (args.out or OUTPUT / f"{prefix}seed-{args.seed}").resolve()
     if inside_repository(out):
         print(f"refusing to write inside a repository: {out}", file=sys.stderr)
         return 2
     entries = photos.load_list()
-    with ThreadPoolExecutor(8) as pool:
-        list(pool.map(lambda e: photos.fetch(e, photos.CACHE), entries))
+    if args.art == "photo":
+        source = photos.CACHE
+        with ThreadPoolExecutor(8) as pool:
+            list(pool.map(lambda e: photos.fetch(e, source), entries))
+        names = [e["file_name"] for e in entries]
+    else:
+        # As many as the photos, so that a seed lays out the same screens.
+        source = photos.CACHE.with_name(args.art)
+        names = art.write(args.art, source, len(entries))
     specs = screen_specs(args.seed, args.count)
-    failures = render(specs, args.seed, photos.CACHE, [e["file_name"] for e in entries], out)
+    failures = render(specs, args.seed, source, names, out)
     (out / "manifest.json").write_text(
-        json.dumps({"seed": args.seed, "screens": [s["id"] for s in specs]}) + "\n"
+        json.dumps({"seed": args.seed, "art": args.art, "screens": [s["id"] for s in specs]})
+        + "\n"
     )
     truths = load_truths(out)
     pictures = [p for t in truths.values() for p in t["pictures"] if not p["ignore"]]
@@ -94,6 +104,7 @@ def main() -> None:
     command.add_argument("--seed", type=int, default=1)
     command.add_argument("--count", type=int, default=480)
     command.add_argument("--out", type=Path)
+    command.add_argument("--art", choices=["photo", "drawn", "cel"], default="photo")
     command.set_defaults(run=generate)
 
     command = commands.add_parser("overlay", help="draw boxes over generated screens")
@@ -113,6 +124,8 @@ def main() -> None:
     command.add_argument("--count", type=int, default=320)
     command.add_argument("--seed", type=int, default=1)
     command.set_defaults(run=build_list)
+
+    register_datasets(commands)
 
     args = parser.parse_args()
     raise SystemExit(args.run(args))

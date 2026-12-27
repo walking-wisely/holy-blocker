@@ -612,6 +612,13 @@ proxy path classifies each image once already.
    [`tools/screens`](../../../tools/screens/README.md), report how many pictures reach the
    classifier, by worst case and mean, with the number of model passes before and after the gates.
    <!-- step: image-sandbox.gate-recall -->
+   **Public datasets.** The same question on labelled screenshots from macOS, the web and Android,
+   with drawn pictures added to the generated screens. Measurement only.
+   <!-- step: image-sandbox.real-recall -->
+   **A figure around a tiny image.** `convert.webui` drops a `figure` that contains an `img`
+   however small the `img` is, so a large picture can leave the truth files and only the tiny one is
+   counted. After the fix the WebUI truth files are prepared and run again.
+   <!-- step: image-sandbox.webui-figure-dedup -->
 5. **Demo.** A macOS e2e scenario: a still screen stops costing model passes, a picture that appears
    is classified, and the log shows scored and skipped counts.
    <!-- step: image-sandbox.gate-demo -->
@@ -621,6 +628,85 @@ proxy path classifies each image once already.
    never logged or sent, and are deleted after review
    ([scan-gating](../../decisions/scan-gating.md#measuring-misses)).
    <!-- step: image-sandbox.debug-frame-capture -->
+
+### Measured on public datasets
+
+`holy-screens datasets` ([how](../../../tools/screens/README.md#public-datasets)), finder and gate
+unchanged, 448 px model input, pictures 96 px and up unless said. **Rico is partial**: 22355 of
+59555 screens, spread evenly over the set; Screen2AX (986) and WebUI (20029) are whole. Brackets
+are 95% intervals over apps (Screen2AX, Rico) or pages (WebUI). Mean and worst are over the three
+datasets. Every screen is scanned cold, by a `Gate` that has seen nothing, so the passes, the screens
+over 6 passes and both miss rows are what a first scan costs, not what a live stream does.
+
+| Figure, %                            | Screen2AX (macOS) | WebUI (web)      | Rico (Android)   | Mean             | Worst            |
+| ------------------------------------ | ----------------- | ---------------- | ---------------- | ---------------- | ---------------- |
+| Miss in the first 6 passes           | 50.0 [34.8, 65.7] | 41.0 [39.5, 42.5] | 42.6 [40.4, 44.7] | 44.5 [39.3, 49.8] | 50.0 [41.7, 65.7] |
+| Miss after all passes                | 25.1 [14.0, 37.8] | 16.0 [14.5, 17.7] | 18.8 [17.1, 20.3] | 19.9 [16.2, 24.2] | 25.1 [18.1, 37.8] |
+| Screens with a miss, see below       | 40.7              | 48.6             | 44.4             | 44.5             | 48.6             |
+| Screens over 6 passes                | 96.2              | 87.9             | 98.2             | 94.1             | 98.2             |
+| False discovery share, crops         | 96.0              | 91.0             | 95.9             | 94.3             | 96.0             |
+| Pixel false positive rate, crops     | 87.9              | 65.9             | 82.6             | 78.8             | 87.9             |
+| False crops per screen (count)       | 19.7              | 9.4              | 9.8              | 13.0             | 19.7             |
+| Passes per screen, p50 / p95 / max   | 21 / 47 / 96      | 12 / 30 / 105    | 15 / 28 / 70     |                  |                  |
+| Finder CPU ms, p50 / p95 / max       | 18 / 50 / 79      | 8 / 28 / 97      | 8 / 20 / 37      |                  |                  |
+| Pictures 96 px and up / under        | 586 / 3273        | 22534 / 33901    | 15047 / 6749     |                  |                  |
+
+"Screens with a miss" is a share of the screens that have a picture 96 px and up (214 of 986, 7725
+of 20029 and 6250 of 22355), not of all screens.
+
+The tune and held-out halves agree within their intervals (mean miss 43.3 and 46.0). Under 96 px,
+over 99% are missed in the first 6 passes.
+
+| Miss in the first 6 passes by short side, % | Screen2AX | WebUI | Rico |
+| ------------------------------------------- | --------- | ----- | ---- |
+| 96 to 159 px                                | 90        | 86    | 80   |
+| 160 to 383 px                               | 37        | 32    | 32   |
+| 384 px and up                               | 0         | 4     | 0    |
+
+By label type: `AXImage` 50.0, `img` 41.1, `figure` 26.2, CLAY `IMAGE` 42.6.
+
+The miss rate depends strongly on screenshot resolution, and each set has its own mix of them, so
+the columns do not compare platforms, and none of them is the macOS daemon's rate.
+
+| Miss in the first 6 passes, % | Smaller screenshot    | Larger screenshot      |
+| ----------------------------- | --------------------- | ---------------------- |
+| WebUI                         | 16.5 at 1280x720      | 64.8 at 1920x1080      |
+| Rico                          | 18.3 at 540x960       | 46.4 at 1080x1920      |
+
+- On a cold scan every miss above is "covered but shrunk", because the whole-frame pass covers the
+  screen. In a live stream that pass runs only when it is due (every 30 s), while its last score was
+  positive, when a scan is over budget or when a crop is the whole frame, so a picture the finder's
+  crops miss can go unlooked at until the pass is next due: 30 s, or a few more on a still screen,
+  which the macOS daemon resends every 5 s. Pictures 96 px and up less than 90% covered by those crops
+  alone: Screen2AX 3.6%, WebUI 5.7% (every 20th screen), Rico 3.2% (every 60th), drawn art 13.9%.
+  "Shrunk" mixes a crop still queued past the budget with one that really is too small; the gap
+  between the first two rows is the queued part.
+- Over-budget screens are the rule here, unlike on the generated ones (33.5%).
+- The false figures count every unlabelled picture as false. They also count a crop that wholly
+  holds a labelled picture under half its area: 10.8, 14.9 and 6.1% of the false crops. No audit
+  answer is filled in yet, so they are upper bounds, not a false-box rate.
+- Finder CPU time was taken with six processes running beside a trial app.
+
+**Drawn art.** The same 480 generated layouts (seed 5, 1893 pictures) with photos, drawn
+illustrations and cel-shaded ones:
+
+| %                                          | Photo | Drawn | Cel  |
+| ------------------------------------------ | ----- | ----- | ---- |
+| Not 90% covered by the finder's own boxes  | 0.5   | 77.3  | 47.6 |
+| Not 90% covered by the crops made of them  | 0.1   | 13.9  | 10.9 |
+| Miss after all passes                      | 5.4   | 19.4  | 15.3 |
+| Miss in the first 6 passes                 | 55.4  | 66.8  | 65.6 |
+
+The finder does not box most flat-colour art as such; squared and shared crops catch much of it by
+standing next to something it did box. This is what the colour-cardinality rule below forbids
+shipping: the 30% single-colour test in `regions.rs` is such a rule, with no variance or linework
+term. The art is procedural, so the size of the effect on real drawings is not known.
+`datasets run` does not print the first two rows: they are the 90% coverage of the finder's boxes
+and crops in `screen_boxes`' `.gate` and predictions files.
+
+What the labels cannot measure: video (no set labels a playing video as a picture), CSS and page
+background images, pictures an app does not expose to accessibility, content inside web views and
+frames, and WebUI by site, since its repack carries no address.
 
 ### Measured
 

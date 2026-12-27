@@ -1,0 +1,7 @@
+id = "image-sandbox.real-recall"
+title = "miss and false-box rates on labelled public GUI datasets"
+status = "pending"
+evidence = "branch infra/picture-recall; figures in plan.md from records cached before the merge of master, Rico partial, hand audit not filled"
+depends_on = ["image-sandbox.gate-regions"]
+acceptance = "observation"
+verify = "cd tools/screens && uv run pytest"

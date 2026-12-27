@@ -65,6 +65,9 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
     "NSValue",
 ], optional = true }
 
+[dev-dependencies]
+libc = "0.2"
+
 # The Neural Engine tests build the old tensor input.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 block2 = "0.6"

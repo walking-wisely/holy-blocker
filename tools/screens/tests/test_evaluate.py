@@ -137,3 +137,19 @@ def test_resolved_is_split_by_the_model_floor():
         "pictures": 1,
     }
     assert report["resolved_by_floor"]["floor_and_up"]["resolved"] == 0.0
+
+
+def test_a_box_on_an_ignored_region_is_not_false():
+    truth = {
+        "width": 100,
+        "height": 100,
+        "layout": "real",
+        "pictures": [],
+        "text": [],
+        "chrome": [],
+        "ignore_regions": [[0, 0, 50, 50]],
+    }
+
+    report = evaluate({"s": truth}, {"s": [[0, 0, 50, 50], [60, 60, 20, 20]]})
+
+    assert report["false_boxes"]["total"] == 1
