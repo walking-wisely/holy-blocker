@@ -835,15 +835,13 @@ purpose, so the trigger stays and the wait changes instead.
 
 - `python -m tools.plan.ci_wait <pr>` polls `gh pr checks` until every check of the workflow that
   owns `CI gate` has finished, and prints the checks of other workflows that are pending or failing
-  as advisory. The gate is the whole workflow because editing a PR body starts a second CI run in
-  which the heavy jobs are skipped; its `CI gate` can pass while the original run's `rust` job
-  failed, and `gh pr checks` shows only the newer gate. The `workflow` field of each check keeps the
-  original run's jobs in the verdict. Exit 0 passed, 1 failed, 2 timed out, 3 the gate never
-  appeared, the PR head is not the pushed commit (a stale pass from an older head is ignored), or
+  as advisory. `Loop contract` is a separate workflow and blocks by name (see
+  [CI speed and an honest gate](#ci-speed-and-an-honest-gate)). Exit 0 passed, 1 failed, 2 timed out, 3 a blocking
+  check never appeared though nothing was still running, the PR head is not the pushed commit (a stale pass from an older head is ignored), or
   `gh` failed with its message, 4 cancelled. A rerun that has not started counts as newer than any
   finished result.
 - The step-loop gate 6 and the driver's prompt name this tool, say that foreground `sleep` is
-  refused in unattended sessions, and say that only `CI gate` gates a merge. A later advisory failure
+  refused in unattended sessions, and say that only `CI gate` and `Loop contract` gate a merge. A later advisory failure
   becomes a `kind = "bug"` step.
 
 Not covered: a CodeQL finding that arrives after the merge is not blocked, only reported.
@@ -930,3 +928,23 @@ step or a malformed finding. The `developer-flow` skill holds the tenets and age
 with their justification pages in [`flows/`](flows/README.md). No runtime flow is written by this step.
 
 Acceptance: `product`. The owner judges the method from the first flow run with it.
+
+### CI speed and an honest gate
+
+<!-- step: engineering.ci-speedup -->
+
+- CodeQL Rust leaves pull requests; it runs on pushes to `master`, weekly and on demand.
+- On a pull request `macos / mac-daemon` starts only for `native-modules/mac-daemon` and `macos / desktop` only for
+  `apps/desktop` (both also for `ci-platforms.yml`). Shared crates, the toolchain pin and the lockfile start them on
+  `master`.
+- `build-ffi.sh` builds `uniffi-bindgen` once for the crates that lock the same `uniffi` version.
+- Caches are saved only from `master`; every other ref restores.
+- `Loop contract` has its own workflow and `CI` no longer runs on a body edit, so every `CI gate` belongs to a run that
+  built the commit. `ci_wait` blocks on both.
+
+Not covered: a break caused by a shared crate or the lockfile reaches `master` before a macOS job sees it, and the
+next `master` push skips that job again, so the head can look green. A CodeQL Rust finding is reported only after
+merge.
+
+Acceptance: `observation`. Verify: `python3 -m unittest discover -s tools/plan/tests -t .`, then on real runs: a body
+edit adds no `CI gate`, a pull request has no Rust analysis, and a pull request run saves no cache.

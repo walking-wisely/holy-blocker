@@ -1,7 +1,10 @@
 import json
 import unittest
+from pathlib import Path
 
 from tools.plan import ci_wait
+
+WORKFLOWS = Path(__file__).resolve().parents[3] / ".github" / "workflows"
 
 
 def check(name, bucket, started="2026-10-01T10:00:00Z", workflow="CI"):
@@ -99,7 +102,7 @@ class WaitTest(unittest.TestCase):
         code = ci_wait.wait(
             fetch, gate="CI gate", timeout=kwargs.get("timeout", 300), interval=10,
             grace=kwargs.get("grace", 60), sleep=clock.sleep, clock=clock, out=lines.append,
-            expected_sha=expected,
+            expected_sha=expected, required=kwargs.get("required", ()),
         )
         return code, lines
 
@@ -124,6 +127,12 @@ class WaitTest(unittest.TestCase):
         code, lines = self.wait([snap([])], grace=30, timeout=600)
         self.assertEqual(code, 3)
         self.assertIn("never appeared", lines[-1])
+
+    def test_a_gate_not_yet_created_is_awaited_while_other_checks_run(self):
+        """GitHub creates the gate's check only once the jobs it needs have finished."""
+        building = snap([check("macos", "pending")])
+        code, _ = self.wait([building] * 10 + [snap([gate("pass")])], grace=30, timeout=600)
+        self.assertEqual(code, 0)
 
     def test_gh_errors_are_reported_instead_of_never_appeared(self):
         code, lines = self.wait([snap([], error="HTTP 401: Bad credentials")], grace=30, timeout=600)
@@ -151,6 +160,67 @@ class WaitTest(unittest.TestCase):
     def test_progress_is_printed_only_when_the_state_changes(self):
         code, lines = self.wait([snap([gate("pending")])] * 4 + [snap([gate("pass")])])
         self.assertEqual(len([l for l in lines if "pending" in l]), 1)
+
+
+def contract(bucket, **kw):
+    return check("Loop contract", bucket, workflow="Loop contract", **kw)
+
+
+class RequiredCheckTest(unittest.TestCase):
+    def state(self, checks):
+        return ci_wait.evaluate(checks, "CI gate", ("Loop contract",))[0]
+
+    def test_a_required_check_of_another_workflow_blocks(self):
+        self.assertEqual(self.state([gate("pass"), contract("fail")]), "fail")
+        self.assertEqual(self.state([gate("pass"), contract("pending")]), "pending")
+        self.assertEqual(self.state([gate("pass"), contract("cancel")]), "cancelled")
+
+    def test_a_passing_or_skipped_required_check_lets_the_gate_pass(self):
+        self.assertEqual(self.state([gate("pass"), contract("pass")]), "pass")
+        self.assertEqual(self.state([gate("pass"), contract("skipping")]), "pass")
+
+    def test_a_missing_required_check_is_pending_unless_the_gate_already_failed(self):
+        self.assertEqual(self.state([gate("pass")]), "pending")
+        self.assertEqual(self.state([gate("fail")]), "fail")
+
+    def test_a_newer_run_of_the_required_check_replaces_a_failed_one(self):
+        old = contract("fail", started="2026-10-01T10:00:00Z")
+        new = contract("pass", started="2026-10-01T10:05:00Z")
+        self.assertEqual(self.state([gate("pass"), old, new]), "pass")
+
+    def test_a_required_check_that_never_appears_is_named_after_the_grace_period(self):
+        code, lines = WaitTest.wait(self, [snap([gate("pass")])], required=("Loop contract",), grace=30)
+        self.assertEqual(code, 3)
+        self.assertIn("Loop contract never appeared", lines[-1])
+
+    def test_an_advisory_check_does_not_delay_a_missing_required_check(self):
+        scanning = snap([gate("pass"), check("Analyze", "pending", workflow="CodeQL")])
+        code, lines = WaitTest.wait(self, [scanning], required=("Loop contract",), grace=30, timeout=600)
+        self.assertEqual(code, 3)
+        self.assertIn("Loop contract never appeared", lines[-1])
+
+    def test_the_command_requires_the_loop_contract(self):
+        seen = {}
+        original = ci_wait.wait
+        ci_wait.wait = lambda *args, **kwargs: seen.update(kwargs) or 0
+        self.addCleanup(setattr, ci_wait, "wait", original)
+        ci_wait.main(["7", "--sha", "abc"])
+        self.assertEqual(seen["required"], ("Loop contract",))
+
+
+class GateWorkflowTest(unittest.TestCase):
+    def read(self, name):
+        return (WORKFLOWS / name).read_text(encoding="utf-8")
+
+    def test_the_gate_workflow_never_runs_on_a_body_edit(self):
+        """Such a run skips the builds, so its gate would pass for a commit nothing has built."""
+        self.assertNotIn("edited", self.read("ci.yml"))
+
+    def test_required_checks_are_rechecked_when_the_body_is_edited(self):
+        workflow = self.read("loop-contract.yml")
+        self.assertIn("edited", workflow)
+        for name in ci_wait.REQUIRED:
+            self.assertIn(f"name: {name}\n", workflow)
 
 
 class FakeGh:

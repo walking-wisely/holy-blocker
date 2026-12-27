@@ -1,0 +1,6 @@
+id = "engineering.ci-speedup"
+title = "shorter pull-request CI, master-only caches, and a CI gate that only reports built commits"
+status = "pending"
+evidence = ""
+acceptance = "observation"
+verify = "python3 -m unittest discover -s tools/plan/tests -t ."

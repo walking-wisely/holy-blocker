@@ -4,11 +4,11 @@ Usage:
     python -m tools.plan.ci_wait PR [--gate "CI gate"] [--sha SHA] [--timeout 600]
                                     [--interval 10] [--grace 120]
 
-The gate is every check in the workflow that owns the `CI gate` check, so a re-run triggered by a
-PR body edit, which skips the heavy jobs, cannot hide a failure in the original run. Checks from
-other workflows, such as CodeQL, are advisory: printed with the result, never waited on.
+The gate is every check in the workflow that owns the `CI gate` check, plus `Loop contract`, which
+has its own workflow so that a PR body edit can re-run it without producing a second gate. Other
+checks, such as CodeQL, are advisory: printed with the result, never waited on.
 
-Exit code 0 passed, 1 failed, 2 timed out, 3 the gate never appeared, the PR head is not the
+Exit code 0 passed, 1 failed, 2 timed out, 3 a blocking check never appeared, the PR head is not the
 expected commit, or gh failed, 4 cancelled.
 """
 
@@ -23,6 +23,7 @@ import time
 from dataclasses import dataclass
 
 GATE = "CI gate"
+REQUIRED = ("Loop contract",)
 PASS, FAIL, PENDING, CANCELLED = "pass", "fail", "pending", "cancelled"
 EXIT = {PASS: 0, FAIL: 1, CANCELLED: 4}
 TIMEOUT_EXIT, MISSING_EXIT = 2, 3
@@ -65,14 +66,14 @@ def _latest(checks: list[dict]) -> dict[str, dict]:
     return latest
 
 
-def evaluate(checks: list[dict], gate: str) -> tuple[str, dict[str, str]]:
+def evaluate(checks: list[dict], gate: str, required: tuple = ()) -> tuple[str, dict[str, str]]:
     latest = _latest(checks)
     found = latest.get(gate)
     if found is None:
         return PENDING, {}
     workflow = found.get("workflow")
     blocking = {n: c for n, c in latest.items() if workflow and c.get("workflow") == workflow}
-    blocking[gate] = found
+    blocking.update({n: latest[n] for n in (gate, *required) if n in latest})
     advisory = {
         n: c["bucket"]
         for n, c in latest.items()
@@ -83,6 +84,8 @@ def evaluate(checks: list[dict], gate: str) -> tuple[str, dict[str, str]]:
         return FAIL, advisory
     if "cancel" in buckets:
         return CANCELLED, advisory
+    if set(required) - set(blocking):
+        return PENDING, advisory
     if "pending" in buckets or buckets - {"pass", "skipping"} or found.get("bucket") != "pass":
         return PENDING, advisory
     return PASS, advisory
@@ -95,7 +98,7 @@ def _result(gate: str, state: str, advisory: dict[str, str]) -> str:
 
 def wait(
     fetch, gate: str, timeout: float, interval: float, grace: float, sleep, clock, out,
-    expected_sha: str,
+    expected_sha: str, required: tuple = (),
 ) -> int:
     if not expected_sha:
         raise ValueError("expected_sha is required: checks are only trusted for a known commit")
@@ -106,11 +109,16 @@ def wait(
         elapsed = clock() - started
         stale = snapshot.head != expected_sha
         checks = [] if stale else snapshot.checks
-        state, advisory = evaluate(checks, gate)
+        state, advisory = evaluate(checks, gate, required)
         if state != PENDING:
             out(_result(gate, state, advisory))
             return EXIT[state]
-        if not any(c.get("name") == gate for c in checks) and elapsed >= grace:
+        names = {c.get("name") for c in checks}
+        missing = [name for name in (gate, *required) if name not in names]
+        # Until the gate exists, any pending check may be a job it needs.
+        awaited = (gate, *required) if gate in names else names
+        running = any(c.get("bucket") == "pending" and c.get("name") in awaited for c in checks)
+        if missing and not running and elapsed >= grace:
             if stale and not snapshot.head:
                 reason = f"could not read the PR head ({snapshot.error or 'no output'})"
             elif stale:
@@ -118,7 +126,7 @@ def wait(
             elif snapshot.error:
                 reason = f"gh failed: {snapshot.error}"
             else:
-                reason = f"{gate} never appeared"
+                reason = f"{missing[0]} never appeared"
             out(f"{reason} after {round(grace)}s")
             return MISSING_EXIT
         if elapsed >= timeout:
@@ -182,6 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     return wait(
         lambda: fetch_snapshot(args.pr), args.gate, args.timeout, args.interval, args.grace,
         time.sleep, time.monotonic, lambda text: print(text, flush=True), expected,
+        required=REQUIRED,
     )
 
 
