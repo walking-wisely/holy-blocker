@@ -127,6 +127,15 @@ private final class Rig {
     #expect(rig.calls == 2)
 }
 
+@Test func aResetForgetsWhichApplicationWasInFront() {
+    let rig = Rig()
+    rig.scan(frame())
+
+    rig.scanner.reset()
+
+    #expect(rig.scanner.lastVerdictApplication == nil)
+}
+
 @Test func aFrameThatArrivedWhileAnotherWasInFlightIsNotMarkedAsSent() {
     let rig = Rig()
     _ = rig.scanner.scan(frame(1))

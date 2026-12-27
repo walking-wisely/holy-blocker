@@ -415,6 +415,8 @@ public final class ImageScanner: Scanner, @unchecked Sendable {
             _verdict = ImageScanner.allowVerdict
             _lastStartedAt = nil
             _sent = nil
+            _sentApplication = nil
+            _application = nil
             _scored = false
             _generation += 1
         }
