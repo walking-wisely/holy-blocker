@@ -3,6 +3,8 @@ use std::ptr::NonNull;
 use std::sync::{Mutex, PoisonError};
 
 use block2::RcBlock;
+use half::f16;
+use half::slice::HalfFloatSliceExt;
 use objc2::AllocAnyThread;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, ProtocolObject};
@@ -85,6 +87,11 @@ fn describe(error: Retained<NSError>) -> ClassifierError {
     ClassifierError::CoreMl(error.localizedDescription().to_string())
 }
 
+/// Rounds as Core ML rounds a Float32 array for the model's Float16 input.
+fn write_halves(tensor: &[f32], out: &mut [f16]) {
+    out.convert_from_f32_slice(tensor);
+}
+
 fn input_array(tensor: &[f32], size: usize) -> Result<Retained<MLMultiArray>, ClassifierError> {
     let shape = NSArray::from_retained_slice(&[1, 3, size, size].map(NSNumber::new_usize));
     // SAFETY: a four-dimensional shape of positive extents.
@@ -92,14 +99,13 @@ fn input_array(tensor: &[f32], size: usize) -> Result<Retained<MLMultiArray>, Cl
         MLMultiArray::initWithShape_dataType_error(
             MLMultiArray::alloc(),
             &shape,
-            MLMultiArrayDataType::Float32,
+            MLMultiArrayDataType::Float16,
         )
     }
     .map_err(describe)?;
 
-    let bytes = std::mem::size_of_val(tensor);
+    let bytes = tensor.len() * size_of::<f16>();
     let contiguous = [3 * size * size, size * size, size, 1];
-    let source = tensor.as_ptr();
     let written = std::cell::Cell::new(false);
     let handler = RcBlock::new(
         |pointer: NonNull<std::ffi::c_void>,
@@ -111,10 +117,12 @@ fn input_array(tensor: &[f32], size: usize) -> Result<Retained<MLMultiArray>, Cl
                 && (0..contiguous.len())
                     .all(|i| strides.objectAtIndex(i).as_usize() == contiguous[i]);
             if packed && length as usize >= bytes {
-                // SAFETY: the buffer holds at least `bytes` bytes and does not overlap `tensor`.
-                unsafe {
-                    std::ptr::copy_nonoverlapping(source.cast::<u8>(), pointer.as_ptr().cast(), bytes)
+                // SAFETY: the buffer is a Float16 array of at least `bytes` bytes that does not
+                // overlap `tensor`.
+                let halves = unsafe {
+                    std::slice::from_raw_parts_mut(pointer.as_ptr().cast::<f16>(), tensor.len())
                 };
+                write_halves(tensor, halves);
                 written.set(true);
             }
         },
@@ -163,4 +171,23 @@ fn predict(model: &MLModel, tensor: &[f32], size: usize) -> Result<ClassifyResul
         })
     };
     Ok(class_scores(&logits))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_input_is_rounded_to_half_precision_ties_to_even() {
+        let step = 2.0f32.powi(-10);
+        let tensor = [1.0 + step / 2.0, 1.0 + step * 1.5, -1.0 - step * 1.5, 0.1];
+        let mut halves = [f16::ZERO; 4];
+
+        write_halves(&tensor, &mut halves);
+
+        assert_eq!(
+            halves.map(f16::to_f32),
+            [1.0, 1.0 + step * 2.0, -1.0 - step * 2.0, 0.099_975_586]
+        );
+    }
 }

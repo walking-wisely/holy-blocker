@@ -4,12 +4,12 @@
 //! caller is `mitm-proxy`, which is holding an HTTP response body. The screen
 //! path has no encoded form: `ScreenCaptureKit` hands the macOS daemon a BGRA
 //! framebuffer whose rows may be padded. [`RawFrame`] reads it where it lies,
-//! and only the regions that are scored are copied out as RGB.
+//! and the regions that are scored are resized from it directly.
 //!
 //! Alpha is never read: the classifier's input tensor is RGB, and a scaled
 //! screen capture does not keep alpha opaque.
 
-use image::{RgbImage, imageops};
+use image::RgbImage;
 
 use crate::regions::Rect;
 
@@ -30,7 +30,60 @@ pub trait Frame {
     /// frame does not store them that way.
     fn rgb_row<'a>(&'a self, x: u32, y: u32, width: u32, scratch: &'a mut Vec<u8>) -> &'a [u8];
 
-    fn crop(&self, rect: Rect) -> RgbImage;
+    /// The pixels of a rectangle inside the frame, not copied.
+    fn pixel_rows(&self, rect: Rect) -> PixelRows<'_>;
+
+    fn crop(&self, rect: Rect) -> RgbImage {
+        let rows = self.pixel_rows(rect);
+        let mut rgb = Vec::with_capacity(rect.width as usize * rect.height as usize * 3);
+        for y in 0..rect.height {
+            for pixel in rows.row(y).chunks_exact(rows.order.bytes_per_pixel()) {
+                rgb.extend(rows.order.channel_offsets().map(|offset| pixel[offset]));
+            }
+        }
+        RgbImage::from_raw(rect.width, rect.height, rgb)
+            .expect("rgb buffer is width * height * 3 by construction")
+    }
+}
+
+/// How a pixel's colours are stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PixelOrder {
+    Rgb,
+    FourByte(PixelLayout),
+}
+
+impl PixelOrder {
+    pub(crate) fn bytes_per_pixel(self) -> usize {
+        match self {
+            Self::Rgb => 3,
+            Self::FourByte(_) => BYTES_PER_PIXEL,
+        }
+    }
+
+    pub(crate) fn channel_offsets(self) -> [usize; 3] {
+        match self {
+            Self::Rgb => [0, 1, 2],
+            Self::FourByte(layout) => layout.channel_offsets(),
+        }
+    }
+}
+
+/// A rectangle of pixels whose rows start `stride` bytes apart.
+#[derive(Debug, Clone, Copy)]
+pub struct PixelRows<'a> {
+    pub(crate) bytes: &'a [u8],
+    pub(crate) stride: usize,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) order: PixelOrder,
+}
+
+impl<'a> PixelRows<'a> {
+    pub(crate) fn row(&self, y: u32) -> &'a [u8] {
+        let start = y as usize * self.stride;
+        &self.bytes[start..start + self.width as usize * self.order.bytes_per_pixel()]
+    }
 }
 
 impl Frame for RgbImage {
@@ -47,8 +100,17 @@ impl Frame for RgbImage {
         &self.as_raw()[start..start + width as usize * 3]
     }
 
-    fn crop(&self, rect: Rect) -> RgbImage {
-        imageops::crop_imm(self, rect.x, rect.y, rect.width, rect.height).to_image()
+    fn pixel_rows(&self, rect: Rect) -> PixelRows<'_> {
+        assert!(rect.x + rect.width <= self.width() && rect.y + rect.height <= self.height());
+        let stride = self.width() as usize * 3;
+        let start = rect.y as usize * stride + rect.x as usize * 3;
+        PixelRows {
+            bytes: &self.as_raw()[start.min(self.as_raw().len())..],
+            stride,
+            width: rect.width,
+            height: rect.height,
+            order: PixelOrder::Rgb,
+        }
     }
 }
 
@@ -206,16 +268,16 @@ impl Frame for RawFrame<'_> {
         scratch
     }
 
-    fn crop(&self, rect: Rect) -> RgbImage {
-        let length = rect.width as usize * 3;
-        let mut rgb = vec![0; length * rect.height as usize];
-        if length > 0 {
-            for (y, out) in (rect.y..).zip(rgb.chunks_exact_mut(length)) {
-                self.write_rgb(self.row(rect.x, y, rect.width), out);
-            }
+    fn pixel_rows(&self, rect: Rect) -> PixelRows<'_> {
+        assert!(rect.x + rect.width <= self.width && rect.y + rect.height <= self.height);
+        let start = rect.y as usize * self.stride + rect.x as usize * BYTES_PER_PIXEL;
+        PixelRows {
+            bytes: &self.pixels[start.min(self.pixels.len())..],
+            stride: self.stride,
+            width: rect.width,
+            height: rect.height,
+            order: PixelOrder::FourByte(self.layout),
         }
-        RgbImage::from_raw(rect.width, rect.height, rgb)
-            .expect("rgb buffer is width * height * 3 by construction")
     }
 }
 

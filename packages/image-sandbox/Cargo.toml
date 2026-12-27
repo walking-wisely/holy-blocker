@@ -15,15 +15,17 @@ default = []
 # not a runtime network path and so does not break the local-first rule.
 onnx = ["dep:ort"]
 # Core ML inference on macOS. Takes precedence over `onnx` there.
-coreml = ["dep:block2", "dep:objc2", "dep:objc2-core-ml", "dep:objc2-foundation"]
+coreml = ["dep:block2", "dep:objc2", "dep:objc2-core-ml", "dep:objc2-foundation", "dep:half"]
 
 [dependencies]
+fast_image_resize = "6.2.0"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 ort = { version = "2.0.0-rc.10", optional = true }
 tracing = "0.1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = { version = "0.6", optional = true }
+half = { version = "2", optional = true }
 objc2 = { version = "0.6", optional = true }
 objc2-core-ml = { version = "0.3.2", default-features = false, features = [
     "std",
