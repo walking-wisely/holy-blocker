@@ -118,3 +118,12 @@ def test_a_group_is_on_one_side_of_the_split_and_both_sides_are_used():
 
     assert sides == {"tune", "held_out"}
     assert metrics.split_of("web", "x.com") == metrics.split_of("web", "x.com")
+
+
+def test_breakdowns_list_sizes_in_order_and_types_only_from_the_headline_sizes():
+    screen = truth([(0, 0, 40, 40), (100, 100, 400, 400), (600, 0, 100, 100)])
+
+    report = metrics.summarise([metrics.screen(screen, finder([]), [])], resamples=50)
+
+    assert list(report["by_size"]) == ["<64", "<160", ">=384"]
+    assert report["by_type"]["img"]["pictures"] == 2

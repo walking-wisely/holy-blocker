@@ -50,6 +50,8 @@ uv run holy-screens datasets audit-score  # rates corrected by the filled answer
 `run` saves every 500 screens, so it can be interrupted and started again to continue. With
 `--minutes N` it starts no new shard after N minutes and reports on the screens done, which are
 spread evenly over each set; `--minutes 0` only reports.
+Saved figures are dropped when the finder or the scoring of a screen changes; after `prepare`, delete
+`~/.cache/holy-screens/runs` yourself.
 
 The sets are not filtered for adult imagery. Everything lives under `~/.cache/holy-screens`, owner
 only and excluded from Time Machine. No screenshot, truth file or per-screen listing is committed.

@@ -1,7 +1,9 @@
 """Run the finder over prepared datasets and report aggregate figures only."""
 
 import hashlib
+import inspect
 import json
+import signal
 import subprocess
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -92,8 +94,10 @@ def _shard(task, binary: Path, root: Path, store: Path, deadline: float) -> None
 
 
 def store_of(out: Path, binary: Path) -> Path:
-    """Records are resumed only for the same finder and the same metrics."""
-    digest = hashlib.sha256(binary.read_bytes() + Path(metrics.__file__).read_bytes())
+    """Records are resumed only for the same finder and the same scoring of a screen."""
+    scoring = (metrics.screen, metrics._miss, metrics._false_boxes, metrics._within)
+    source = "".join(map(inspect.getsource, scoring)).encode()
+    digest = hashlib.sha256(binary.read_bytes() + source)
     store = out / digest.hexdigest()[:12]
     store.mkdir(mode=0o700, exist_ok=True)
     (out / "current").write_text(store.name)
@@ -126,12 +130,18 @@ def run(out: Path, jobs=6, root: Path = ROOT, resamples=2000, minutes=None) -> d
         done[dataset] = set(saved(store / dataset))
     tasks = pending(ids, done)
     deadline = float("inf") if minutes is None else time.time() + 60 * minutes
-    with ProcessPoolExecutor(jobs) as pool:
+    # A worker that caught the interrupt would go on to its next shard, so it dies of it instead.
+    pool = ProcessPoolExecutor(jobs, initializer=signal.signal, initargs=(signal.SIGINT, signal.SIG_DFL))
+    try:
         work = [pool.submit(_shard, t, binary, root, store, deadline) for t in tasks]
         for number, future in enumerate(as_completed(work), 1):
             future.result()
             if number % 10 == 0:
                 print(f"{number} of {len(tasks)} shards", flush=True)
+    except KeyboardInterrupt:
+        pool.shutdown(cancel_futures=True)
+        raise SystemExit("interrupted; run again to continue") from None
+    pool.shutdown()
 
     reports = {"tune": {}, "held_out": {}, "all": {}, "synthetic": {}}
     for dataset in ids:
@@ -256,7 +266,8 @@ def audit_score(out: Path, target: Path, root: Path = ROOT) -> dict:
             continue
         with answers.open(newline="") as handle:
             rows = list(csv.DictReader(handle))
-        truths = load_truths(root / dataset)
+        screens = [r["screen"] for r in rows if r["kind"] == "screen"]
+        truths = load_truths(root / dataset, screens)
         records = _records(out, dataset)
         # The overlay numbers the counted pictures in the order the records hold them.
         missed = {
@@ -265,7 +276,7 @@ def audit_score(out: Path, target: Path, root: Path = ROOT) -> dict:
                 for p in records[i]["pictures"]
                 if p["short"] >= metrics.SIZE_FLOOR
             ]
-            for i in (r["screen"] for r in rows if r["kind"] == "screen")
+            for i in screens
         }
         assert all(len(missed[i]) == len(audit.counted(truths[i])) for i in missed)
         values = {k: rates[k]["value"] for k in ("fdr", "false_per_screen")}

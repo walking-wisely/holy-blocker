@@ -146,20 +146,20 @@ def _interval(replicates):
     return [round(float(v), 6) for v in np.nanpercentile(replicates, [2.5, 97.5])]
 
 
-def _breakdown(records, key) -> dict:
-    groups = {}
-    for record in records:
-        for picture in record["pictures"]:
-            groups.setdefault(picture[key], []).append(picture)
+def _rates(found) -> dict:
     return {
-        name: {
-            "pictures": len(found),
-            "fnr": sum(bool(p["miss"]) for p in found) / len(found),
-            "uncovered": sum(p["miss"] == "uncovered" for p in found) / len(found),
-            "shrunk": sum(p["miss"] == "shrunk" for p in found) / len(found),
-        }
-        for name, found in sorted(groups.items())
+        "pictures": len(found),
+        "fnr": sum(bool(p["miss"]) for p in found) / len(found),
+        "uncovered": sum(p["miss"] == "uncovered" for p in found) / len(found),
+        "shrunk": sum(p["miss"] == "shrunk" for p in found) / len(found),
     }
+
+
+def _breakdown(pictures, key, order=sorted) -> dict:
+    groups = {}
+    for picture in pictures:
+        groups.setdefault(picture[key], []).append(picture)
+    return {name: _rates(groups[name]) for name in order(groups)}
 
 
 def summarise(records: list[dict], resamples=2000, seed=1) -> dict:
@@ -189,7 +189,8 @@ def summarise(records: list[dict], resamples=2000, seed=1) -> dict:
             "value": None if np.isnan(value) else value,
             "interval": _interval(replicates[name]),
         }
-    short = [p["short"] for r in records for p in r["pictures"]]
+    pictures = [p for r in records for p in r["pictures"]]
+    short = [p["short"] for p in pictures]
     report |= {
         "passes": _percentiles([r["passes"] for r in records]),
         "find_ms": _percentiles([r["find_ms"] for r in records]),
@@ -199,8 +200,8 @@ def summarise(records: list[dict], resamples=2000, seed=1) -> dict:
             "pictures": sum(s >= SIZE_FLOOR for s in short),
             "small_pictures": sum(s < SIZE_FLOOR for s in short),
         },
-        "by_size": _breakdown(records, "bucket"),
-        "by_type": _breakdown(records, "type"),
+        "by_size": _breakdown(pictures, "bucket", lambda found: [n for n, _ in BUCKETS if n in found]),
+        "by_type": _breakdown([p for p in pictures if p["short"] >= SIZE_FLOOR], "type"),
         "replicates": replicates,
     }
     return report
