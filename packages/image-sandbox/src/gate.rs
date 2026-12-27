@@ -373,13 +373,10 @@ impl Gate {
             .iter()
             .filter(|(_, key)| self.known(*key).is_none())
             .count();
-        // A standing block leaves queued work alone until the pixels change.
-        pass.unfinished = !pass.complete
-            || !blocked
-                && (pass.pending > 0
-                    || !self.sweep.is_empty()
-                    || self.held.iter().any(|h| h.changed_since.is_some()));
         pass.complete &= pass.pending == 0;
+        pass.unfinished = !pass.complete
+            || !self.sweep.is_empty()
+            || self.held.iter().any(|h| h.changed_since.is_some());
 
         for (key, scores) in std::mem::take(&mut self.cache) {
             if used.contains(&key) {
@@ -911,8 +908,6 @@ mod tests {
         gate: Gate,
         now: Instant,
         broken: bool,
-        /// Fails the first pass of each scan.
-        stumbles: bool,
     }
 
     impl Budgeted {
@@ -924,7 +919,6 @@ mod tests {
                 }),
                 now: Instant::now(),
                 broken: false,
-                stumbles: false,
             }
         }
 
@@ -942,7 +936,7 @@ mod tests {
                     |c: usize| tensor[c * size..(c + 1) * size].iter().sum::<f32>() / size as f32;
                 mean(1) > 1.0 && mean(0) < -1.0
             };
-            let (broken, stumbles) = (self.broken, self.stumbles);
+            let broken = self.broken;
             self.now += Duration::from_millis(500);
             let scan = self.gate.scan(
                 frame,
@@ -955,7 +949,7 @@ mod tests {
                     calls += 1;
                     let explicit = if red(tensor) { 0.9 } else { 0.1 };
                     let sexy = if green(tensor) { 0.9 } else { explicit };
-                    (!(broken || stumbles && calls == 1)).then_some(ClassifyResult {
+                    (!broken).then_some(ClassifyResult {
                         safe_score: 1.0 - sexy,
                         sexy_score: sexy,
                         explicit_score: explicit,
@@ -1336,61 +1330,5 @@ mod tests {
         }
 
         assert!(blocked(scan), "{scan:?}");
-    }
-
-    #[test]
-    fn work_a_standing_block_keeps_waiting_asks_for_no_further_scan() {
-        let boxes = spots();
-        let mut frame = page(&boxes);
-        paint_explicit(&mut frame, boxes[0]);
-        let mut gate = Budgeted::new();
-
-        let first = gate.scan(&frame, &boxes).0;
-        let again = gate.scan(&frame, &boxes).0;
-
-        for scan in [first, again] {
-            assert_eq!((blocked(scan), scan.pending, scan.unfinished), (true, 7, false));
-        }
-    }
-
-    #[test]
-    fn work_left_waiting_by_a_block_is_reached_once_the_picture_changes() {
-        let boxes = spots();
-        let mut frame = page(&boxes);
-        paint_explicit(&mut frame, boxes[0]);
-        let mut gate = Budgeted::new();
-        gate.scan(&frame, &boxes);
-        paint(&mut frame, boxes[0], 0);
-
-        let mut scan = gate.scan(&frame, &boxes).0;
-        assert!(scan.unfinished);
-        for _ in 0..10 {
-            if scan.unfinished {
-                scan = gate.scan(&frame, &boxes).0;
-            }
-        }
-
-        assert_eq!((scan.pending, scan.unfinished, gate.gate.sweep.len()), (0, false, 0));
-    }
-
-    #[test]
-    fn a_failed_pass_asks_for_another_scan_even_under_a_block() {
-        let boxes = [spots()[0], spots()[5]];
-        let mut frame = page(&boxes);
-        for &b in &boxes {
-            paint_warm(&mut frame, b, 0);
-        }
-        let mut gate = Budgeted::new();
-        for _ in 0..4 {
-            gate.scan(&frame, &boxes);
-        }
-        for &b in &boxes {
-            paint_explicit(&mut frame, b);
-        }
-        gate.stumbles = true;
-
-        let (scan, _) = gate.scan(&frame, &[]);
-
-        assert_eq!((blocked(scan), scan.unfinished), (true, true));
     }
 }
