@@ -143,7 +143,7 @@ private func loop(_ image: ResetSpy, _ text: ResetSpy) -> ScanLoop {
     }
 
     #expect(deferred.status == .loading)
-    #expect(deferred.classify(pixels: [], width: 0, height: 0) == .allow(score: nil))
+    #expect(deferred.classify(frame: .empty(captured: Date())) == .allow(score: nil))
 }
 
 @Test func aLoadedClassifierAnswers() {
@@ -155,7 +155,7 @@ private func loop(_ image: ResetSpy, _ text: ResetSpy) -> ScanLoop {
     dispatcher.runAll()
 
     #expect(deferred.status == .on)
-    #expect(deferred.classify(pixels: [], width: 0, height: 0) == .block(score: 0.9))
+    #expect(deferred.classify(frame: .empty(captured: Date())) == .block(score: 0.9))
 }
 
 @Test func aFailedLoadKeepsItsReasonAndAllows() {
@@ -165,5 +165,5 @@ private func loop(_ image: ResetSpy, _ text: ResetSpy) -> ScanLoop {
     }
 
     #expect(deferred.status == .off("model failed to load: no such model"))
-    #expect(deferred.classify(pixels: [], width: 0, height: 0) == .allow(score: nil))
+    #expect(deferred.classify(frame: .empty(captured: Date())) == .allow(score: nil))
 }

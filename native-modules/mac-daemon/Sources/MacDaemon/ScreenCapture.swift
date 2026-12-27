@@ -9,17 +9,52 @@ import ScreenCaptureKit
 
 /// The same logical frame the Windows `capture` module produces, so the downstream scan interface
 /// is shared across platforms.
+///
+/// BGRA, row-major, rows `bytesPerRow` apart, which may exceed `width * 4`: CoreVideo aligns it.
+/// Reading such a buffer as tightly packed shears it further on every row and still scores on the
+/// classifier. A frame of the stream holds one of the stream's few buffers, so keep it no longer
+/// than it is read; `owned()` copies it.
 public struct CapturedFrame: Equatable, Sendable {
-    /// BGRA, row-major, tightly packed — `width * height * 4` bytes, no row padding.
-    public let pixels: [UInt8]
+    /// The buffer itself is retained: the `IOSurface` under it is rewritten once it is released.
+    private struct SharedBuffer: @unchecked Sendable {
+        let buffer: CVPixelBuffer
+    }
+
+    private enum Storage: Sendable {
+        case owned([UInt8])
+        case lent(SharedBuffer)
+    }
+
+    private static let bytesPerPixel = 4
+
+    private let storage: Storage
     public let width: Int
     public let height: Int
+    public let bytesPerRow: Int
     public let captured: Date
 
-    public init(pixels: [UInt8], width: Int, height: Int, captured: Date) {
-        self.pixels = pixels
+    public init(
+        pixels: [UInt8], width: Int, height: Int, captured: Date, bytesPerRow: Int? = nil
+    ) {
+        self.storage = .owned(pixels)
         self.width = width
         self.height = height
+        self.bytesPerRow = bytesPerRow ?? width * Self.bytesPerPixel
+        self.captured = captured
+    }
+
+    /// Nil unless the buffer holds packed BGRA.
+    public init?(buffer: CVPixelBuffer, captured: Date) {
+        let width = CVPixelBufferGetWidth(buffer)
+        let height = CVPixelBufferGetHeight(buffer)
+        let bytesPerRow = CVPixelBufferGetBytesPerRow(buffer)
+        guard CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
+            width > 0, height > 0, bytesPerRow >= width * Self.bytesPerPixel
+        else { return nil }
+        self.storage = .lent(SharedBuffer(buffer: buffer))
+        self.width = width
+        self.height = height
+        self.bytesPerRow = bytesPerRow
         self.captured = captured
     }
 
@@ -30,38 +65,62 @@ public struct CapturedFrame: Equatable, Sendable {
     }
 
     public var isEmpty: Bool { width == 0 || height == 0 }
-}
 
-// MARK: - Pure logic
-
-/// Strips CoreVideo's row padding from a raw pixel buffer copy.
-///
-/// `CVPixelBufferGetBytesPerRow` is commonly aligned past `width * 4` (64-byte alignment is
-/// typical). Copying `bytesPerRow * height` bytes and treating the result as a tightly packed
-/// `width * height` image produces a frame that shears further out of alignment on every row while
-/// still decoding as *something* and still scoring on the classifier — the bug is silent, not a
-/// crash. See Apple's `CVPixelBuffer` reference, `CVPixelBufferGetBytesPerRow`.
-public enum PixelBufferCopy {
-    /// BGRA is 4 bytes per pixel; `bytesPerRow` may still exceed this per-row.
-    private static let bytesPerPixel = 4
-
-    /// Copies `source` (one `bytesPerRow`-strided buffer of `height` rows) into a tightly packed
-    /// `width * height * 4` buffer. Returns `[]` for dimensions or a stride that cannot be valid,
-    /// so a caller only has to check for emptiness rather than catch an error.
-    public static func depad(_ source: [UInt8], bytesPerRow: Int, width: Int, height: Int) -> [UInt8]
-    {
-        let rowBytes = width * bytesPerPixel
-        guard width > 0, height > 0, bytesPerRow >= rowBytes,
-            source.count >= bytesPerRow * height
-        else { return [] }
-
-        var result = [UInt8]()
-        result.reserveCapacity(rowBytes * height)
-        for row in 0..<height {
-            let start = row * bytesPerRow
-            result.append(contentsOf: source[start..<(start + rowBytes)])
+    /// Every row, padding included. The pointer is good only inside `body`, and empty when the
+    /// buffer cannot be locked.
+    public func withPixels<R>(_ body: (UnsafeRawBufferPointer) -> R) -> R {
+        switch storage {
+        case .owned(let pixels):
+            return pixels.withUnsafeBytes(body)
+        case .lent(let shared):
+            let none = UnsafeRawBufferPointer(start: nil, count: 0)
+            // The lock and the unlock must pass the same flags.
+            // See https://developer.apple.com/documentation/corevideo/cvpixelbufferlockbaseaddress(_:_:).
+            guard CVPixelBufferLockBaseAddress(shared.buffer, .readOnly) == kCVReturnSuccess else {
+                return body(none)
+            }
+            defer { CVPixelBufferUnlockBaseAddress(shared.buffer, .readOnly) }
+            guard let base = CVPixelBufferGetBaseAddress(shared.buffer) else { return body(none) }
+            return body(UnsafeRawBufferPointer(start: base, count: bytesPerRow * height))
         }
-        return result
+    }
+
+    /// The rows of `withPixels` as an array, which copies a lent buffer.
+    public var pixels: [UInt8] {
+        if case .owned(let pixels) = storage { return pixels }
+        return withPixels { Array($0) }
+    }
+
+    /// The same frame holding no buffer of the stream.
+    public func owned() -> CapturedFrame {
+        CapturedFrame(
+            pixels: pixels, width: width, height: height, captured: captured,
+            bytesPerRow: bytesPerRow)
+    }
+
+    /// Frames of two buffers differ even if their pixels do not.
+    public static func == (lhs: CapturedFrame, rhs: CapturedFrame) -> Bool {
+        guard lhs.width == rhs.width, lhs.height == rhs.height,
+            lhs.bytesPerRow == rhs.bytesPerRow, lhs.captured == rhs.captured
+        else { return false }
+        switch (lhs.storage, rhs.storage) {
+        case (.owned(let left), .owned(let right)): return left == right
+        case (.lent(let left), .lent(let right)): return left.buffer === right.buffer
+        default: return false
+        }
+    }
+
+    /// Calls `body` with the offset of each pixel, stopping when it returns false.
+    fileprivate static func offsets(
+        width: Int, height: Int, bytesPerRow: Int, count: Int, _ body: (Int) -> Bool
+    ) -> Bool {
+        for row in 0..<height {
+            for column in 0..<width {
+                let offset = row * bytesPerRow + column * bytesPerPixel
+                guard offset + bytesPerPixel <= count, body(offset) else { return false }
+            }
+        }
+        return true
     }
 }
 
@@ -146,18 +205,17 @@ public enum FrameAnalysis {
     /// fix — but an all-black frame from a window that is actively playing video is a signal in
     /// itself, worth surfacing rather than silently discarding.
     public static func isAllBlack(_ frame: CapturedFrame, threshold: UInt8 = 4) -> Bool {
-        guard !frame.isEmpty, frame.pixels.count >= 4 else { return false }
+        guard !frame.isEmpty else { return false }
 
-        var index = 0
-        while index + 3 < frame.pixels.count {
-            if frame.pixels[index] > threshold || frame.pixels[index + 1] > threshold
-                || frame.pixels[index + 2] > threshold
-            {
-                return false
+        return frame.withPixels { pixels in
+            CapturedFrame.offsets(
+                width: frame.width, height: frame.height, bytesPerRow: frame.bytesPerRow,
+                count: pixels.count
+            ) { offset in
+                pixels[offset] <= threshold && pixels[offset + 1] <= threshold
+                    && pixels[offset + 2] <= threshold
             }
-            index += 4
         }
-        return true
     }
 }
 
@@ -248,21 +306,25 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
         withLock { if !cache.isInvalid { health.started() } }
     }
 
-    /// How often the render loop reads a frame. Every delivery is copied whole, so any more are
-    /// copies nothing reads.
+    /// How often the render loop reads a frame, so any more deliveries are ones nothing reads.
     public static let frameIntervalSeconds = 0.25
 
     static func configuration(width: Int, height: Int) -> SCStreamConfiguration {
         let configuration = SCStreamConfiguration()
         // Not a default worth trusting: on macOS 26.5 an unset `pixelFormat` delivers biplanar
-        // 420v (YCbCr, 2 planes), not packed BGRA. `PixelBufferCopy.depad` assumes 4 bytes per
-        // pixel and correctly rejected every frame — a silent, permanent empty-frame stall that
+        // 420v (YCbCr, 2 planes), not packed BGRA. `CapturedFrame` takes only BGRA, so every
+        // frame would be rejected — a silent, permanent empty-frame stall that
         // looks exactly like a missing permission. Ask for BGRA explicitly.
         // See https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/pixelformat.
         configuration.pixelFormat = kCVPixelFormatType_32BGRA
         configuration.width = width
         configuration.height = height
         configuration.scalesToFit = false
+        // The daemon may briefly hold three: the latest, the one being scanned, and the one
+        // `ScanLoop.tick` keeps across the text scan. A stream whose every buffer is held
+        // delivers nothing.
+        // See https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/queuedepth.
+        configuration.queueDepth = 4
         // The cursor is drawn by default, and every move of it would cost a model pass.
         // See https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/showscursor.
         configuration.showsCursor = false
@@ -334,18 +396,17 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
 
     /// Delivery tallies for the live pass's diagnostic line. `currentFrame()` returning empty has
     /// three very different causes — the stream never called us, it called us but never with a
-    /// `.complete` frame (a screen with nothing changing on it), or it did and the pixel copy
-    /// produced nothing — and they are indistinguishable from the outside.
+    /// `.complete` frame (a screen with nothing changing on it), or it did and the buffer could
+    /// not be read — and they are indistinguishable from the outside.
     public struct CaptureDiagnostics: Sendable, Equatable {
         public var deliveries = 0
         public var complete = 0
         public var retained = 0
-        /// Which of the three early returns between a `.complete` delivery and a retained frame
+        /// Which of the two early returns between a `.complete` delivery and a retained frame
         /// swallowed it.
         public var noImageBuffer = 0
-        public var noBaseAddress = 0
-        public var emptyAfterDepad = 0
-        /// The last dimensions seen, whether or not the copy succeeded.
+        public var unreadable = 0
+        /// The last dimensions seen, whether or not the frame was retained.
         public var lastGeometry = ""
     }
 
@@ -380,40 +441,20 @@ public final class SCShareableContentCapture: NSObject, ScreenCapturing, SCStrea
             return
         }
 
-        CVPixelBufferLockBaseAddress(imageBuffer, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(imageBuffer, .readOnly) }
-
         let width = CVPixelBufferGetWidth(imageBuffer)
         let height = CVPixelBufferGetHeight(imageBuffer)
         let bytesPerRow = CVPixelBufferGetBytesPerRow(imageBuffer)
         let format = CVPixelBufferGetPixelFormatType(imageBuffer)
         lock.lock()
+        defer { lock.unlock() }
         _diagnostics.lastGeometry =
             "\(width)x\(height) stride \(bytesPerRow) planes \(CVPixelBufferGetPlaneCount(imageBuffer)) format \(format)"
-        lock.unlock()
-        guard let base = CVPixelBufferGetBaseAddress(imageBuffer) else {
-            lock.lock()
-            _diagnostics.noBaseAddress += 1
-            lock.unlock()
+        guard let frame = CapturedFrame(buffer: imageBuffer, captured: Date()) else {
+            _diagnostics.unreadable += 1
             return
         }
-
-        let raw = [UInt8](
-            UnsafeBufferPointer(
-                start: base.assumingMemoryBound(to: UInt8.self), count: bytesPerRow * height))
-        let tight = PixelBufferCopy.depad(raw, bytesPerRow: bytesPerRow, width: width, height: height)
-        guard !tight.isEmpty else {
-            lock.lock()
-            _diagnostics.emptyAfterDepad += 1
-            lock.unlock()
-            return
-        }
-
-        let frame = CapturedFrame(pixels: tight, width: width, height: height, captured: Date())
-        lock.lock()
         cache.receive(frame, status: .complete)
         _diagnostics.retained += 1
-        lock.unlock()
     }
 
     /// Reads `SCStreamFrameInfo.status` out of the sample buffer's attachments, mapped to our own

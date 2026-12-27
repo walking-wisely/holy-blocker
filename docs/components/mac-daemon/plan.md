@@ -859,14 +859,46 @@ Screen Recording grant is expected to outlive a rebuild.
   Verdicts and scores are unchanged.
 - The frame fingerprint is computed only when there is a text scanner to use it.
 
-Keeping the capture buffer instead of copying it, and converting only what is scored, are a later
-step. Measured with `scripts/measure-cpu.sh` on a still screen and a moving one.
+Keeping the capture buffer instead of copying it, and converting only what is scored, are the
+[borrowed frames](#borrowed-frames-done) step. Measured with `scripts/measure-cpu.sh` on a still screen and a moving one.
 
 ### Rescans under a block <!-- step: mac-daemon.blocked-screen-rescans -->
 
 While a block stands with regions pending, the sweep does not advance and the scanner keeps
 calling. Stopping those calls must not apply when the block rests only on changed places the pass
 budget has not reached, or a block on content that has gone stays up until the periodic call.
+
+### ~~Borrowed frames~~ **Done.** <!-- step: mac-daemon.borrowed-frames -->
+
+The daemon keeps the latest `CVPixelBuffer` instead of a copy of its pixels, and lends Rust its
+base address and stride when a scan sends it. Rust reads BGRA rows in place and converts to RGB
+only what it scores; a whole-frame pass still converts the whole frame. What is blocked does not
+change: regions, crops and model input are the same for the same pixels.
+
+Rules, from claims observed on macOS 27.2 on 2026-12-27:
+
+| Claim | Rule |
+|---|---|
+| At `queueDepth` 4, a fourth buffer held by the client stops delivery altogether | Up to three buffers are referenced, briefly: the latest frame, the scan in flight and the frame `ScanLoop.tick` holds across the text scan. None is kept longer; the kept block of a development trial is a copy |
+| A buffer's `IOSurface` is rewritten once the buffer is released | Retain the `CVPixelBuffer`, not its surface; lock read-only for the length of the lend |
+| Rows are padded: a 3024 px frame has `bytesPerRow` 12160 | Lend `bytesPerRow * height`; Rust checks the stride and the length, allows on either, and never reads the padding |
+| Alpha is below 255 in a scaled capture | No colour, flat or hash reads it |
+
+Not observed: what becomes of a held buffer across sleep, lock or unplugging the display.
+
+Measured 2026-12-27 on an M5, debug Swift build, one 60 s run each at 4.0 frames a second of
+`scripts/motion-window.swift`: daemon CPU 13.8% of one core before, 8.7% after. A live block on the
+borrowed path has not been observed.
+
+A moving bar leaves the classifier nearly idle. On the busy feed (`scripts/compare-cpu.sh`, means of
+three 60 s runs each) the daemon read 21.5% at 7.3 model passes a second before and 20.4% at 8.0
+after: about 29 ms of CPU a pass before and 26 ms after.
+
+Reference documents:
+
+- [`SCStreamConfiguration.queueDepth`](https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/queuedepth)
+- [`CVPixelBufferGetBytesPerRow`](https://developer.apple.com/documentation/corevideo/cvpixelbuffergetbytesperrow(_:))
+- [`CVPixelBufferLockBaseAddress`](https://developer.apple.com/documentation/corevideo/cvpixelbufferlockbaseaddress(_:_:))
 
 ## What this package does not cover
 

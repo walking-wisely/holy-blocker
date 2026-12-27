@@ -130,7 +130,7 @@ private final class ReviewView: NSView {
         image = CGDataProvider(data: Data(frame.pixels) as CFData).flatMap {
             CGImage(
                 width: frame.width, height: frame.height, bitsPerComponent: 8, bitsPerPixel: 32,
-                bytesPerRow: frame.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bytesPerRow: frame.bytesPerRow, space: CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGBitmapInfo(rawValue: info), provider: $0, decode: nil,
                 shouldInterpolate: true, intent: .defaultIntent)
         }

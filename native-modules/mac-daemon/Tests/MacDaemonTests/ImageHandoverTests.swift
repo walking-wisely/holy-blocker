@@ -151,11 +151,12 @@ private final class Rig {
 @Test func thePixelsAreLentToTheClassifierWithoutACopy() {
     let pixels = [UInt8](repeating: 0x80, count: 1 << 20)
 
-    let lent = PixelHandover.lend(pixels) { data in data.withUnsafeBytes { $0.baseAddress } }
-
-    #expect(lent == pixels.withUnsafeBytes { $0.baseAddress })
+    pixels.withUnsafeBytes { buffer in
+        let lent = PixelHandover.lend(buffer) { data in data.withUnsafeBytes { $0.baseAddress } }
+        #expect(lent == buffer.baseAddress)
+    }
 }
 
 @Test func noPixelsAreLentAsEmptyData() {
-    #expect(PixelHandover.lend([]) { $0.count } == 0)
+    #expect(PixelHandover.lend(UnsafeRawBufferPointer(start: nil, count: 0)) { $0.count } == 0)
 }

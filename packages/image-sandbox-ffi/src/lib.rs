@@ -8,7 +8,7 @@
 //! ## Why the raw-frame entry point and not `check`
 //!
 //! The screen path never holds an encoded image. `ScreenCaptureKit` delivers a
-//! tightly packed BGRA framebuffer, so this crate exposes
+//! BGRA framebuffer with padded rows, so this crate exposes
 //! `ImageSandbox::check_raw` and deliberately does *not* expose `check`: giving
 //! Swift an encoded-bytes entry point would invite a caller to PNG-encode a
 //! frame just to have it decoded again.
@@ -16,7 +16,7 @@
 //! ## The buffer is borrowed
 //!
 //! UniFFI passes a `&[u8]` argument from Swift `Data` as a pointer and length
-//! valid for the call, without copying the frame.
+//! valid for the call, without copying the frame, and `image-sandbox` reads it where it lies.
 //!
 //! ## The runtime split this crate sits on one side of
 //!
@@ -224,13 +224,11 @@ impl ImageGuard {
         })
     }
 
-    /// Classify one tightly packed framebuffer.
+    /// Classify one framebuffer.
     ///
-    /// `pixels` must be `width * height * 4` bytes with **no row padding**. On
-    /// macOS that is what `PixelBufferCopy.depad` produces; handing over a
-    /// CoreVideo buffer with its native `bytesPerRow` still classifies as
-    /// *something* rather than failing, which is why the de-padding stays on
-    /// the Swift side where the stride is known.
+    /// Rows of `pixels` start `stride` bytes apart, which on macOS is the
+    /// buffer's `bytesPerRow`. A wrong stride that still fits the buffer
+    /// classifies a sheared picture rather than failing.
     ///
     /// Never fails. Every internal error path — a short buffer, a frame below
     /// the size floor, an inference fault — returns `Allow` with **no score**,
@@ -241,10 +239,11 @@ impl ImageGuard {
         pixels: &[u8],
         width: u32,
         height: u32,
+        stride: u32,
         layout: FramePixelLayout,
     ) -> ImageOutcome {
         self.sandbox
-            .check_raw(pixels, width, height, layout.into())
+            .check_raw(pixels, width, height, stride as usize, layout.into())
             .into()
     }
 
@@ -303,7 +302,7 @@ mod tests {
         let guard = ImageGuard::disabled();
 
         assert_eq!(
-            guard.classify_frame(&frame(256, 256), 256, 256, FramePixelLayout::Bgra),
+            guard.classify_frame(&frame(256, 256), 256, 256, 1024, FramePixelLayout::Bgra),
             ImageOutcome::Allow { score: None }
         );
     }
@@ -333,7 +332,7 @@ mod tests {
         let guard = ImageGuard::disabled();
 
         assert_eq!(
-            guard.classify_frame(&[], 0, 0, FramePixelLayout::Bgra),
+            guard.classify_frame(&[], 0, 0, 0, FramePixelLayout::Bgra),
             ImageOutcome::Allow { score: None }
         );
     }
