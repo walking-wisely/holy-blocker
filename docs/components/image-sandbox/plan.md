@@ -635,7 +635,8 @@ proxy path classifies each image once already.
 unchanged, 448 px model input, pictures 96 px and up unless said. **Rico is partial**: 22355 of
 59555 screens, spread evenly over the set; Screen2AX (986) and WebUI (20029) are whole. Brackets
 are 95% intervals over apps (Screen2AX, Rico) or pages (WebUI). Mean and worst are over the three
-datasets.
+datasets. Every screen is scanned cold, by a `Gate` that has seen nothing, so the passes, the screens
+over 6 passes and both miss rows are what a first scan costs, not what a live stream does.
 
 | Figure, %                            | Screen2AX (macOS) | WebUI (web)      | Rico (Android)   | Mean             | Worst            |
 | ------------------------------------ | ----------------- | ---------------- | ---------------- | ---------------- | ---------------- |
@@ -664,9 +665,13 @@ over 99% are missed in the first 6 passes.
 
 By label type: `AXImage` 50.0, `img` 41.1, `figure` 26.2, CLAY `IMAGE` 42.6.
 
-- Every miss above is "covered but shrunk": the whole-frame pass covers the screen, so nothing is
-  ever uncovered. "Shrunk" mixes a crop still queued past the budget with one that really is too
-  small; the gap between the first two rows is the queued part.
+- On a cold scan every miss above is "covered but shrunk", because the whole-frame pass covers the
+  screen. In a live stream that pass runs only when it is due (every 30 s), after a positive answer,
+  when a scan is over budget or when a crop is the whole frame, so a picture the finder's crops miss
+  can go unlooked at for up to 30 s. Pictures 96 px and up less than 90% covered by those crops
+  alone: Screen2AX 3.6%, WebUI 5.7% (every 20th screen), Rico 3.2% (every 60th), drawn art 13.9%.
+  "Shrunk" mixes a crop still queued past the budget with one that really is too small; the gap
+  between the first two rows is the queued part.
 - Over-budget screens are the rule here, unlike on the generated ones (33.5%).
 - The false figures count every unlabelled picture as false. No audit answer is filled in yet, so
   they are upper bounds, not a false-box rate.
