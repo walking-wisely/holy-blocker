@@ -55,8 +55,11 @@ spread evenly over each set; `--minutes 0` only reports.
 Saved figures are dropped when the finder or the scoring of a screen changes; after `prepare`, delete
 `~/.cache/holy-screens/runs` yourself.
 
-The sets are not filtered for adult imagery. Everything lives under `~/.cache/holy-screens`, owner
-only and excluded from Time Machine. No screenshot, truth file or per-screen listing is committed.
+The sets are not filtered for adult imagery. By default the downloads, screenshots and truth files
+(`datasets/`), the run records (`runs/latest/`) and the audit crops (`audit/`) are under
+`~/.cache/holy-screens`, in directories these commands make owner-only and exclude from Time Machine.
+The photos and generated art beside them are neither. No screenshot, truth file or per-screen listing
+is committed. Nothing expires: delete those three directories when the measurement is done.
 
 | Dataset   | Picture                 | Ignored                                                                | Grouped by | Cannot measure                                                                  |
 | --------- | ----------------------- | ---------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------- |
