@@ -1,0 +1,8 @@
+id = "image-sandbox.webui-figure-dedup"
+title = "a large figure that holds a tiny image stays a labelled picture in the WebUI truth files"
+status = "pending"
+evidence = ""
+kind = "bug"
+acceptance = "code"
+depends_on = ["image-sandbox.real-recall"]
+verify = "cd tools/screens && uv run pytest tests/test_convert.py"

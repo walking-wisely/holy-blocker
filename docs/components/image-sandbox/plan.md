@@ -615,6 +615,10 @@ proxy path classifies each image once already.
    **Public datasets.** The same question on labelled screenshots from macOS, the web and Android,
    with drawn pictures added to the generated screens. Measurement only.
    <!-- step: image-sandbox.real-recall -->
+   **A figure around a tiny image.** `convert.webui` drops a `figure` that contains an `img`
+   however small the `img` is, so a large picture can leave the truth files and only the tiny one is
+   counted. After the fix the WebUI truth files are prepared and run again.
+   <!-- step: image-sandbox.webui-figure-dedup -->
 5. **Demo.** A macOS e2e scenario: a still screen stops costing model passes, a picture that appears
    is classified, and the log shows scored and skipped counts.
    <!-- step: image-sandbox.gate-demo -->
